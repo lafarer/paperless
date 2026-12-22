@@ -46,6 +46,12 @@ Réfs : analyse §5.2 · architecture §4.2 (détection illisible), §6.2, D6, D
 - « Ré-analyser » refait l'extraction (OCR compris) et efface les choix de l'utilisateur.
 - Un document déjà extrait peut être traité (review) sans attendre la fin des autres extractions.
 - Un fichier remplacé dans l'inbox (empreinte différente) est traité comme un nouveau document.
+- Au démarrage (et à chaque revérification périodique, voir architecture §6.2), on vérifie que
+  Tesseract répond **et** que les trois langues (`fra`, `nld`, `eng`) sont installées. Si
+  Tesseract est absent, ou qu'une langue manque, un encart d'avertissement s'affiche (inbox et
+  écran de démarrage), nommant ce qui manque, avec un lien vers la documentation d'installation
+  (<https://tesseract-ocr.github.io/tessdoc/Installation.html>). Tant que ce n'est pas résolu,
+  l'extraction des documents concernés reste en attente plutôt que d'échouer silencieusement.
 
 ## 3. Validation — statut : à faire
 
