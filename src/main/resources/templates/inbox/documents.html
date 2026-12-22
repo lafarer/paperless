@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<body>
+<div id="inbox-list" th:fragment="list"
+     hx:get="@{/inbox/documents}"
+     hx:trigger="|every ${scanDelaySeconds}s|"
+     hx-swap="outerHTML">
+
+    <sl:item-group th:if="${not #lists.isEmpty(documents)}" layout="list">
+        <th:block th:each="doc : ${documents}">
+            <sl:item variant="outline" th:id="|doc-${doc.documentId}|">
+                <sl:item-content>
+                    <sl:item-title level="4" th:text="${doc.fileName}">facture.pdf</sl:item-title>
+                    <sl:item-description th:if="${doc.subfolder}" th:text="${doc.subfolder}">sous-dossier</sl:item-description>
+                    <sl:badge th:if="${!doc.supported}" variant="warning" th:text="${doc.unsupportedReason}">
+                        non supporté
+                    </sl:badge>
+                </sl:item-content>
+                <sl:item-actions>
+                    <sl:button th:if="${doc.supported}" as="a" th:href="@{/inbox/{id}(id=${doc.documentId})}"
+                               variant="outline" size="sm">
+                        Aperçu
+                    </sl:button>
+                    <sl:button th:attr="commandfor=|delete-${doc.documentId}|" command="show-modal"
+                               variant="destructive" size="sm">
+                        Supprimer
+                    </sl:button>
+                </sl:item-actions>
+            </sl:item>
+
+            <sl:alert-dialog th:id="|delete-${doc.documentId}|" size="sm">
+                <sl:alert-dialog-header>
+                    <sl:alert-dialog-media variant="destructive">
+                        <sl:icon name="trash"/>
+                    </sl:alert-dialog-media>
+                    <sl:alert-dialog-title th:text="|Supprimer ${doc.fileName} ?|">Supprimer ?</sl:alert-dialog-title>
+                    <sl:alert-dialog-description>
+                        Le fichier sera supprimé définitivement, sans corbeille.
+                    </sl:alert-dialog-description>
+                </sl:alert-dialog-header>
+                <sl:alert-dialog-footer>
+                    <sl:alert-dialog-cancel/>
+                    <sl:button variant="destructive"
+                               hx:delete="@{/inbox/{id}(id=${doc.documentId})}"
+                               hx-target="#inbox-list" hx-swap="outerHTML">
+                        Supprimer
+                    </sl:button>
+                </sl:alert-dialog-footer>
+            </sl:alert-dialog>
+        </th:block>
+    </sl:item-group>
+
+    <sl:empty th:if="${#lists.isEmpty(documents)}" border>
+        <sl:empty-header>
+            <sl:empty-media variant="icon"><sl:icon name="inbox"/></sl:empty-media>
+            <sl:empty-title level="3">Inbox vide</sl:empty-title>
+            <sl:empty-description>Aucun document en attente pour le moment.</sl:empty-description>
+        </sl:empty-header>
+    </sl:empty>
+</div>
+</body>
+</html>

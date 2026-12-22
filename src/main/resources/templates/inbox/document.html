@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="${document.fileName}">Document</title>
+    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
+    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+    <script th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
+</head>
+<body class="p-6">
+<div class="flex items-center justify-between mb-4">
+    <sl:button as="a" th:href="@{/inbox}" variant="outline" size="sm">&larr; Retour à l'inbox</sl:button>
+    <h1 class="text-xl font-bold" th:text="${document.fileName}">facture.pdf</h1>
+    <sl:button th:attr="commandfor='delete-document'" command="show-modal" variant="destructive" size="sm">
+        Supprimer
+    </sl:button>
+</div>
+
+<iframe th:if="${document.supported and document.pdf}"
+        th:src="@{/inbox/{id}/content(id=${document.documentId})}"
+        style="width:100%; height:80vh; border:1px solid var(--sl-border, #ccc);"
+        title="Aperçu du document">
+</iframe>
+
+<img th:if="${document.supported and !document.pdf}"
+     th:src="@{/inbox/{id}/content(id=${document.documentId})}"
+     th:alt="${document.fileName}"
+     style="max-width:100%; max-height:80vh;"/>
+
+<sl:empty th:unless="${document.supported}" border>
+    <sl:empty-header>
+        <sl:empty-media variant="icon"><sl:icon name="circle-alert"/></sl:empty-media>
+        <sl:empty-title level="3">Format non pris en charge</sl:empty-title>
+        <sl:empty-description th:text="${document.unsupportedReason}">raison</sl:empty-description>
+    </sl:empty-header>
+</sl:empty>
+
+<sl:alert-dialog id="delete-document" size="sm">
+    <sl:alert-dialog-header>
+        <sl:alert-dialog-media variant="destructive">
+            <sl:icon name="trash"/>
+        </sl:alert-dialog-media>
+        <sl:alert-dialog-title th:text="|Supprimer ${document.fileName} ?|">Supprimer ?</sl:alert-dialog-title>
+        <sl:alert-dialog-description>
+            Le fichier sera supprimé définitivement, sans corbeille.
+        </sl:alert-dialog-description>
+    </sl:alert-dialog-header>
+    <sl:alert-dialog-footer>
+        <sl:alert-dialog-cancel/>
+        <sl:button variant="destructive" hx:delete="@{/inbox/{id}(id=${document.documentId})}">
+            Supprimer
+        </sl:button>
+    </sl:alert-dialog-footer>
+</sl:alert-dialog>
+</body>
+</html>

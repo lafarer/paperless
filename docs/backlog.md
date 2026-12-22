@@ -23,8 +23,9 @@ Réfs : analyse §5.1, §6.1 (sans filtres ni validation groupée, voir tranche 
 - Un fichier dont la taille change encore n'apparaît pas tant qu'elle n'est pas stable quelques
   secondes.
 - Un format non supporté (HEIC compris) apparaît comme « non supporté », avec la raison.
-- La prévisualisation affiche la page (PDF via pdf.js, image via `<img>`), sans surlignage (voir
-  tranche 9).
+- La prévisualisation affiche la page (PDF via l'afficheur natif du navigateur, image via
+  `<img>`), sans surlignage (voir tranche 9 : le pdf.js complet avec surlignage n'arrive qu'à ce
+  moment-là, voir `docs/pdfjs-viewer.md`).
 - Supprimer un document demande confirmation, supprime le fichier sans corbeille, et supprime le
   sous-dossier de l'inbox s'il devient vide.
 
