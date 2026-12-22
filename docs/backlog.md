@@ -1,0 +1,258 @@
+---
+date: 2026-12-22
+tags: [paperless, backlog]
+---
+
+# Backlog de Paperless
+
+Tranches verticales, du domaine jusqu'à l'écran (voir CLAUDE.md, « Règles »). Une tranche à la
+fois, chacune commencée en mode plan (critères d'acceptation puis étapes, validation avant
+d'implémenter). Reprend et détaille la proposition de `docs/analyse-fonctionnelle.md` §12.
+
+Statut possibles : **à faire**, **en cours**, **fait**.
+
+## 1. Inbox — statut : à faire
+
+Parcours récursif, fichiers ignorés, stabilité, liste, prévisualisation, suppression.
+Réfs : analyse §5.1, §6.1 (sans filtres ni validation groupée, voir tranche 10) · architecture §6.1.
+
+**Critères d'acceptation :**
+- Un fichier déposé dans l'inbox, à quelque niveau du dossier qu'il soit, apparaît comme un
+  document indépendant dans la liste.
+- Un chemin correspondant à `PAPERLESS_INBOX_IGNORE` n'apparaît jamais dans la liste.
+- Un fichier dont la taille change encore n'apparaît pas tant qu'elle n'est pas stable quelques
+  secondes.
+- Un format non supporté (HEIC compris) apparaît comme « non supporté », avec la raison.
+- La prévisualisation affiche la page (PDF via pdf.js, image via `<img>`), sans surlignage (voir
+  tranche 9).
+- Supprimer un document demande confirmation, supprime le fichier sans corbeille, et supprime le
+  sous-dossier de l'inbox s'il devient vide.
+
+## 2. Extraction — statut : à faire
+
+File d'attente, couche texte et OCR, avancement en direct, ré-analyse.
+Réfs : analyse §5.2 · architecture §4.2 (détection illisible), §6.2, D6, D10.
+
+**Critères d'acceptation :**
+- Chaque document stable de l'inbox est mis en file et extrait dans l'ordre d'arrivée, avec
+  `PAPERLESS_OCR_WORKERS` extractions simultanées.
+- Pour un PDF, la couche texte existante est utilisée page par page si elle est jugée fiable
+  (`GarbledTextDetector`, D10), sinon la page est rendue en image et passée à Tesseract.
+- Pour une image (JPEG, PNG), l'OCR Tesseract est toujours utilisé.
+- Le résultat (texte, position des mots, texte normalisé) est écrit dans
+  `PAPERLESS_DATA/analyses/`, indexé par l'empreinte SHA-256 du fichier.
+- L'avancement global (« 312 sur 450 analysés ») est poussé en direct vers l'écran (SSE).
+- « Ré-analyser » refait l'extraction (OCR compris) et efface les choix de l'utilisateur.
+- Un document déjà extrait peut être traité (review) sans attendre la fin des autres extractions.
+- Un fichier remplacé dans l'inbox (empreinte différente) est traité comme un nouveau document.
+
+## 3. Validation — statut : à faire
+
+Repli `divers/a-classer/`, nom par défaut, slugification et `_2`.
+Réfs : analyse §4.1, §4.2, §4.4, §5.3 point 5, §6.2 (action Valider) · architecture §4.4, §6.4.
+
+**Critères d'acceptation :**
+- Sans aucune définition, un document se voit proposer `divers/a-classer/` et le nom par défaut
+  `{date}_{type}_{emetteur}` (parties vides retirées).
+- Chaque partie du nom et du chemin est slugifiée (accents, casse, caractères spéciaux).
+- Si le nom cible existe déjà dans l'archive, un suffixe `_2`, `_3`, etc. est ajouté.
+- Valider déplace le fichier (création des dossiers si besoin), jette l'analyse du document, et
+  supprime le sous-dossier de l'inbox s'il devient vide.
+- Une validation interrompue en cours de route laisse l'original dans l'inbox (pas de perte, pas
+  de copie partielle dans l'archive).
+
+## 4. Types — statut : à faire
+
+Définition (description, mots-clés, mode un seul/tous), détection, choix dans la review, choix
+conservés, explication affichée.
+Réfs : analyse §3.1, §3.5, §5.3 point 1, §5.4, §6.2 (choix type) · architecture §4.2.
+
+**Critères d'acceptation :**
+- Un type se crée, se modifie et se désactive depuis l'interface (identifiant stable, nom,
+  description facultative, mots-clés, mode « un seul suffit » / « tous requis », actif).
+- La détection trouve les mots-clés de chaque type actif sur le texte normalisé (mots entiers,
+  voir §3.6) et présélectionne le type le plus probable ; les autres types trouvés sont proposés.
+- La review affiche, pour chaque type proposé, les mots-clés détectés et le mode appliqué.
+- Un choix de type fait à la main est conservé après un recalcul et survit à « laisser en
+  attente » et à un redémarrage.
+- « Revenir aux propositions » efface le choix et revient à la détection.
+
+## 5. Règles sans tags — statut : à faire
+
+Définition, évaluation, choix, création depuis la review avec test.
+Réfs : analyse §3.4, §5.3 point 4, §5.4, §6.2 (choix règle, créer une règle) · architecture §4.2.
+
+**Critères d'acceptation :**
+- Une règle se crée, se modifie et se désactive (identifiant stable, nom, description, un ou
+  plusieurs types, chemin, nom facultatif, libellé de date préféré facultatif, actif) — sans
+  encore de catégorie demandée (voir tranche 8).
+- Une seule règle valide pour un document est présélectionnée ; si plusieurs sont valides, aucune
+  ne l'est et l'utilisateur choisit ; si aucune n'est valide, repli `divers/a-classer/`.
+- La review liste les règles candidates de la plus précise à la moins précise, avec le chemin et
+  le nom qu'elles donneraient et pourquoi elles conviennent.
+- « Créer une règle » depuis la review la préremplit avec le type retenu et le chemin, affiche
+  si elle convient au document, et permet de la tester sur le reste de l'inbox avant de
+  l'enregistrer.
+- Un choix de règle parmi les candidates reste valable tant qu'il en fait encore partie après
+  recalcul ; un choix en dehors des candidates (recherche libre) prime sans être revérifié ;
+  « Aucune règle » reste respecté même s'il ne reste qu'une seule candidate après recalcul.
+
+## 6. Dates — statut : à faire
+
+Détection, libellés, choix, saisie.
+Réfs : analyse §5.3 point 3, §6.2 (choix date), §7 · architecture.
+
+**Critères d'acceptation :**
+- Toutes les dates reconnues dans le texte (formats du tableau §7, jour avant mois, années à 2
+  chiffres) sont relevées avec leur libellé (texte précédent sur la ligne, sinon en-tête de
+  colonne).
+- Les formats écartés (8 chiffres collés, ordre américain, chiffres séparés par espaces) ne sont
+  pas reconnus.
+- Seules les dates entre 1950 et deux ans après aujourd'hui sont retenues.
+- La présélection suit l'ordre : libellé préféré de la règle choisie, sinon libellé ressemblant à
+  une date d'émission, sinon la première du document.
+- Un clic sur une date surlignée la sélectionne (dépend du surlignage, tranche 9 — ici au moins
+  la sélection dans la liste des dates trouvées).
+- L'utilisateur peut saisir une date au lieu d'un candidat détecté.
+
+## 7. Catégories et tags — statut : à faire
+
+Définition, détection, choix, saisie, création depuis une saisie.
+Réfs : analyse §3.2, §3.3, §3.5, §5.3 point 2, §6.2 (choix tags) · architecture §4.2.
+
+**Critères d'acceptation :**
+- Une catégorie de tag se crée, se modifie et se désactive (identifiant stable, nom, description
+  facultative, couleur, actif).
+- Un tag se crée, se modifie et se désactive (identifiant stable, nom slugifié, description
+  facultative, catégorie, valeurs de recherche + mode, actif).
+- Pour chaque catégorie, un seul tag trouvé dans le texte est retenu automatiquement ; si
+  plusieurs sont trouvés, aucun ne l'est et l'utilisateur choisit.
+- La review permet, par catégorie, de choisir parmi les tags trouvés, n'importe quel autre tag,
+  ou de saisir une valeur libre avec l'option « créer un tag ».
+- Une valeur saisie peut être transformée en tag (catégorie et valeurs de recherche indiquées à
+  la volée).
+- Un tag désactivé n'est plus détecté ; les règles qui demandent sa catégorie fonctionnent avec
+  les autres tags actifs.
+
+## 8. Catégories demandées — statut : à faire
+
+Au type (lecture seule pour la règle) et à la règle (ajout libre) ; résolution du nom de fichier
+type → règle.
+Réfs : analyse §3.1, §3.4, §4.2, §4.3 · architecture §4.4.
+
+**Critères d'acceptation :**
+- Un type déclare les catégories qu'il demande habituellement ; elles alimentent les tokens de
+  son nom de fichier par défaut et sont proposées en lecture seule à toute règle qui sélectionne
+  ce type.
+- Une règle compose ses catégories demandées des catégories héritées des types sélectionnés
+  (lecture seule) et de catégories ajoutées librement.
+- Entre plusieurs règles par ailleurs valides (même type), seules celles dont chaque catégorie
+  demandée a une valeur résolue restent candidates ; une règle seule n'est pas écartée pour
+  autant (la review demande la valeur manquante).
+- Le nom de fichier résout dans l'ordre : nom de la règle choisie, sinon nom du type retenu,
+  sinon modèle par défaut global `{date}_{type}_{emetteur}`.
+- La validation statique (tranche 12) vérifie qu'un token de catégorie utilisé correspond à une
+  catégorie existante et, pour un type, figure dans ses catégories demandées.
+
+## 9. Surlignage et clic sur une date — statut : à faire
+
+Surlignage dans la prévisualisation, clic sur une date pour la sélectionner.
+Réfs : analyse §4.3 (positions), §5.2 (position des mots), §6.2 · architecture §4.3, §6.3.
+
+**Critères d'acceptation :**
+- La prévisualisation surligne les mots-clés du type détecté, les tags trouvés (couleur de leur
+  catégorie), et les dates trouvées.
+- Une légende permet d'afficher ou de masquer chaque couleur.
+- Un clic sur une date surlignée la sélectionne comme date retenue dans la review.
+- Les rectangles de surlignage sont calculés par le serveur à partir des positions normalisées
+  (0 à 1), indépendamment de la résolution d'affichage.
+
+## 10. Filtres de l'inbox et validation groupée — statut : à faire
+
+Réfs : analyse §6.1 (filtres, validation groupée).
+
+**Critères d'acceptation :**
+- Filtre « prêts » : documents avec une seule règle valide, toutes les valeurs présentes, un seul
+  type, une date présélectionnée.
+- Filtres par règle et par type, pour traiter à la suite les documents d'une même sorte.
+- Filtre « non supportés ».
+- Une sélection de documents (partielle ou totale) peut être validée en une fois ; avant de
+  confirmer, la liste des noms et chemins à créer est affichée, et chaque document peut être
+  décoché.
+
+## 11. Pages de gestion des définitions — statut : à faire
+
+Désactivation, suppression avec avertissement, statistiques d'utilisation.
+Réfs : analyse §3.7, §6.3.
+
+**Critères d'acceptation :**
+- Une page par sorte (types, catégories, tags, règles) : lister, créer, modifier, désactiver,
+  réactiver, supprimer.
+- La liste affiche date de création, date de dernière utilisation, nombre d'utilisations ; tri
+  par dernière utilisation ; les définitions jamais utilisées sont signalées.
+- Supprimer un type ou une catégorie cité par une règle affiche les règles concernées et propose
+  de le désactiver à la place ; un tag se supprime directement (jamais cité par une règle).
+- Supprimer une définition supprime aussi ses statistiques.
+- « Réinitialiser les statistiques » disponible par élément, par sorte (écran liste), et toutes
+  sortes confondues (écran inbox), toujours avec confirmation ; réinitialiser une catégorie
+  réinitialise aussi ses tags (précisé dans la confirmation).
+- Pour une règle ou un tag, on peut voir les documents de l'inbox qui lui correspondent.
+- Une règle désactivée n'est plus proposée en détection, mais reste testable.
+
+## 12. Validation statique des définitions — statut : à faire
+
+Réfs : analyse §4.3 (validation statique) · architecture §4.5, D12.
+
+**Critères d'acceptation :**
+- À l'enregistrement d'un type ou d'une règle (interface ou fichier modifié à la main), chaque
+  token de catégorie utilisé est vérifié (existe, et pour un type figure dans ses catégories
+  demandées).
+- `{type}` n'est accepté que là où un type est effectivement résolu.
+- Les tokens de date (`{annee-1}`, `{annee+1}`...) sont vérifiés pour cohérence ; un libellé de
+  date préféré sans date plausible est signalé, sans bloquer l'enregistrement.
+- Un chemin de règle ne peut pas sortir de l'archive : rejeté s'il est absolu ou contient `..`.
+- Une définition invalide n'est pas enregistrée ; l'erreur est expliquée dans l'interface.
+- Un fichier de définitions modifié à la main et invalide (YAML ou validation statique) est
+  signalé, la dernière version valide reste en service.
+
+## 13. Historique des archivages et son annulation — statut : à faire
+
+Réfs : analyse §6.4 · architecture §6.5, D11.
+
+**Critères d'acceptation :**
+- Chaque validation ajoute une entrée à `historique.jsonl` (chemin d'origine, chemin
+  d'archivage, date, empreinte), jamais réécrite.
+- L'écran historique liste chaque archivage (origine, destination, date, annulé ou non).
+- Annuler une entrée est refusé, avec explication, si le fichier n'est plus présent au chemin
+  archivé ou si son empreinte a changé depuis.
+- Sinon, le fichier est redéplacé vers son emplacement d'origine dans l'inbox (suffixe `_2` si la
+  place est reprise entre-temps), l'entrée est marquée annulée, les statistiques d'utilisation
+  concernées sont décrémentées, et le document redevient à analyser (pas de limite dans le
+  temps).
+
+## 14. Cohérence des règles (lint) — statut : à faire
+
+Réfs : analyse §6.5 · architecture §4.6.
+
+**Critères d'acceptation :**
+- Un écran accessible depuis la page des règles signale, indépendamment du contenu actuel de
+  l'inbox :
+  - les recouvrements totaux entre règles actives (mêmes types, mêmes catégories demandées) ;
+  - les règles citant un type ou une catégorie désactivé ou supprimé ;
+  - les catégories demandées jamais utilisées dans le chemin ou le nom d'une règle ;
+  - les catégories demandées sans aucun tag actif.
+- Purement informatif : aucune définition n'est modifiée ou désactivée automatiquement.
+
+## 15. Déploiement Docker derrière Traefik — statut : à faire
+
+Réfs : analyse §10 · architecture §10.1, §10.2.
+
+**Critères d'acceptation :**
+- Image Docker (JRE 25, Tesseract + langues fra/nld/eng), trois volumes (inbox, archive,
+  données), aucun port publié, écoute sur `0.0.0.0` en profil `prod`.
+- `docker-compose` avec labels Traefik (routeur, TLS Let's Encrypt, middleware `basicAuth`),
+  inbox partagée en écriture et archive en lecture seule pour la famille.
+- Au démarrage, l'application vérifie que les dossiers existent (ou les crée) et que Tesseract
+  répond, avec un message clair sinon.
+- CI GitHub Actions : image `amd64` construite et publiée sur GHCR à chaque push sur `main`
+  (`:latest`), variante `arm64` sur déclenchement manuel.
