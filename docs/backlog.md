@@ -11,7 +11,7 @@ d'implémenter). Reprend et détaille la proposition de `docs/analyse-fonctionne
 
 Statut possibles : **à faire**, **en cours**, **fait**.
 
-## 1. Inbox — statut : à faire
+## 1. Inbox — statut : fait
 
 Parcours récursif, fichiers ignorés, stabilité, liste, prévisualisation, suppression.
 Réfs : analyse §5.1, §6.1 (sans filtres ni validation groupée, voir tranche 10) · architecture §6.1.
