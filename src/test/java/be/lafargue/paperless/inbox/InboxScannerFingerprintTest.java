@@ -70,6 +70,11 @@ class InboxScannerFingerprintTest {
             public void delete(Path relativePath) {
                 throw new UnsupportedOperationException();
             }
+
+            @Override
+            public void moveTo(Path relativePath, Path destination) {
+                throw new UnsupportedOperationException();
+            }
         };
         InboxScanner scanner = new InboxScanner(files, new StabilityTracker(STABLE_DELAY),
                 List.of(received::add));
@@ -107,6 +112,11 @@ class InboxScannerFingerprintTest {
         @Override
         public void delete(Path relativePath) throws IOException {
             delegate.delete(relativePath);
+        }
+
+        @Override
+        public void moveTo(Path relativePath, Path destination) throws IOException {
+            delegate.moveTo(relativePath, destination);
         }
     }
 }

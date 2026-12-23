@@ -124,6 +124,33 @@ class FilesystemInboxFilesTest {
     }
 
     @Test
+    void movingFileRemovesSourceAndPlacesBytesAtDestination(@TempDir Path tempDir) throws IOException {
+        Path inboxRoot = tempDir.resolve("inbox");
+        write(inboxRoot.resolve("facture.pdf"), "contenu-fictif");
+        Path destination = tempDir.resolve("archive/divers/a-classer/facture.pdf");
+        Files.createDirectories(destination.getParent());
+        FilesystemInboxFiles files = new FilesystemInboxFiles(inboxRoot, ignoreMatcher);
+
+        files.moveTo(Path.of("facture.pdf"), destination);
+
+        assertThat(inboxRoot.resolve("facture.pdf")).doesNotExist();
+        assertThat(Files.readString(destination)).isEqualTo("contenu-fictif");
+    }
+
+    @Test
+    void movingLastFileInSubfolderRemovesEmptySubfolder(@TempDir Path tempDir) throws IOException {
+        Path inboxRoot = tempDir.resolve("inbox");
+        write(inboxRoot.resolve("travail/fiche-de-paie.pdf"), "a");
+        Path destination = tempDir.resolve("archive/fiche-de-paie.pdf");
+        Files.createDirectories(destination.getParent());
+        FilesystemInboxFiles files = new FilesystemInboxFiles(inboxRoot, ignoreMatcher);
+
+        files.moveTo(Path.of("travail/fiche-de-paie.pdf"), destination);
+
+        assertThat(inboxRoot.resolve("travail")).doesNotExist();
+    }
+
+    @Test
     void pathEscapingRootIsRejectedAndSentinelFileIsUntouched(@TempDir Path tempDir) throws IOException {
         Path root = tempDir.resolve("inbox");
         Files.createDirectories(root);

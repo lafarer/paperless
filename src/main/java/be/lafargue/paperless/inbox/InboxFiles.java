@@ -12,4 +12,6 @@ public interface InboxFiles {
     InputStream openStream(Path relativePath) throws IOException;
 
     void delete(Path relativePath) throws IOException;
+
+    void moveTo(Path relativePath, Path destination) throws IOException;
 }

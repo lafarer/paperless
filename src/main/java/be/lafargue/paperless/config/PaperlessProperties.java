@@ -15,6 +15,8 @@ public class PaperlessProperties {
 
     private String inbox = "~/paperless/inbox";
 
+    private String archive = "~/paperless/archive";
+
     private List<String> inboxIgnore = List.of(".*", "._*", "@eaDir", "#recycle", "Thumbs.db", "desktop.ini");
 
     private Duration inboxScanDelay = Duration.ofSeconds(5);
@@ -35,6 +37,10 @@ public class PaperlessProperties {
 
     public Path inboxPath() {
         return expandHome(inbox);
+    }
+
+    public Path archivePath() {
+        return expandHome(archive);
     }
 
     public Path dataPath() {

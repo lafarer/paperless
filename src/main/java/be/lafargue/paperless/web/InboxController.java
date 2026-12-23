@@ -1,5 +1,6 @@
 package be.lafargue.paperless.web;
 
+import be.lafargue.paperless.archive.ValidationService;
 import be.lafargue.paperless.config.PaperlessProperties;
 import be.lafargue.paperless.core.document.SupportedFormat;
 import be.lafargue.paperless.extraction.ExtractionQueue;
@@ -43,10 +44,12 @@ public class InboxController {
     private final ExtractionQueue extractionQueue;
     private final ExtractionTask extractionTask;
     private final TesseractAvailabilityChecker tesseractAvailabilityChecker;
+    private final ValidationService validationService;
 
     public InboxController(InboxScanner scanner, InboxFiles inboxFiles, PaperlessProperties properties,
                             AnalysisStore analysisStore, ExtractionQueue extractionQueue,
-                            ExtractionTask extractionTask, TesseractAvailabilityChecker tesseractAvailabilityChecker) {
+                            ExtractionTask extractionTask, TesseractAvailabilityChecker tesseractAvailabilityChecker,
+                            ValidationService validationService) {
         this.scanner = scanner;
         this.inboxFiles = inboxFiles;
         this.properties = properties;
@@ -54,6 +57,7 @@ public class InboxController {
         this.extractionQueue = extractionQueue;
         this.extractionTask = extractionTask;
         this.tesseractAvailabilityChecker = tesseractAvailabilityChecker;
+        this.validationService = validationService;
     }
 
     @GetMapping
@@ -72,6 +76,10 @@ public class InboxController {
     public String document(@PathVariable String documentId, Model model) {
         InboxDocument found = findOrThrow(documentId);
         model.addAttribute("document", InboxDocumentView.of(found, analysisStore, extractionQueue));
+        if (found.format() instanceof SupportedFormat) {
+            Path preview = validationService.previewRelativePath(found);
+            model.addAttribute("proposedArchivePath", toDisplayPath(preview));
+        }
         return "inbox/document";
     }
 
@@ -109,6 +117,26 @@ public class InboxController {
         return "inbox/documents :: list";
     }
 
+    @PostMapping("/{documentId}/validate")
+    public String validate(@PathVariable String documentId,
+                            @RequestHeader(value = "HX-Target", required = false) String hxTarget,
+                            HttpServletResponse response,
+                            Model model) throws IOException {
+        InboxDocument document = findOrThrow(documentId);
+        if (!(document.format() instanceof SupportedFormat)) {
+            throw new DocumentNotFoundException();
+        }
+
+        validationService.validate(document);
+        scanner.scan();
+
+        if (!"inbox-list".equals(hxTarget)) {
+            response.setHeader("HX-Redirect", "/inbox");
+        }
+        populateList(model);
+        return "inbox/documents :: list";
+    }
+
     @PostMapping("/tesseract-recheck")
     public String recheckTesseract(Model model) {
         tesseractAvailabilityChecker.recheckNow();
@@ -124,6 +152,10 @@ public class InboxController {
         extractionQueue.submit(document.contentHash(), () -> extractionTask.run(document));
 
         return "redirect:/inbox/" + documentId;
+    }
+
+    private static String toDisplayPath(Path relativePath) {
+        return relativePath.toString().replace(java.io.File.separatorChar, '/');
     }
 
     private InboxDocument findOrThrow(String documentId) {

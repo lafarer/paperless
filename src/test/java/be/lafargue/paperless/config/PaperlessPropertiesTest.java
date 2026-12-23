@@ -56,4 +56,21 @@ class PaperlessPropertiesTest {
 
         assertThat(properties.dataPath()).isEqualTo(Path.of("/var/paperless/data"));
     }
+
+    @Test
+    void expandsLeadingTildeToUserHomeForArchivePath() {
+        PaperlessProperties properties = new PaperlessProperties();
+        properties.setArchive("~/paperless/archive");
+
+        Path expected = Path.of(System.getProperty("user.home"), "paperless", "archive");
+        assertThat(properties.archivePath()).isEqualTo(expected);
+    }
+
+    @Test
+    void leavesAbsoluteArchivePathUntouched() {
+        PaperlessProperties properties = new PaperlessProperties();
+        properties.setArchive("/var/paperless/archive");
+
+        assertThat(properties.archivePath()).isEqualTo(Path.of("/var/paperless/archive"));
+    }
 }

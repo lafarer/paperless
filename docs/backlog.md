@@ -53,7 +53,7 @@ Réfs : analyse §5.2 · architecture §4.2 (détection illisible), §6.2, D6, D
   (<https://tesseract-ocr.github.io/tessdoc/Installation.html>). Tant que ce n'est pas résolu,
   l'extraction des documents concernés reste en attente plutôt que d'échouer silencieusement.
 
-## 3. Validation — statut : à faire
+## 3. Validation — statut : fait
 
 Repli `divers/a-classer/`, nom par défaut, slugification et `_2`.
 Réfs : analyse §4.1, §4.2, §4.4, §5.3 point 5, §6.2 (action Valider) · architecture §4.4, §6.4.

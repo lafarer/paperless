@@ -1,5 +1,6 @@
 package be.lafargue.paperless.web;
 
+import be.lafargue.paperless.archive.ValidationService;
 import be.lafargue.paperless.config.PaperlessProperties;
 import be.lafargue.paperless.core.document.DocumentFormat;
 import be.lafargue.paperless.core.document.SupportedFormat;
@@ -62,6 +63,9 @@ class InboxControllerTest {
 
     @MockitoBean
     private TesseractAvailabilityChecker tesseractAvailabilityChecker;
+
+    @MockitoBean
+    private ValidationService validationService;
 
     @BeforeEach
     void stubTesseractAsAvailable() {
@@ -210,6 +214,61 @@ class InboxControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(analysisStore, never()).delete(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void documentPageShowsProposedArchivePath() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+
+        mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("divers/a-classer/facture.pdf")));
+    }
+
+    @Test
+    void validateMovesDocumentAndRescans() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        when(scanner.currentDocuments()).thenReturn(List.of());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/validate", documentId).header("HX-Target", "inbox-list"))
+                .andExpect(status().isOk());
+
+        verify(validationService).validate(document);
+        verify(scanner).scan();
+    }
+
+    @Test
+    void validateOfUnknownDocumentIs404() throws Exception {
+        String documentId = DocumentId.encode(Path.of("inconnu.pdf"));
+        when(scanner.find(Path.of("inconnu.pdf"))).thenReturn(Optional.empty());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/validate", documentId))
+                .andExpect(status().isNotFound());
+
+        verify(validationService, never()).validate(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void validateOfUnsupportedDocumentIs404() throws Exception {
+        Path relativePath = Path.of("photo.heic");
+        InboxDocument document = new InboxDocument(relativePath, new UnsupportedFormat("raison"), "hash-heic");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/validate", documentId))
+                .andExpect(status().isNotFound());
+
+        verify(validationService, never()).validate(org.mockito.ArgumentMatchers.any());
     }
 
     @Test

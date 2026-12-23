@@ -11,9 +11,15 @@
 <div class="flex items-center justify-between mb-4">
     <sl:button as="a" th:href="@{/inbox}" variant="outline" size="sm">&larr; Retour à l'inbox</sl:button>
     <h1 class="text-xl font-bold" th:text="${document.fileName}">facture.pdf</h1>
-    <sl:button th:attr="commandfor='delete-document'" command="show-modal" variant="destructive" size="sm">
-        Supprimer
-    </sl:button>
+    <div class="flex items-center gap-2">
+        <sl:button th:if="${document.supported}" hx:post="@{/inbox/{id}/validate(id=${document.documentId})}"
+                   variant="default" size="sm">
+            Valider
+        </sl:button>
+        <sl:button th:attr="commandfor='delete-document'" command="show-modal" variant="destructive" size="sm">
+            Supprimer
+        </sl:button>
+    </div>
 </div>
 
 <div th:if="${document.supported}" class="flex items-center gap-3 mb-4">
@@ -27,6 +33,10 @@
         </form>
     </th:block>
 </div>
+
+<p th:if="${document.supported}" class="mb-4 text-sm">
+    Archivage proposé : <code th:text="${proposedArchivePath}">divers/a-classer/facture.pdf</code>
+</p>
 
 <iframe th:if="${document.supported and document.pdf}"
         th:src="@{/inbox/{id}/content(id=${document.documentId})}"
