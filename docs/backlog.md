@@ -29,7 +29,7 @@ Réfs : analyse §5.1, §6.1 (sans filtres ni validation groupée, voir tranche 
 - Supprimer un document demande confirmation, supprime le fichier sans corbeille, et supprime le
   sous-dossier de l'inbox s'il devient vide.
 
-## 2. Extraction — statut : à faire
+## 2. Extraction — statut : fait
 
 File d'attente, couche texte et OCR, avancement en direct, ré-analyse.
 Réfs : analyse §5.2 · architecture §4.2 (détection illisible), §6.2, D6, D10.

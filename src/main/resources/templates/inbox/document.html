@@ -16,6 +16,18 @@
     </sl:button>
 </div>
 
+<div th:if="${document.supported}" class="flex items-center gap-3 mb-4">
+    <sl:badge th:if="${document.extractionStatus == 'en_attente'}" variant="secondary">en attente</sl:badge>
+    <sl:badge th:if="${document.extractionStatus == 'en_cours'}" variant="info">extraction en cours</sl:badge>
+    <sl:badge th:if="${document.extractionStatus == 'extrait'}" variant="success">extrait</sl:badge>
+    <th:block th:if="${document.extractionStatus == 'erreur'}">
+        <sl:badge variant="destructive" th:text="${document.extractionErrorMessage}">erreur</sl:badge>
+        <form th:action="@{/inbox/{id}/reanalyze(id=${document.documentId})}" method="post" style="display:inline;">
+            <sl:button type="submit" variant="outline" size="sm">Ré-analyser</sl:button>
+        </form>
+    </th:block>
+</div>
+
 <iframe th:if="${document.supported and document.pdf}"
         th:src="@{/inbox/{id}/content(id=${document.documentId})}"
         style="width:100%; height:80vh; border:1px solid var(--sl-border, #ccc);"

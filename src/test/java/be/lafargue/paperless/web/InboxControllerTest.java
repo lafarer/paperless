@@ -4,10 +4,16 @@ import be.lafargue.paperless.config.PaperlessProperties;
 import be.lafargue.paperless.core.document.DocumentFormat;
 import be.lafargue.paperless.core.document.SupportedFormat;
 import be.lafargue.paperless.core.document.UnsupportedFormat;
+import be.lafargue.paperless.extraction.ExtractionQueue;
+import be.lafargue.paperless.extraction.ExtractionTask;
+import be.lafargue.paperless.extraction.TesseractAvailabilityChecker;
+import be.lafargue.paperless.extraction.TesseractStatus;
 import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxFiles;
 import be.lafargue.paperless.inbox.InboxScanner;
 import be.lafargue.paperless.inbox.PathEscapesInboxException;
+import be.lafargue.paperless.storage.AnalysisStore;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -45,6 +51,23 @@ class InboxControllerTest {
     @MockitoBean
     private InboxFiles inboxFiles;
 
+    @MockitoBean
+    private AnalysisStore analysisStore;
+
+    @MockitoBean
+    private ExtractionQueue extractionQueue;
+
+    @MockitoBean
+    private ExtractionTask extractionTask;
+
+    @MockitoBean
+    private TesseractAvailabilityChecker tesseractAvailabilityChecker;
+
+    @BeforeEach
+    void stubTesseractAsAvailable() {
+        when(tesseractAvailabilityChecker.currentStatus()).thenReturn(new TesseractStatus(true, List.of(), null));
+    }
+
     @TestConfiguration
     static class TestConfig {
         @Bean
@@ -67,9 +90,9 @@ class InboxControllerTest {
     @Test
     void documentsFragmentListsSupportedAndUnsupportedDocuments() throws Exception {
         InboxDocument supported = new InboxDocument(
-                Path.of("travail/facture.pdf"), new SupportedFormat(DocumentFormat.PDF));
+                Path.of("travail/facture.pdf"), new SupportedFormat(DocumentFormat.PDF), "hash-facture");
         InboxDocument unsupported = new InboxDocument(
-                Path.of("photo.heic"), new UnsupportedFormat("Format HEIC non pris en charge."));
+                Path.of("photo.heic"), new UnsupportedFormat("Format HEIC non pris en charge."), "hash-heic");
         when(scanner.currentDocuments()).thenReturn(List.of(supported, unsupported));
 
         mockMvc.perform(get("/inbox/documents"))
@@ -83,7 +106,7 @@ class InboxControllerTest {
     @Test
     void previewServesPdfBytesWithCorrectContentType() throws Exception {
         Path relativePath = Path.of("facture.pdf");
-        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF));
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         InputStream stream = new ByteArrayInputStream("contenu-pdf-fictif".getBytes(StandardCharsets.UTF_8));
@@ -98,7 +121,7 @@ class InboxControllerTest {
     @Test
     void previewOfUnsupportedDocumentIs404() throws Exception {
         Path relativePath = Path.of("photo.heic");
-        InboxDocument document = new InboxDocument(relativePath, new UnsupportedFormat("raison"));
+        InboxDocument document = new InboxDocument(relativePath, new UnsupportedFormat("raison"), "hash-unsupported");
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
 
@@ -124,7 +147,7 @@ class InboxControllerTest {
     @Test
     void deleteRemovesFileAndRescans() throws Exception {
         Path relativePath = Path.of("facture.pdf");
-        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF));
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         when(scanner.currentDocuments()).thenReturn(List.of());
@@ -150,7 +173,7 @@ class InboxControllerTest {
     @Test
     void deleteRejectedByFilesystemAsPathEscapeIs400() throws Exception {
         Path relativePath = Path.of("facture.pdf");
-        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF));
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         org.mockito.Mockito.doThrow(new PathEscapesInboxException(relativePath))
@@ -158,5 +181,34 @@ class InboxControllerTest {
 
         mockMvc.perform(delete("/inbox/{id}", documentId))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reanalyzeClearsAnalysisAndResubmitsToQueue() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/reanalyze", documentId))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .redirectedUrl("/inbox/" + documentId));
+
+        verify(analysisStore).delete("hash-pdf");
+        verify(extractionQueue).submit(eq("hash-pdf"), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void reanalyzeOfUnknownDocumentIs404() throws Exception {
+        String documentId = DocumentId.encode(Path.of("inconnu.pdf"));
+        when(scanner.find(Path.of("inconnu.pdf"))).thenReturn(Optional.empty());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/reanalyze", documentId))
+                .andExpect(status().isNotFound());
+
+        verify(analysisStore, never()).delete(org.mockito.ArgumentMatchers.any());
     }
 }

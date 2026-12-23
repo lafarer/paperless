@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.io.IOException;
+import java.util.List;
 
 @Configuration
 @EnableConfigurationProperties(PaperlessProperties.class)
@@ -27,7 +28,8 @@ public class InboxConfiguration {
     }
 
     @Bean
-    InboxScanner inboxScanner(InboxFiles inboxFiles, StabilityTracker stabilityTracker) {
-        return new InboxScanner(inboxFiles, stabilityTracker);
+    InboxScanner inboxScanner(InboxFiles inboxFiles, StabilityTracker stabilityTracker,
+                              List<InboxScanListener> listeners) {
+        return new InboxScanner(inboxFiles, stabilityTracker, listeners);
     }
 }

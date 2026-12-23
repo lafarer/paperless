@@ -33,5 +33,27 @@ class PaperlessPropertiesTest {
                 .containsExactly(".*", "._*", "@eaDir", "#recycle", "Thumbs.db", "desktop.ini");
         assertThat(properties.getInboxScanDelay()).isEqualTo(java.time.Duration.ofSeconds(5));
         assertThat(properties.getInboxStableDelay()).isEqualTo(java.time.Duration.ofSeconds(5));
+        assertThat(properties.getOcrWorkers()).isEqualTo(2);
+        assertThat(properties.getOcrTimeout()).isEqualTo(java.time.Duration.ofSeconds(120));
+        assertThat(properties.getTesseractCommand()).isEqualTo("tesseract");
+        assertThat(properties.getTesseractLanguages()).isEqualTo("fra+nld+eng");
+        assertThat(properties.getTesseractCheckDelay()).isEqualTo(java.time.Duration.ofMinutes(5));
+    }
+
+    @Test
+    void expandsLeadingTildeToUserHomeForDataPath() {
+        PaperlessProperties properties = new PaperlessProperties();
+        properties.setData("~/.paperless");
+
+        Path expected = Path.of(System.getProperty("user.home"), ".paperless");
+        assertThat(properties.dataPath()).isEqualTo(expected);
+    }
+
+    @Test
+    void leavesAbsoluteDataPathUntouched() {
+        PaperlessProperties properties = new PaperlessProperties();
+        properties.setData("/var/paperless/data");
+
+        assertThat(properties.dataPath()).isEqualTo(Path.of("/var/paperless/data"));
     }
 }

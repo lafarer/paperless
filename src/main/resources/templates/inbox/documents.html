@@ -6,6 +6,24 @@
      hx:trigger="|every ${scanDelaySeconds}s|"
      hx-swap="outerHTML">
 
+    <sl:alert th:if="${!tesseractStatus.available}" variant="warning" class="mb-3">
+        <sl:icon name="circle-alert"/>
+        <sl:alert-title>Tesseract indisponible</sl:alert-title>
+        <sl:alert-description>
+            <p th:if="${!#lists.isEmpty(tesseractStatus.missingLanguages)}">
+                Langue(s) manquante(s) : <span th:text="${#strings.listJoin(tesseractStatus.missingLanguages, ', ')}">fra</span>.
+            </p>
+            <p th:unless="${!#lists.isEmpty(tesseractStatus.missingLanguages)}" th:text="${tesseractStatus.errorMessage}">
+                Tesseract ne répond pas.
+            </p>
+            <p>
+                <a href="https://tesseract-ocr.github.io/tessdoc/Installation.html" target="_blank" rel="noopener">
+                    Documentation d'installation de Tesseract
+                </a>
+            </p>
+        </sl:alert-description>
+    </sl:alert>
+
     <sl:item-group th:if="${not #lists.isEmpty(documents)}" layout="list">
         <th:block th:each="doc : ${documents}">
             <sl:item variant="outline" th:id="|doc-${doc.documentId}|">
@@ -14,6 +32,12 @@
                     <sl:item-description th:if="${doc.subfolder}" th:text="${doc.subfolder}">sous-dossier</sl:item-description>
                     <sl:badge th:if="${!doc.supported}" variant="warning" th:text="${doc.unsupportedReason}">
                         non supporté
+                    </sl:badge>
+                    <sl:badge th:if="${doc.extractionStatus == 'en_attente'}" variant="secondary">en attente</sl:badge>
+                    <sl:badge th:if="${doc.extractionStatus == 'en_cours'}" variant="info">extraction en cours</sl:badge>
+                    <sl:badge th:if="${doc.extractionStatus == 'extrait'}" variant="success">extrait</sl:badge>
+                    <sl:badge th:if="${doc.extractionStatus == 'erreur'}" variant="destructive" th:text="${doc.extractionErrorMessage}">
+                        erreur
                     </sl:badge>
                 </sl:item-content>
                 <sl:item-actions>

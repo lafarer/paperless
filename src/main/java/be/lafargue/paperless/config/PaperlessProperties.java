@@ -21,11 +21,31 @@ public class PaperlessProperties {
 
     private Duration inboxStableDelay = Duration.ofSeconds(5);
 
+    private String data = "~/.paperless";
+
+    private int ocrWorkers = 2;
+
+    private Duration ocrTimeout = Duration.ofSeconds(120);
+
+    private String tesseractCommand = "tesseract";
+
+    private String tesseractLanguages = "fra+nld+eng";
+
+    private Duration tesseractCheckDelay = Duration.ofMinutes(5);
+
     public Path inboxPath() {
-        if (inbox.startsWith("~")) {
+        return expandHome(inbox);
+    }
+
+    public Path dataPath() {
+        return expandHome(data);
+    }
+
+    private static Path expandHome(String rawPath) {
+        if (rawPath.startsWith("~")) {
             String home = System.getProperty("user.home");
-            return Path.of(home, inbox.substring(1)).normalize();
+            return Path.of(home, rawPath.substring(1)).normalize();
         }
-        return Path.of(inbox);
+        return Path.of(rawPath);
     }
 }

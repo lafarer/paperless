@@ -1,0 +1,29 @@
+package be.lafargue.paperless.storage;
+
+import be.lafargue.paperless.core.text.ExtractedText;
+
+import java.time.Instant;
+
+/**
+ * Forme persistée dans {@code analyses/<sha256>.json}. Pas de champ pour les choix de
+ * l'utilisateur (n'existe pas avant la tranche 5.4) : Jackson 3 tolère déjà, par défaut, un champ
+ * manquant à la lecture et un champ inconnu dans le JSON (voir {@link JsonAnalysisStore}).
+ *
+ * <p>{@code relativePath} est un {@code String}, pas un {@code java.nio.file.Path} : la
+ * sérialisation Jackson par défaut d'un {@code Path} passe par {@code toUri()}, qui résout un
+ * chemin relatif en URI absolue liée au répertoire courant de la JVM — faux et non portable ici,
+ * où ce chemin doit rester relatif à la racine de l'inbox.
+ *
+ * @param extractedText null tant que {@code status != EXTRACTED}
+ * @param extractedAt   null tant que {@code status != EXTRACTED}
+ * @param errorMessage  non-null seulement si {@code status == ERROR}
+ */
+public record StoredAnalysis(
+        int version,
+        String relativePath,
+        String contentHash,
+        AnalysisStatus status,
+        ExtractedText extractedText,
+        Instant extractedAt,
+        String errorMessage) {
+}

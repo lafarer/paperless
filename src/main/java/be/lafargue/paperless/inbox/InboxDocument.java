@@ -4,7 +4,7 @@ import be.lafargue.paperless.core.document.FormatDetection;
 
 import java.nio.file.Path;
 
-public record InboxDocument(Path relativePath, FormatDetection format) {
+public record InboxDocument(Path relativePath, FormatDetection format, String contentHash) {
 
     public String fileName() {
         return relativePath.getFileName().toString();
