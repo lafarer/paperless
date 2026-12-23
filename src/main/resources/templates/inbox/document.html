@@ -71,6 +71,37 @@
     </form>
 </div>
 
+<div th:if="${dateCandidates != null}" class="mb-4">
+    <h2 class="font-semibold mb-2">Date</h2>
+    <ul th:if="${not #lists.isEmpty(dateCandidates)}">
+        <li th:each="candidate : ${dateCandidates}" class="flex items-center gap-2">
+            <sl:badge th:if="${candidate == effectiveDate}" variant="success" th:text="${candidate.date}">
+                2026-10-15
+            </sl:badge>
+            <sl:badge th:unless="${candidate == effectiveDate}" variant="secondary" th:text="${candidate.date}">
+                2026-10-15
+            </sl:badge>
+            <span th:text="${#strings.isEmpty(candidate.label) ? '(sans libellé)' : candidate.label}">Date</span>
+            <form th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post">
+                <input type="hidden" name="date" th:value="${candidate.date}"/>
+                <input type="hidden" name="label" th:value="${candidate.label}"/>
+                <sl:button type="submit" variant="outline" size="sm">Choisir</sl:button>
+            </form>
+        </li>
+    </ul>
+    <p th:if="${#lists.isEmpty(dateCandidates)}">Aucune date détectée.</p>
+
+    <form th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post" class="flex items-center gap-2 mt-2">
+        <sl:input type="date" name="date" th:value="${effectiveDate != null ? effectiveDate.date : null}"/>
+        <sl:button type="submit" variant="outline" size="sm">Saisir une date</sl:button>
+    </form>
+
+    <form th:if="${dateChosenManually}" th:action="@{/inbox/{id}/date/reset(id=${document.documentId})}"
+          method="post" class="mt-2">
+        <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
+    </form>
+</div>
+
 <div th:if="${ruleCandidates != null}" class="mb-4">
     <h2 class="font-semibold mb-2">Règle</h2>
     <p th:if="${noRuleChosen}"><sl:badge variant="secondary">Aucune règle</sl:badge></p>

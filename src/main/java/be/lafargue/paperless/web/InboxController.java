@@ -2,6 +2,11 @@ package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.archive.ValidationService;
 import be.lafargue.paperless.config.PaperlessProperties;
+import be.lafargue.paperless.core.dates.DateCandidate;
+import be.lafargue.paperless.core.dates.DateDetector;
+import be.lafargue.paperless.core.dates.DateProposition;
+import be.lafargue.paperless.core.dates.DateResolution;
+import be.lafargue.paperless.core.dates.DateTokens;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.detection.RuleCandidate;
@@ -46,8 +51,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Controller
 @RequestMapping("/inbox")
@@ -115,6 +123,26 @@ public class InboxController {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save(analysis.withChosenTypeId(null));
+        return "redirect:/inbox/" + documentId;
+    }
+
+    @PostMapping("/{documentId}/date")
+    public String chooseDate(@PathVariable String documentId, @RequestParam LocalDate date,
+                              @RequestParam(required = false) String label) {
+        InboxDocument document = findOrThrow(documentId);
+        StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        // `label` absent (formulaire de saisie libre) -> null (saisie manuelle) ; `label` présent,
+        // même vide (candidat sans libellé détecté) -> conservé tel quel, pour que le candidat
+        // choisi reste reconnaissable après ce choix (analyse §5.4).
+        analysisStore.save(analysis.withChosenDate(date, label));
+        return "redirect:/inbox/" + documentId;
+    }
+
+    @PostMapping("/{documentId}/date/reset")
+    public String resetDateChoice(@PathVariable String documentId) {
+        InboxDocument document = findOrThrow(documentId);
+        StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        analysisStore.save(analysis.withDateChoiceReset());
         return "redirect:/inbox/" + documentId;
     }
 
@@ -245,12 +273,26 @@ public class InboxController {
         RuleProposition ruleProposition = RuleDetector.detect(effectiveTypeId, activeRules);
         String effectiveRuleId = RuleResolution.effectiveRuleId(ruleProposition, analysis.chosenRuleId(),
                 analysis.chosenRuleIsFreeChoice(), analysis.noRuleChosen(), allRules);
+        Optional<Rule> effectiveRule = effectiveRuleId == null ? Optional.empty()
+                : allRules.stream().filter(rule -> rule.id().equals(effectiveRuleId)).findFirst();
+
+        DateProposition dateProposition = DateDetector.detect(analysis.extractedText(),
+                effectiveRule.map(Rule::preferredDateLabel).orElse(null), LocalDate.now());
+        DateCandidate effectiveDate = DateResolution.effectiveDate(dateProposition, analysis.chosenDate(),
+                analysis.chosenDateLabel());
+        model.addAttribute("dateCandidates", dateProposition.candidates());
+        model.addAttribute("effectiveDate", effectiveDate);
+        model.addAttribute("dateChosenManually", analysis.chosenDate() != null);
 
         String fileName = document.fileName();
         int dot = fileName.lastIndexOf('.');
         String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
         String extension = dot > 0 ? fileName.substring(dot + 1) : "";
-        Map<String, String> tokens = effectiveTypeId != null ? Map.of("type", effectiveTypeId) : Map.of();
+        Map<String, String> tokens = new HashMap<>();
+        if (effectiveTypeId != null) {
+            tokens.put("type", effectiveTypeId);
+        }
+        tokens.putAll(DateTokens.tokensFor(effectiveDate != null ? effectiveDate.date() : null));
         List<RuleCandidateView> candidateViews = ruleProposition.candidates().stream()
                 .map(RuleCandidate::rule)
                 .map(rule -> new RuleCandidateView(rule.id(), rule.name(),

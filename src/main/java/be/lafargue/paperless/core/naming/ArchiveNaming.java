@@ -18,7 +18,7 @@ public final class ArchiveNaming {
     /** Modèle par défaut global (analyse §4.2). */
     public static final String DEFAULT_NAME_TEMPLATE = "{date}_{type}_{emetteur}";
 
-    private static final Pattern TOKEN = Pattern.compile("^\\{([a-zA-Z0-9-]+)}$");
+    private static final Pattern TOKEN = Pattern.compile("^\\{([a-zA-Z0-9+-]+)}$");
 
     private ArchiveNaming() {
     }

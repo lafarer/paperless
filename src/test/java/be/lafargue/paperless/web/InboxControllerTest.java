@@ -40,6 +40,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -436,6 +437,84 @@ class InboxControllerTest {
                 new Page(0, false, List.of(new Word(word, word, new NormalizedRect(0.1, 0.1, 0.3, 0.15), 1.0)))));
         return new StoredAnalysis(1, "facture.pdf", hash, AnalysisStatus.EXTRACTED, text,
                 Instant.parse("2026-12-22T10:00:00Z"), null, UserChoices.empty().withChosenTypeId(chosenTypeId));
+    }
+
+    @Test
+    void documentPageShowsDetectedDateCandidate() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysisWithDateCandidate("hash-pdf", null, null)));
+        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+
+        mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("2023-04-17")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Date")));
+    }
+
+    @Test
+    void choosingADateCandidatePersistsItOnTheAnalysis() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        StoredAnalysis analysis = analysisWithDateCandidate("hash-pdf", null, null);
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/date", documentId)
+                        .param("date", "2023-04-17")
+                        .param("label", "Date"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .redirectedUrl("/inbox/" + documentId));
+
+        verify(analysisStore).save(analysis.withChosenDate(LocalDate.of(2023, 4, 17), "Date"));
+    }
+
+    @Test
+    void enteringADateManuallyStoresNoLabel() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        StoredAnalysis analysis = analysisWithDateCandidate("hash-pdf", null, null);
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/date", documentId)
+                        .param("date", "2023-06-01"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(analysisStore).save(analysis.withChosenDate(LocalDate.of(2023, 6, 1), null));
+    }
+
+    @Test
+    void resettingDateChoiceClearsIt() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        StoredAnalysis analysis = analysisWithDateCandidate("hash-pdf", LocalDate.of(2023, 6, 1), null);
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/date/reset", documentId))
+                .andExpect(status().is3xxRedirection());
+
+        verify(analysisStore).save(analysis.withDateChoiceReset());
+    }
+
+    private static StoredAnalysis analysisWithDateCandidate(String hash, LocalDate chosenDate, String chosenDateLabel) {
+        ExtractedText text = new ExtractedText(List.of(
+                new Page(0, false, List.of(
+                        new Word("Date:", "date", new NormalizedRect(0.10, 0.10, 0.20, 0.12), 1.0),
+                        new Word("17/04/2023", "17042023", new NormalizedRect(0.25, 0.10, 0.40, 0.12), 1.0)))));
+        UserChoices choices = UserChoices.empty().withChosenDate(chosenDate, chosenDateLabel);
+        return new StoredAnalysis(1, "facture.pdf", hash, AnalysisStatus.EXTRACTED, text,
+                Instant.parse("2026-12-22T10:00:00Z"), null, choices);
     }
 
     @Test

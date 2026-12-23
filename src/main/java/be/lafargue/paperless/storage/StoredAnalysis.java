@@ -3,6 +3,7 @@ package be.lafargue.paperless.storage;
 import be.lafargue.paperless.core.text.ExtractedText;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * Forme persistée dans {@code analyses/<sha256>.json}. Jackson 3 tolère par défaut un champ
@@ -50,6 +51,14 @@ public record StoredAnalysis(
         return choices().noRuleChosen();
     }
 
+    public LocalDate chosenDate() {
+        return choices().chosenDate();
+    }
+
+    public String chosenDateLabel() {
+        return choices().chosenDateLabel();
+    }
+
     public StoredAnalysis withChosenTypeId(String chosenTypeId) {
         return withChoices(choices().withChosenTypeId(chosenTypeId));
     }
@@ -64,6 +73,14 @@ public record StoredAnalysis(
 
     public StoredAnalysis withRuleChoiceReset() {
         return withChoices(choices().withRuleChoiceReset());
+    }
+
+    public StoredAnalysis withChosenDate(LocalDate chosenDate, String chosenDateLabel) {
+        return withChoices(choices().withChosenDate(chosenDate, chosenDateLabel));
+    }
+
+    public StoredAnalysis withDateChoiceReset() {
+        return withChoices(choices().withDateChoiceReset());
     }
 
     private StoredAnalysis withChoices(UserChoices choices) {

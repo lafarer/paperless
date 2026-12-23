@@ -104,7 +104,7 @@ Réfs : analyse §3.4, §5.3 point 4, §5.4, §6.2 (choix règle, créer une rè
   recalcul ; un choix en dehors des candidates (recherche libre) prime sans être revérifié ;
   « Aucune règle » reste respecté même s'il ne reste qu'une seule candidate après recalcul.
 
-## 6. Dates — statut : à faire
+## 6. Dates — statut : fait
 
 Détection, libellés, choix, saisie.
 Réfs : analyse §5.3 point 3, §6.2 (choix date), §7 · architecture.

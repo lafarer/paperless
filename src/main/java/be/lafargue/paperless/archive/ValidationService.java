@@ -1,5 +1,10 @@
 package be.lafargue.paperless.archive;
 
+import be.lafargue.paperless.core.dates.DateCandidate;
+import be.lafargue.paperless.core.dates.DateDetector;
+import be.lafargue.paperless.core.dates.DateProposition;
+import be.lafargue.paperless.core.dates.DateResolution;
+import be.lafargue.paperless.core.dates.DateTokens;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.detection.RuleDetector;
@@ -17,6 +22,8 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -90,7 +97,20 @@ public class ValidationService {
         Optional<Rule> effectiveRule = effectiveRuleId == null ? Optional.empty()
                 : allRules.stream().filter(rule -> rule.id().equals(effectiveRuleId)).findFirst();
 
-        Map<String, String> tokens = effectiveTypeId != null ? Map.of("type", effectiveTypeId) : Map.of();
+        DateProposition dateProposition = analysis.isPresent()
+                ? DateDetector.detect(analysis.get().extractedText(),
+                        effectiveRule.map(Rule::preferredDateLabel).orElse(null), LocalDate.now())
+                : new DateProposition(List.of(), null);
+        DateCandidate effectiveDate = analysis.isPresent()
+                ? DateResolution.effectiveDate(dateProposition, analysis.get().chosenDate(),
+                        analysis.get().chosenDateLabel())
+                : dateProposition.preselected();
+
+        Map<String, String> tokens = new HashMap<>();
+        if (effectiveTypeId != null) {
+            tokens.put("type", effectiveTypeId);
+        }
+        tokens.putAll(DateTokens.tokensFor(effectiveDate != null ? effectiveDate.date() : null));
 
         Path path;
         String template;

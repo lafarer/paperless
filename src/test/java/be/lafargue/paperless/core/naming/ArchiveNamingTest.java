@@ -43,6 +43,13 @@ class ArchiveNamingTest {
     }
 
     @Test
+    void tokenNameWithAPlusSignIsResolved() {
+        assertThat(ArchiveNaming.resolveBaseName("{annee+1}_{type}",
+                Map.of("annee+1", "2027", "type", "facture"), "repli"))
+                .isEqualTo("2027_facture");
+    }
+
+    @Test
     void fixedTextPartIsKeptAndSlugified() {
         assertThat(ArchiveNaming.resolveBaseName("Acme_{type}", Map.of("type", "facture"), "repli"))
                 .isEqualTo("acme_facture");
