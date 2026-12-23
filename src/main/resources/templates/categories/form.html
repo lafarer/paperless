@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Paperless — Catégorie</title>
+    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
+    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+</head>
+<body class="p-6">
+<div class="flex items-center justify-between mb-4">
+    <sl:button as="a" th:href="@{/categories}" variant="outline" size="sm">&larr; Retour aux catégories</sl:button>
+    <h1 class="text-xl font-bold">Catégorie</h1>
+</div>
+
+<sl:form th:object="${form}" th:action="${formAction}" method="post" novalidate>
+    <input type="hidden" th:field="*{id}"/>
+    <sl:field-group>
+        <sl:field th:field="*{name}">
+            <sl:field-label>Nom</sl:field-label>
+            <sl:input/>
+            <sl:field-error/>
+        </sl:field>
+
+        <sl:field th:field="*{description}">
+            <sl:field-label>Description</sl:field-label>
+            <sl:textarea/>
+        </sl:field>
+
+        <sl:field th:field="*{color}">
+            <sl:field-label>Couleur de surlignage</sl:field-label>
+            <sl:input/>
+        </sl:field>
+
+        <sl:field orientation="horizontal">
+            <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+        </sl:field>
+
+        <sl:field orientation="horizontal">
+            <sl:button type="submit">Enregistrer</sl:button>
+        </sl:field>
+    </sl:field-group>
+</sl:form>
+</body>
+</html>

@@ -1,8 +1,10 @@
 package be.lafargue.paperless.definitions;
 
+import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
 
 import java.io.IOException;
@@ -24,6 +26,14 @@ public interface DefinitionsStore {
     /** Même sémantique upsert que {@link #saveType}, pour une règle. */
     Rule saveRule(String id, String name, String description, List<String> typeIds, String path,
                   String fileNameTemplate, String preferredDateLabel, boolean active) throws IOException;
+
+    /** Même sémantique upsert que {@link #saveType}, pour une catégorie de tag. */
+    Category saveCategory(String id, String name, String description, String color, boolean active)
+            throws IOException;
+
+    /** Même sémantique upsert que {@link #saveType}, pour un tag. */
+    Tag saveTag(String id, String name, String description, String categoryId, List<String> searchValues,
+                MatchMode mode, boolean active) throws IOException;
 
     /**
      * Dernière erreur de rechargement d'un fichier de définitions modifié à la main, par fichier

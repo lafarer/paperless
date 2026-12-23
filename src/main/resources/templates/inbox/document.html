@@ -71,6 +71,57 @@
     </form>
 </div>
 
+<div th:if="${tagCategories != null}" class="mb-4">
+    <div th:each="categoryView : ${tagCategories}" class="mb-4">
+        <h2 class="font-semibold mb-2" th:text="${categoryView.category.name}">Personne</h2>
+        <ul th:if="${not #lists.isEmpty(categoryView.candidates)}">
+            <li th:each="candidate : ${categoryView.candidates}">
+                <sl:badge th:if="${candidate.tag.id == categoryView.effectiveTagId}" variant="success"
+                          th:text="${candidate.tag.name}">
+                    Jean
+                </sl:badge>
+                <sl:badge th:unless="${candidate.tag.id == categoryView.effectiveTagId}" variant="secondary"
+                          th:text="${candidate.tag.name}">
+                    Jean
+                </sl:badge>
+                — valeurs trouvées : <span th:text="${#strings.listJoin(candidate.matchedKeywords, ', ')}">jean</span>
+            </li>
+        </ul>
+        <p th:if="${#lists.isEmpty(categoryView.candidates)}">Aucun tag détecté.</p>
+
+        <form th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
+              method="post" class="flex items-center gap-2 mt-2">
+            <sl:native-select name="tagId">
+                <option value="">— choisir un tag —</option>
+                <option th:each="tag : ${categoryView.activeTagsOfCategory}" th:value="${tag.id}" th:text="${tag.name}"
+                        th:selected="${tag.id == categoryView.effectiveTagId}">
+                    Jean
+                </option>
+            </sl:native-select>
+            <sl:button type="submit" variant="outline" size="sm">Choisir</sl:button>
+        </form>
+
+        <form th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
+              method="post" class="flex items-center gap-2 mt-2">
+            <sl:input name="value" th:value="${categoryView.effectiveFreeText}"/>
+            <sl:button type="submit" variant="outline" size="sm">Saisir</sl:button>
+        </form>
+
+        <div class="flex items-center gap-2 mt-2">
+            <sl:button th:if="${categoryView.effectiveFreeText != null}" as="a"
+                       th:href="@{/tags/new(categoryId=${categoryView.category.id},value=${categoryView.effectiveFreeText})}"
+                       variant="outline" size="sm">
+                Créer un tag
+            </sl:button>
+            <form th:if="${categoryView.chosenManually}"
+                  th:action="@{/inbox/{id}/tags/{categoryId}/reset(id=${document.documentId},categoryId=${categoryView.category.id})}"
+                  method="post">
+                <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div th:if="${dateCandidates != null}" class="mb-4">
     <h2 class="font-semibold mb-2">Date</h2>
     <ul th:if="${not #lists.isEmpty(dateCandidates)}">

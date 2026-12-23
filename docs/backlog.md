@@ -122,7 +122,7 @@ Réfs : analyse §5.3 point 3, §6.2 (choix date), §7 · architecture.
   la sélection dans la liste des dates trouvées).
 - L'utilisateur peut saisir une date au lieu d'un candidat détecté.
 
-## 7. Catégories et tags — statut : à faire
+## 7. Catégories et tags — statut : fait
 
 Définition, détection, choix, saisie, création depuis une saisie.
 Réfs : analyse §3.2, §3.3, §3.5, §5.3 point 2, §6.2 (choix tags) · architecture §4.2.

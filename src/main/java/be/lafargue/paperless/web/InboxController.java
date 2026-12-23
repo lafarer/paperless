@@ -7,12 +7,19 @@ import be.lafargue.paperless.core.dates.DateDetector;
 import be.lafargue.paperless.core.dates.DateProposition;
 import be.lafargue.paperless.core.dates.DateResolution;
 import be.lafargue.paperless.core.dates.DateTokens;
+import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.detection.CategoryTagProposition;
 import be.lafargue.paperless.core.detection.RuleCandidate;
 import be.lafargue.paperless.core.detection.RuleDetector;
 import be.lafargue.paperless.core.detection.RuleProposition;
 import be.lafargue.paperless.core.detection.RuleResolution;
+import be.lafargue.paperless.core.detection.TagCandidate;
+import be.lafargue.paperless.core.detection.TagChoice;
+import be.lafargue.paperless.core.detection.TagDetector;
+import be.lafargue.paperless.core.detection.TagResolution;
 import be.lafargue.paperless.core.detection.TypeDetector;
 import be.lafargue.paperless.core.detection.TypeProposition;
 import be.lafargue.paperless.core.detection.TypeResolution;
@@ -123,6 +130,25 @@ public class InboxController {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save(analysis.withChosenTypeId(null));
+        return "redirect:/inbox/" + documentId;
+    }
+
+    @PostMapping("/{documentId}/tags/{categoryId}")
+    public String chooseTag(@PathVariable String documentId, @PathVariable String categoryId,
+                             @RequestParam(required = false) String tagId,
+                             @RequestParam(required = false) String value) {
+        InboxDocument document = findOrThrow(documentId);
+        StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        TagChoice choice = (tagId != null && !tagId.isBlank()) ? TagChoice.ofTag(tagId) : TagChoice.ofFreeText(value);
+        analysisStore.save(analysis.withTagChoice(categoryId, choice));
+        return "redirect:/inbox/" + documentId;
+    }
+
+    @PostMapping("/{documentId}/tags/{categoryId}/reset")
+    public String resetTagChoice(@PathVariable String documentId, @PathVariable String categoryId) {
+        InboxDocument document = findOrThrow(documentId);
+        StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        analysisStore.save(analysis.withTagChoiceReset(categoryId));
         return "redirect:/inbox/" + documentId;
     }
 
@@ -268,6 +294,16 @@ public class InboxController {
         model.addAttribute("chosenTypeId", effectiveTypeId);
         model.addAttribute("typeChosenManually", analysis.chosenTypeId() != null);
 
+        List<Category> activeCategories = definitionsStore.current().categories().stream()
+                .filter(Category::active).toList();
+        List<Tag> activeTags = definitionsStore.current().tags().stream().filter(Tag::active).toList();
+        List<CategoryTagProposition> tagPropositions = TagDetector.detectByCategory(words, activeCategories,
+                activeTags);
+        List<TagCategoryView> tagCategoryViews = tagPropositions.stream()
+                .map(proposition -> toTagCategoryView(proposition, activeTags, analysis))
+                .toList();
+        model.addAttribute("tagCategories", tagCategoryViews);
+
         List<Rule> allRules = definitionsStore.current().rules();
         List<Rule> activeRules = allRules.stream().filter(Rule::active).toList();
         RuleProposition ruleProposition = RuleDetector.detect(effectiveTypeId, activeRules);
@@ -304,6 +340,22 @@ public class InboxController {
         model.addAttribute("chosenRuleId", effectiveRuleId);
         model.addAttribute("noRuleChosen", analysis.noRuleChosen());
         model.addAttribute("ruleChosenManually", analysis.chosenRuleId() != null || analysis.noRuleChosen());
+    }
+
+    private static TagCategoryView toTagCategoryView(CategoryTagProposition proposition, List<Tag> activeTags,
+                                                       StoredAnalysis analysis) {
+        String categoryId = proposition.category().id();
+        TagChoice chosen = analysis.tagChoice(categoryId);
+        TagChoice effective = TagResolution.effectiveChoice(proposition, chosen);
+        List<Tag> activeTagsOfCategory = activeTags.stream()
+                .filter(tag -> tag.categoryId().equals(categoryId))
+                .toList();
+        return new TagCategoryView(proposition.category(), proposition.candidates(), activeTagsOfCategory,
+                effective.tagId(), effective.freeText(), chosen.isPresent());
+    }
+
+    public record TagCategoryView(Category category, List<TagCandidate> candidates, List<Tag> activeTagsOfCategory,
+                                   String effectiveTagId, String effectiveFreeText, boolean chosenManually) {
     }
 
     private static String resolvePreview(Rule rule, Map<String, String> tokens, String stem, String extension) {

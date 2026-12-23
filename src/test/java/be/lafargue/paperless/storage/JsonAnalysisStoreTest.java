@@ -1,5 +1,6 @@
 package be.lafargue.paperless.storage;
 
+import be.lafargue.paperless.core.detection.TagChoice;
 import be.lafargue.paperless.core.text.ExtractedText;
 import be.lafargue.paperless.core.text.NormalizedRect;
 import be.lafargue.paperless.core.text.Page;
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +45,23 @@ class JsonAnalysisStoreTest {
         store.save(analysis);
 
         assertThat(store.find("pending-hash")).contains(analysis);
+    }
+
+    @Test
+    void roundTripsTagChoicesMap(@TempDir Path tempDir) throws IOException {
+        JsonAnalysisStore store = new JsonAnalysisStore(tempDir.resolve("analyses"));
+        UserChoices choices = UserChoices.empty()
+                .withTagChoice("personne", TagChoice.ofTag("t-jean"))
+                .withTagChoice("vehicule", TagChoice.ofFreeText("Kia EV6"));
+        StoredAnalysis analysis = new StoredAnalysis(
+                1, "facture.pdf", "hash-tags", AnalysisStatus.PENDING, null, null, null, choices);
+
+        store.save(analysis);
+        Optional<StoredAnalysis> found = store.find("hash-tags");
+
+        assertThat(found).contains(analysis);
+        assertThat(found.get().tagChoices())
+                .isEqualTo(Map.of("personne", TagChoice.ofTag("t-jean"), "vehicule", TagChoice.ofFreeText("Kia EV6")));
     }
 
     @Test

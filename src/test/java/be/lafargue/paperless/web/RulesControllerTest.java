@@ -64,7 +64,7 @@ class RulesControllerTest {
     @Test
     void listRendersExistingRules() throws Exception {
         Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "divers", null, null, true);
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(rule)));
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of(rule)));
 
         mockMvc.perform(get("/rules"))
                 .andExpect(status().isOk())
@@ -73,7 +73,7 @@ class RulesControllerTest {
 
     @Test
     void creatingAValidRuleRedirectsToList() throws Exception {
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of()));
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
 
         mockMvc.perform(post("/rules")
                         .param("name", "Facture Engie")
@@ -89,7 +89,7 @@ class RulesControllerTest {
 
     @Test
     void creatingWithoutTypeReRendersFormWithError() throws Exception {
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of()));
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
 
         mockMvc.perform(post("/rules")
                         .param("name", "Facture Engie")
@@ -100,7 +100,7 @@ class RulesControllerTest {
 
     @Test
     void duplicateRuleIdIsReportedOnTheForm() throws Exception {
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of()));
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
         when(definitionsStore.saveRule(eq(null), any(), any(), any(), any(), any(), any(), anyBoolean()))
                 .thenThrow(new DuplicateRuleIdException("facture-engie"));
 
@@ -116,7 +116,7 @@ class RulesControllerTest {
     void testingADraftRuleListsMatchingInboxDocuments() throws Exception {
         when(definitionsStore.current()).thenReturn(new Definitions(
                 List.of(new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true)),
-                List.of()));
+                List.of(), List.of(), List.of()));
         InboxDocument document = new InboxDocument(Path.of("facture-engie.pdf"),
                 new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         when(scanner.currentDocuments()).thenReturn(List.of(document));
@@ -137,7 +137,7 @@ class RulesControllerTest {
     @Test
     void editingPreservesId() throws Exception {
         Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "divers", null, null, true);
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(rule)));
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of(rule)));
 
         mockMvc.perform(post("/rules/{id}", "r-facture")
                         .param("name", "Facture Engie (renommée)")

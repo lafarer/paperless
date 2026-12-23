@@ -37,7 +37,7 @@ class TypesControllerTest {
     void listRendersExistingTypes() throws Exception {
         Type facture = new Type("facture", "Facture", "desc",
                 new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of()));
+        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of()));
 
         mockMvc.perform(get("/types"))
                 .andExpect(status().isOk())
@@ -92,7 +92,7 @@ class TypesControllerTest {
     void editingPreservesId() throws Exception {
         Type facture = new Type("facture", "Facture", "desc",
                 new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of()));
+        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of()));
 
         mockMvc.perform(post("/types/{id}", "facture")
                         .param("name", "Facture (renommée)")

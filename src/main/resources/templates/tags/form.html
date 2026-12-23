@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Paperless — Tag</title>
+    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
+    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+</head>
+<body class="p-6">
+<div class="flex items-center justify-between mb-4">
+    <sl:button as="a" th:href="@{/tags}" variant="outline" size="sm">&larr; Retour aux tags</sl:button>
+    <h1 class="text-xl font-bold">Tag</h1>
+</div>
+
+<sl:form th:object="${form}" th:action="${formAction}" method="post" novalidate>
+    <input type="hidden" th:field="*{id}"/>
+    <sl:field-group>
+        <sl:field th:field="*{name}">
+            <sl:field-label>Nom</sl:field-label>
+            <sl:input/>
+            <sl:field-error/>
+        </sl:field>
+
+        <sl:field th:field="*{description}">
+            <sl:field-label>Description</sl:field-label>
+            <sl:textarea/>
+        </sl:field>
+
+        <sl:field th:field="*{categoryId}">
+            <sl:field-label>Catégorie</sl:field-label>
+            <sl:select placeholder="Choisir une catégorie">
+                <sl:select-group label="Catégories">
+                    <sl:select-item th:each="category : ${allCategories}" th:value="${category.id}">
+                        [[${category.name}]]
+                    </sl:select-item>
+                </sl:select-group>
+            </sl:select>
+            <sl:field-error/>
+        </sl:field>
+
+        <sl:field th:field="*{searchValuesText}">
+            <sl:field-label>Valeurs de recherche (une par ligne)</sl:field-label>
+            <sl:textarea rows="5"/>
+            <sl:field-error/>
+        </sl:field>
+
+        <p>Mode de correspondance</p>
+        <sl:field-set th:field="*{mode}">
+            <sl:radio-group>
+                <sl:label th:each="matchMode : ${matchModes}">
+                    <sl:radio-group-item th:field="*{mode}" th:value="${matchMode}"/>
+                    <th:block th:text="${matchMode == T(be.lafargue.paperless.core.definitions.MatchMode).ANY} ? 'Un seul suffit' : 'Tous requis'">
+                        Un seul suffit
+                    </th:block>
+                </sl:label>
+            </sl:radio-group>
+        </sl:field-set>
+
+        <sl:field orientation="horizontal">
+            <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+        </sl:field>
+
+        <sl:field orientation="horizontal">
+            <sl:button type="submit">Enregistrer</sl:button>
+        </sl:field>
+    </sl:field-group>
+</sl:form>
+</body>
+</html>

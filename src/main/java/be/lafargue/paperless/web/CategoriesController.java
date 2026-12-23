@@ -1,0 +1,100 @@
+package be.lafargue.paperless.web;
+
+import be.lafargue.paperless.core.definitions.Category;
+import be.lafargue.paperless.definitions.CategoryNotFoundException;
+import be.lafargue.paperless.definitions.DefinitionsStore;
+import be.lafargue.paperless.definitions.DuplicateCategoryIdException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
+@Controller
+@RequestMapping("/categories")
+public class CategoriesController {
+
+    private final DefinitionsStore definitionsStore;
+
+    public CategoriesController(DefinitionsStore definitionsStore) {
+        this.definitionsStore = definitionsStore;
+    }
+
+    @GetMapping
+    public String list(Model model) {
+        model.addAttribute("categories", definitionsStore.current().categories());
+        return "categories/list";
+    }
+
+    @GetMapping("/new")
+    public String newForm(Model model) {
+        model.addAttribute("form", new CategoryForm());
+        populateFormModel(model, "/categories");
+        return "categories/form";
+    }
+
+    @PostMapping
+    public String create(@ModelAttribute("form") CategoryForm form, BindingResult bindingResult, Model model) {
+        return saveAndRedirect(form, bindingResult, model, "/categories");
+    }
+
+    @GetMapping("/{id}/edit")
+    public String editForm(@PathVariable String id, Model model) {
+        model.addAttribute("form", CategoryForm.from(findOrThrow(id)));
+        populateFormModel(model, "/categories/" + id);
+        return "categories/form";
+    }
+
+    @PostMapping("/{id}")
+    public String update(@PathVariable String id, @ModelAttribute("form") CategoryForm form,
+                          BindingResult bindingResult, Model model) {
+        form.setId(id);
+        return saveAndRedirect(form, bindingResult, model, "/categories/" + id);
+    }
+
+    private String saveAndRedirect(CategoryForm form, BindingResult bindingResult, Model model, String formAction) {
+        if (form.getName() == null || form.getName().isBlank()) {
+            bindingResult.rejectValue("name", "required", "Le nom est obligatoire.");
+        }
+        if (bindingResult.hasErrors()) {
+            populateFormModel(model, formAction);
+            return "categories/form";
+        }
+        try {
+            definitionsStore.saveCategory(form.getId(), form.getName(), form.getDescription(), form.getColor(),
+                    form.isActive());
+        } catch (DuplicateCategoryIdException e) {
+            bindingResult.rejectValue("name", "duplicate", e.getMessage());
+            populateFormModel(model, formAction);
+            return "categories/form";
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return "redirect:/categories";
+    }
+
+    private Category findOrThrow(String id) {
+        return definitionsStore.current().categories().stream()
+                .filter(category -> category.id().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new CategoryNotFoundException(id));
+    }
+
+    private static void populateFormModel(Model model, String formAction) {
+        model.addAttribute("formAction", formAction);
+    }
+
+    @ExceptionHandler(CategoryNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public void handleNotFound() {
+    }
+}

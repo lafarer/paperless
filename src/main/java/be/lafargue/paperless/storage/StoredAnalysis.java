@@ -1,9 +1,11 @@
 package be.lafargue.paperless.storage;
 
+import be.lafargue.paperless.core.detection.TagChoice;
 import be.lafargue.paperless.core.text.ExtractedText;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 
 /**
  * Forme persistée dans {@code analyses/<sha256>.json}. Jackson 3 tolère par défaut un champ
@@ -81,6 +83,22 @@ public record StoredAnalysis(
 
     public StoredAnalysis withDateChoiceReset() {
         return withChoices(choices().withDateChoiceReset());
+    }
+
+    public Map<String, TagChoice> tagChoices() {
+        return choices().tagChoices();
+    }
+
+    public TagChoice tagChoice(String categoryId) {
+        return choices().tagChoice(categoryId);
+    }
+
+    public StoredAnalysis withTagChoice(String categoryId, TagChoice choice) {
+        return withChoices(choices().withTagChoice(categoryId, choice));
+    }
+
+    public StoredAnalysis withTagChoiceReset(String categoryId) {
+        return withChoices(choices().withTagChoiceReset(categoryId));
     }
 
     private StoredAnalysis withChoices(UserChoices choices) {

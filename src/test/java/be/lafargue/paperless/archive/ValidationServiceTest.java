@@ -47,7 +47,7 @@ class ValidationServiceTest {
 
     @BeforeEach
     void noDefinitionsByDefault() {
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of()));
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
     }
 
     @Test
@@ -106,7 +106,7 @@ class ValidationServiceTest {
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
         Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "factures/{type}",
                 "Acme_{type}", null, true);
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(rule)));
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
         when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
                 UserChoices.empty().withChosenTypeId("facture"))));
 
@@ -121,7 +121,7 @@ class ValidationServiceTest {
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
         Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "factures/{type}",
                 null, null, true);
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(rule)));
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
         when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
                 UserChoices.empty().withChosenTypeId("facture").withNoRuleChosen())));
 

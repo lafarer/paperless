@@ -1,8 +1,10 @@
 package be.lafargue.paperless.definitions;
 
+import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.naming.Slugifier;
 import tools.jackson.dataformat.yaml.YAMLMapper;
@@ -25,6 +27,8 @@ import java.util.function.Function;
 public class YamlDefinitionsStore implements DefinitionsStore {
 
     private final YamlFileStore<TypeRecord> typesStore;
+    private final YamlFileStore<Category> categoriesStore;
+    private final YamlFileStore<TagRecord> tagsStore;
     private final YamlFileStore<Rule> rulesStore;
 
     public YamlDefinitionsStore(Path definitionsDir) throws IOException {
@@ -32,19 +36,25 @@ public class YamlDefinitionsStore implements DefinitionsStore {
                 .disable(YAMLWriteFeature.MINIMIZE_QUOTES)
                 .build();
         this.typesStore = new YamlFileStore<>(definitionsDir.resolve("types.yaml"), mapper, TypeRecord[].class, "types");
+        this.categoriesStore = new YamlFileStore<>(definitionsDir.resolve("categories.yaml"), mapper,
+                Category[].class, "categories");
+        this.tagsStore = new YamlFileStore<>(definitionsDir.resolve("tags.yaml"), mapper, TagRecord[].class, "tags");
         this.rulesStore = new YamlFileStore<>(definitionsDir.resolve("rules.yaml"), mapper, Rule[].class, "rules");
     }
 
     @Override
     public Definitions current() {
         List<Type> types = typesStore.current().stream().map(TypeRecord::toType).toList();
-        return new Definitions(types, rulesStore.current());
+        List<Tag> tags = tagsStore.current().stream().map(TagRecord::toTag).toList();
+        return new Definitions(types, categoriesStore.current(), tags, rulesStore.current());
     }
 
     @Override
     public Map<String, String> lastReloadErrors() {
         Map<String, String> errors = new LinkedHashMap<>();
         typesStore.lastReloadError().ifPresent(error -> errors.put("types.yaml", error));
+        categoriesStore.lastReloadError().ifPresent(error -> errors.put("categories.yaml", error));
+        tagsStore.lastReloadError().ifPresent(error -> errors.put("tags.yaml", error));
         rulesStore.lastReloadError().ifPresent(error -> errors.put("rules.yaml", error));
         return errors;
     }
@@ -90,6 +100,48 @@ public class YamlDefinitionsStore implements DefinitionsStore {
         }
         rulesStore.write(rules);
         return saved;
+    }
+
+    @Override
+    public synchronized Category saveCategory(String id, String name, String description, String color,
+                                               boolean active) throws IOException {
+        List<Category> categories = new ArrayList<>(categoriesStore.current());
+        Category saved;
+        if (id == null || id.isBlank()) {
+            String newId = Slugifier.slugify(name);
+            if (categories.stream().anyMatch(existing -> existing.id().equals(newId))) {
+                throw new DuplicateCategoryIdException(newId);
+            }
+            saved = new Category(newId, name, description, color, active);
+            categories.add(saved);
+        } else {
+            int index = indexOf(categories, id, Category::id, CategoryNotFoundException::new);
+            saved = new Category(id, name, description, color, active);
+            categories.set(index, saved);
+        }
+        categoriesStore.write(categories);
+        return saved;
+    }
+
+    @Override
+    public synchronized Tag saveTag(String id, String name, String description, String categoryId,
+                                     List<String> searchValues, MatchMode mode, boolean active) throws IOException {
+        List<TagRecord> tags = new ArrayList<>(tagsStore.current());
+        TagRecord saved;
+        if (id == null || id.isBlank()) {
+            String newId = Slugifier.slugify(name);
+            if (tags.stream().anyMatch(existing -> existing.id().equals(newId))) {
+                throw new DuplicateTagIdException(newId);
+            }
+            saved = new TagRecord(newId, name, description, categoryId, searchValues, mode, active);
+            tags.add(saved);
+        } else {
+            int index = indexOf(tags, id, TagRecord::id, TagNotFoundException::new);
+            saved = new TagRecord(id, name, description, categoryId, searchValues, mode, active);
+            tags.set(index, saved);
+        }
+        tagsStore.write(tags);
+        return saved.toTag();
     }
 
     private static <T> int indexOf(List<T> items, String id, Function<T, String> idOf,

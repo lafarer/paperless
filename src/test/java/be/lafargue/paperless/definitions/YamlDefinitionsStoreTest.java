@@ -1,7 +1,9 @@
 package be.lafargue.paperless.definitions;
 
+import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,6 +25,8 @@ class YamlDefinitionsStoreTest {
         YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
 
         assertThat(store.current().types()).isEmpty();
+        assertThat(store.current().categories()).isEmpty();
+        assertThat(store.current().tags()).isEmpty();
         assertThat(store.current().rules()).isEmpty();
     }
 
@@ -155,6 +159,78 @@ class YamlDefinitionsStoreTest {
     }
 
     @Test
+    void creatingACategoryGeneratesIdFromNameAndPersists(@TempDir Path tempDir) throws IOException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
+
+        Category saved = store.saveCategory(null, "Personne", "desc", "#3b82f6", true);
+
+        assertThat(saved.id()).isEqualTo("personne");
+        assertThat(dir.resolve("categories.yaml")).exists();
+        YamlDefinitionsStore reloaded = new YamlDefinitionsStore(dir);
+        assertThat(reloaded.current().categories()).containsExactly(saved);
+    }
+
+    @Test
+    void duplicateCategoryIdIsRejected(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+        store.saveCategory(null, "Personne", null, null, true);
+
+        assertThatThrownBy(() -> store.saveCategory(null, "Personne", null, null, true))
+                .isInstanceOf(DuplicateCategoryIdException.class);
+    }
+
+    @Test
+    void updatingAnExistingCategoryKeepsItsId(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+        Category created = store.saveCategory(null, "Personne", null, null, true);
+
+        Category updated = store.saveCategory(created.id(), "Personne (renommée)", "desc", "#ff0000", false);
+
+        assertThat(updated.id()).isEqualTo(created.id());
+        assertThat(updated.active()).isFalse();
+        assertThat(store.current().categories()).containsExactly(updated);
+    }
+
+    @Test
+    void updatingAnUnknownCategoryIdThrows(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+
+        assertThatThrownBy(() -> store.saveCategory("inconnu", "X", null, null, true))
+                .isInstanceOf(CategoryNotFoundException.class);
+    }
+
+    @Test
+    void creatingATagGeneratesIdFromNameAndPersists(@TempDir Path tempDir) throws IOException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
+
+        Tag saved = store.saveTag(null, "Jean", "desc", "personne", List.of("jean"), MatchMode.ANY, true);
+
+        assertThat(saved.id()).isEqualTo("jean");
+        assertThat(dir.resolve("tags.yaml")).exists();
+        YamlDefinitionsStore reloaded = new YamlDefinitionsStore(dir);
+        assertThat(reloaded.current().tags()).containsExactly(saved);
+    }
+
+    @Test
+    void duplicateTagIdIsRejected(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+        store.saveTag(null, "Jean", null, "personne", List.of("jean"), MatchMode.ANY, true);
+
+        assertThatThrownBy(() -> store.saveTag(null, "Jean", null, "personne", List.of("jean"), MatchMode.ANY, true))
+                .isInstanceOf(DuplicateTagIdException.class);
+    }
+
+    @Test
+    void updatingAnUnknownTagIdThrows(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+
+        assertThatThrownBy(() -> store.saveTag("inconnu", "X", null, "personne", List.of("x"), MatchMode.ANY, true))
+                .isInstanceOf(TagNotFoundException.class);
+    }
+
+    @Test
     void brokenRulesFileDoesNotAffectValidTypesFile(@TempDir Path tempDir) throws IOException, InterruptedException {
         Path dir = tempDir.resolve("definitions");
         YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
@@ -166,5 +242,19 @@ class YamlDefinitionsStoreTest {
 
         assertThat(store.current().types()).hasSize(1);
         assertThat(store.lastReloadErrors()).containsOnlyKeys("rules.yaml");
+    }
+
+    @Test
+    void brokenTagsFileDoesNotAffectValidCategoriesFile(@TempDir Path tempDir) throws IOException, InterruptedException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
+        store.saveCategory(null, "Personne", null, null, true);
+        store.saveTag(null, "Jean", null, "personne", List.of("jean"), MatchMode.ANY, true);
+
+        Thread.sleep(Duration.ofMillis(1100));
+        Files.writeString(dir.resolve("tags.yaml"), "- id: \"t\"\n", StandardCharsets.UTF_8);
+
+        assertThat(store.current().categories()).hasSize(1);
+        assertThat(store.lastReloadErrors()).containsOnlyKeys("tags.yaml");
     }
 }

@@ -2,9 +2,13 @@ package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.archive.ValidationService;
 import be.lafargue.paperless.config.PaperlessProperties;
+import be.lafargue.paperless.core.definitions.Category;
+import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.detection.TagChoice;
 import be.lafargue.paperless.core.document.DocumentFormat;
 import be.lafargue.paperless.core.document.SupportedFormat;
 import be.lafargue.paperless.core.document.UnsupportedFormat;
@@ -88,7 +92,7 @@ class InboxControllerTest {
         when(tesseractAvailabilityChecker.currentStatus()).thenReturn(new TesseractStatus(true, List.of(), null));
         when(definitionsStore.lastReloadErrors()).thenReturn(java.util.Map.of());
         when(definitionsStore.current())
-                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(), List.of()));
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(), List.of(), List.of(), List.of()));
     }
 
     @TestConfiguration
@@ -298,7 +302,7 @@ class InboxControllerTest {
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
         when(definitionsStore.current())
-                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of()));
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));
         when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
 
@@ -317,7 +321,7 @@ class InboxControllerTest {
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
         Type autre = new Type("autre", "Autre", null, new KeywordMatch(List.of("xyz"), MatchMode.ANY), true);
         when(definitionsStore.current())
-                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture, autre), List.of()));
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture, autre), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", "autre")));
         when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
 
@@ -370,7 +374,7 @@ class InboxControllerTest {
         be.lafargue.paperless.core.definitions.Rule rule = new be.lafargue.paperless.core.definitions.Rule(
                 "r-facture", "Facture Engie", null, List.of("facture"), "divers/{type}", null, null, true);
         when(definitionsStore.current())
-                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(rule)));
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));
         when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
 
@@ -387,7 +391,7 @@ class InboxControllerTest {
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         when(definitionsStore.current())
-                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(), List.of()));
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(), List.of(), List.of(), List.of()));
         StoredAnalysis analysis = extractedAnalysis("hash-pdf", "facture", null);
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
 
@@ -513,6 +517,87 @@ class InboxControllerTest {
                         new Word("Date:", "date", new NormalizedRect(0.10, 0.10, 0.20, 0.12), 1.0),
                         new Word("17/04/2023", "17042023", new NormalizedRect(0.25, 0.10, 0.40, 0.12), 1.0)))));
         UserChoices choices = UserChoices.empty().withChosenDate(chosenDate, chosenDateLabel);
+        return new StoredAnalysis(1, "facture.pdf", hash, AnalysisStatus.EXTRACTED, text,
+                Instant.parse("2026-12-22T10:00:00Z"), null, choices);
+    }
+
+    @Test
+    void documentPageShowsDetectedTagCandidate() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        Category personne = new Category("personne", "Personne", null, null, true);
+        Tag jean = new Tag("jean", "Jean", null, "personne", new KeywordMatch(List.of("jean"), MatchMode.ANY), true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(), List.of(personne), List.of(jean), List.of()));
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysisWithTagCandidate("hash-pdf", null)));
+        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+
+        mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Personne")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Jean")));
+    }
+
+    @Test
+    void choosingATagCandidatePersistsItOnTheAnalysis() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        StoredAnalysis analysis = analysisWithTagCandidate("hash-pdf", null);
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/tags/{categoryId}", documentId, "personne")
+                        .param("tagId", "jean"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .redirectedUrl("/inbox/" + documentId));
+
+        verify(analysisStore).save(analysis.withTagChoice("personne", TagChoice.ofTag("jean")));
+    }
+
+    @Test
+    void enteringFreeTextStoresItForTheCategory() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        StoredAnalysis analysis = analysisWithTagCandidate("hash-pdf", null);
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/tags/{categoryId}", documentId, "personne")
+                        .param("value", "Jeanne"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(analysisStore).save(analysis.withTagChoice("personne", TagChoice.ofFreeText("Jeanne")));
+    }
+
+    @Test
+    void resettingTagChoiceClearsIt() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        StoredAnalysis analysis = analysisWithTagCandidate("hash-pdf", TagChoice.ofTag("jean"));
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/tags/{categoryId}/reset", documentId, "personne"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(analysisStore).save(analysis.withTagChoiceReset("personne"));
+    }
+
+    private static StoredAnalysis analysisWithTagCandidate(String hash, TagChoice chosenTagChoice) {
+        ExtractedText text = new ExtractedText(List.of(
+                new Page(0, false, List.of(new Word("jean", "jean", new NormalizedRect(0.1, 0.1, 0.3, 0.15), 1.0)))));
+        UserChoices choices = chosenTagChoice == null
+                ? UserChoices.empty()
+                : UserChoices.empty().withTagChoice("personne", chosenTagChoice);
         return new StoredAnalysis(1, "facture.pdf", hash, AnalysisStatus.EXTRACTED, text,
                 Instant.parse("2026-12-22T10:00:00Z"), null, choices);
     }
