@@ -2,9 +2,17 @@ package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.archive.ValidationService;
 import be.lafargue.paperless.config.PaperlessProperties;
+import be.lafargue.paperless.core.definitions.KeywordMatch;
+import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.document.DocumentFormat;
 import be.lafargue.paperless.core.document.SupportedFormat;
 import be.lafargue.paperless.core.document.UnsupportedFormat;
+import be.lafargue.paperless.core.text.ExtractedText;
+import be.lafargue.paperless.core.text.NormalizedRect;
+import be.lafargue.paperless.core.text.Page;
+import be.lafargue.paperless.core.text.Word;
+import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.extraction.ExtractionQueue;
 import be.lafargue.paperless.extraction.ExtractionTask;
 import be.lafargue.paperless.extraction.TesseractAvailabilityChecker;
@@ -13,7 +21,9 @@ import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxFiles;
 import be.lafargue.paperless.inbox.InboxScanner;
 import be.lafargue.paperless.inbox.PathEscapesInboxException;
+import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
+import be.lafargue.paperless.storage.StoredAnalysis;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +38,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,9 +78,15 @@ class InboxControllerTest {
     @MockitoBean
     private ValidationService validationService;
 
+    @MockitoBean
+    private DefinitionsStore definitionsStore;
+
     @BeforeEach
     void stubTesseractAsAvailable() {
         when(tesseractAvailabilityChecker.currentStatus()).thenReturn(new TesseractStatus(true, List.of(), null));
+        when(definitionsStore.lastReloadError()).thenReturn(Optional.empty());
+        when(definitionsStore.current())
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of()));
     }
 
     @TestConfiguration
@@ -269,6 +286,83 @@ class InboxControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(validationService, never()).validate(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void documentPageShowsDetectedTypeCandidateAfterExtraction() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+        when(definitionsStore.current())
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture)));
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));
+        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+
+        mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Facture")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("facture")));
+    }
+
+    @Test
+    void chosenTypeOverridesDetectionPreselection() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+        Type autre = new Type("autre", "Autre", null, new KeywordMatch(List.of("xyz"), MatchMode.ANY), true);
+        when(definitionsStore.current())
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture, autre)));
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", "autre")));
+        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+
+        mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Revenir aux propositions")));
+    }
+
+    @Test
+    void choosingATypePersistsItOnTheAnalysis() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        StoredAnalysis analysis = extractedAnalysis("hash-pdf", "facture", null);
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/type", documentId).param("typeId", "autre"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .redirectedUrl("/inbox/" + documentId));
+
+        verify(analysisStore).save(analysis.withChosenTypeId("autre"));
+    }
+
+    @Test
+    void resettingTypeChoiceClearsIt() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        StoredAnalysis analysis = extractedAnalysis("hash-pdf", "facture", "autre");
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/type/reset", documentId))
+                .andExpect(status().is3xxRedirection());
+
+        verify(analysisStore).save(analysis.withChosenTypeId(null));
+    }
+
+    private static StoredAnalysis extractedAnalysis(String hash, String word, String chosenTypeId) {
+        ExtractedText text = new ExtractedText(List.of(
+                new Page(0, false, List.of(new Word(word, word, new NormalizedRect(0.1, 0.1, 0.3, 0.15), 1.0)))));
+        return new StoredAnalysis(1, "facture.pdf", hash, AnalysisStatus.EXTRACTED, text,
+                Instant.parse("2026-12-22T10:00:00Z"), null, chosenTypeId);
     }
 
     @Test

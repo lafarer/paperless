@@ -1,0 +1,107 @@
+package be.lafargue.paperless.web;
+
+import be.lafargue.paperless.core.definitions.KeywordMatch;
+import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.definitions.DefinitionsStore;
+import be.lafargue.paperless.definitions.DuplicateTypeIdException;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(TypesController.class)
+class TypesControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private DefinitionsStore definitionsStore;
+
+    @Test
+    void listRendersExistingTypes() throws Exception {
+        Type facture = new Type("facture", "Facture", "desc",
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture)));
+
+        mockMvc.perform(get("/types"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Facture")));
+    }
+
+    @Test
+    void creatingAValidTypeRedirectsToList() throws Exception {
+        mockMvc.perform(post("/types")
+                        .param("name", "Facture")
+                        .param("keywordsText", "facture\ninvoice")
+                        .param("mode", "ANY")
+                        .param("active", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"));
+
+        verify(definitionsStore).save(eq(null), eq("Facture"), any(), eq(List.of("facture", "invoice")),
+                eq(MatchMode.ANY), eq(true));
+    }
+
+    @Test
+    void creatingWithBlankNameReRendersFormWithError() throws Exception {
+        mockMvc.perform(post("/types")
+                        .param("name", "")
+                        .param("keywordsText", "facture"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Le nom est obligatoire")));
+    }
+
+    @Test
+    void creatingWithNoKeywordsReRendersFormWithError() throws Exception {
+        mockMvc.perform(post("/types")
+                        .param("name", "Facture")
+                        .param("keywordsText", "   "))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Au moins un mot-clé est requis")));
+    }
+
+    @Test
+    void duplicateIdIsReportedOnTheForm() throws Exception {
+        when(definitionsStore.save(eq(null), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenThrow(new DuplicateTypeIdException("facture"));
+
+        mockMvc.perform(post("/types")
+                        .param("name", "Facture")
+                        .param("keywordsText", "facture"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("existe déjà")));
+    }
+
+    @Test
+    void editingPreservesId() throws Exception {
+        Type facture = new Type("facture", "Facture", "desc",
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture)));
+
+        mockMvc.perform(post("/types/{id}", "facture")
+                        .param("name", "Facture (renommée)")
+                        .param("keywordsText", "facture")
+                        .param("mode", "ANY"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"));
+
+        verify(definitionsStore).save(eq("facture"), eq("Facture (renommée)"), any(), eq(List.of("facture")),
+                eq(MatchMode.ANY), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+}

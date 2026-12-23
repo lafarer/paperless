@@ -34,6 +34,43 @@
     </th:block>
 </div>
 
+<div th:if="${typeCandidates != null}" class="mb-4">
+    <h2 class="font-semibold mb-2">Type</h2>
+    <ul th:if="${not #lists.isEmpty(typeCandidates)}">
+        <li th:each="candidate : ${typeCandidates}">
+            <sl:badge th:if="${candidate.type.id == chosenTypeId}" variant="success" th:text="${candidate.type.name}">
+                Facture
+            </sl:badge>
+            <sl:badge th:unless="${candidate.type.id == chosenTypeId}" variant="secondary"
+                      th:text="${candidate.type.name}">
+                Facture
+            </sl:badge>
+            — mots-clés trouvés : <span th:text="${#strings.listJoin(candidate.matchedKeywords, ', ')}">facture</span>
+            (mode
+            <span th:text="${candidate.type.keywords.mode == T(be.lafargue.paperless.core.definitions.MatchMode).ANY} ? 'un seul suffit' : 'tous requis'">
+                un seul suffit
+            </span>)
+        </li>
+    </ul>
+    <p th:if="${#lists.isEmpty(typeCandidates)}">Aucun type détecté.</p>
+
+    <form th:action="@{/inbox/{id}/type(id=${document.documentId})}" method="post" class="flex items-center gap-2 mt-2">
+        <sl:native-select name="typeId">
+            <option value="">— choisir un type —</option>
+            <option th:each="type : ${allActiveTypes}" th:value="${type.id}" th:text="${type.name}"
+                    th:selected="${type.id == chosenTypeId}">
+                Facture
+            </option>
+        </sl:native-select>
+        <sl:button type="submit" variant="outline" size="sm">Choisir</sl:button>
+    </form>
+
+    <form th:if="${typeChosenManually}" th:action="@{/inbox/{id}/type/reset(id=${document.documentId})}"
+          method="post" class="mt-2">
+        <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
+    </form>
+</div>
+
 <p th:if="${document.supported}" class="mb-4 text-sm">
     Archivage proposé : <code th:text="${proposedArchivePath}">divers/a-classer/facture.pdf</code>
 </p>

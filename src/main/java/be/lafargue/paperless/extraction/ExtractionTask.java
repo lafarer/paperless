@@ -48,6 +48,7 @@ public class ExtractionTask {
                     AnalysisStatus.EXTRACTED,
                     extracted,
                     Instant.now(),
+                    null,
                     null));
         } catch (TesseractUnavailableException e) {
             log.debug("Tesseract indisponible, {} reste en attente : {}", document.relativePath(), e.getMessage());
@@ -60,7 +61,8 @@ public class ExtractionTask {
                     AnalysisStatus.ERROR,
                     null,
                     null,
-                    e.getMessage()));
+                    e.getMessage(),
+                    null));
         } finally {
             broadcaster.notifyChanged();
         }

@@ -68,7 +68,7 @@ Réfs : analyse §4.1, §4.2, §4.4, §5.3 point 5, §6.2 (action Valider) · ar
 - Une validation interrompue en cours de route laisse l'original dans l'inbox (pas de perte, pas
   de copie partielle dans l'archive).
 
-## 4. Types — statut : à faire
+## 4. Types — statut : fait
 
 Définition (description, mots-clés, mode un seul/tous), détection, choix dans la review, choix
 conservés, explication affichée.

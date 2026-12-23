@@ -30,6 +30,15 @@
         </sl:alert-description>
     </sl:alert>
 
+    <sl:alert th:if="${definitionsReloadError != null}" variant="warning" class="mb-3">
+        <sl:icon name="circle-alert"/>
+        <sl:alert-title>Fichier de définitions invalide</sl:alert-title>
+        <sl:alert-description>
+            <p th:text="${definitionsReloadError}">erreur</p>
+            <p>La dernière version valide reste utilisée.</p>
+        </sl:alert-description>
+    </sl:alert>
+
     <sl:item-group th:if="${not #lists.isEmpty(documents)}" layout="list">
         <th:block th:each="doc : ${documents}">
             <sl:item variant="outline" th:id="|doc-${doc.documentId}|">

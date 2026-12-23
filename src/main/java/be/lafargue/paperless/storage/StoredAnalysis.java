@@ -5,9 +5,9 @@ import be.lafargue.paperless.core.text.ExtractedText;
 import java.time.Instant;
 
 /**
- * Forme persistée dans {@code analyses/<sha256>.json}. Pas de champ pour les choix de
- * l'utilisateur (n'existe pas avant la tranche 5.4) : Jackson 3 tolère déjà, par défaut, un champ
- * manquant à la lecture et un champ inconnu dans le JSON (voir {@link JsonAnalysisStore}).
+ * Forme persistée dans {@code analyses/<sha256>.json}. Jackson 3 tolère par défaut un champ
+ * manquant à la lecture et un champ inconnu dans le JSON (voir {@link JsonAnalysisStore}), ce qui
+ * permet d'ajouter ce genre de champ sans migration.
  *
  * <p>{@code relativePath} est un {@code String}, pas un {@code java.nio.file.Path} : la
  * sérialisation Jackson par défaut d'un {@code Path} passe par {@code toUri()}, qui résout un
@@ -17,6 +17,8 @@ import java.time.Instant;
  * @param extractedText null tant que {@code status != EXTRACTED}
  * @param extractedAt   null tant que {@code status != EXTRACTED}
  * @param errorMessage  non-null seulement si {@code status == ERROR}
+ * @param chosenTypeId  choix de type fait à la main (analyse §5.4), null tant qu'aucun choix
+ *                      explicite n'a été fait (la présélection de la détection s'applique alors)
  */
 public record StoredAnalysis(
         int version,
@@ -25,5 +27,11 @@ public record StoredAnalysis(
         AnalysisStatus status,
         ExtractedText extractedText,
         Instant extractedAt,
-        String errorMessage) {
+        String errorMessage,
+        String chosenTypeId) {
+
+    public StoredAnalysis withChosenTypeId(String chosenTypeId) {
+        return new StoredAnalysis(version, relativePath, contentHash, status, extractedText, extractedAt,
+                errorMessage, chosenTypeId);
+    }
 }

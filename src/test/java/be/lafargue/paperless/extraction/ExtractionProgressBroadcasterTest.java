@@ -61,6 +61,6 @@ class ExtractionProgressBroadcasterTest {
     }
 
     private static StoredAnalysis analysis(String hash, AnalysisStatus status) {
-        return new StoredAnalysis(1, "x.pdf", hash, status, null, null, null);
+        return new StoredAnalysis(1, "x.pdf", hash, status, null, null, null, null);
     }
 }
