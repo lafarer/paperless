@@ -40,6 +40,20 @@ public final class ArchiveNaming {
         return resolveTemplate(template, tokenValues, "/");
     }
 
+    /**
+     * Résolution du modèle de nom (analyse §4.2, architecture §4.4) : celui de la règle choisie,
+     * sinon celui du type effectivement retenu, sinon le modèle par défaut global.
+     */
+    public static String resolveFileNameTemplate(String ruleTemplate, String typeTemplate) {
+        if (ruleTemplate != null) {
+            return ruleTemplate;
+        }
+        if (typeTemplate != null) {
+            return typeTemplate;
+        }
+        return DEFAULT_NAME_TEMPLATE;
+    }
+
     public static String uniqueFileName(String baseName, String extension, Predicate<String> fileNameExists) {
         String candidate = baseName + "." + extension;
         int suffix = 2;

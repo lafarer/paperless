@@ -300,7 +300,8 @@ class InboxControllerTest {
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
-        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));
@@ -318,8 +319,10 @@ class InboxControllerTest {
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
-        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        Type autre = new Type("autre", "Autre", null, new KeywordMatch(List.of("xyz"), MatchMode.ANY), true);
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Type autre = new Type("autre", "Autre", null, new KeywordMatch(List.of("xyz"), MatchMode.ANY),
+                List.of(), null, true);
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture, autre), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", "autre")));
@@ -370,9 +373,10 @@ class InboxControllerTest {
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
-        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
         be.lafargue.paperless.core.definitions.Rule rule = new be.lafargue.paperless.core.definitions.Rule(
-                "r-facture", "Facture Engie", null, List.of("facture"), "divers/{type}", null, null, true);
+                "r-facture", "Facture Engie", null, List.of("facture"), List.of(), "divers/{type}", null, null, true);
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));

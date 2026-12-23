@@ -67,6 +67,6 @@ class RuleResolutionTest {
     }
 
     private static Rule rule(String id, String name) {
-        return new Rule(id, name, null, List.of("facture"), "divers", null, null, true);
+        return new Rule(id, name, null, List.of("facture"), List.of(), "divers", null, null, true);
     }
 }

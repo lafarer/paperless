@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TypeResolutionTest {
 
     private final Type facture = new Type("facture", "Facture", null,
-            new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+            new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
 
     @Test
     void explicitChoiceTakesPriorityOverDetection() {

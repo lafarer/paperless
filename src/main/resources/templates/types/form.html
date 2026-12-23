@@ -44,6 +44,20 @@
             </sl:radio-group>
         </sl:field-set>
 
+        <sl:field-set th:field="*{requestedCategoryIds}">
+            <legend>Catégories demandées</legend>
+            <sl:label th:each="category : ${allCategories}" class="flex items-center gap-2">
+                <sl:checkbox th:field="*{requestedCategoryIds}" th:value="${category.id}"/>
+                <th:block th:text="${category.name}">Véhicule</th:block>
+                <span th:unless="${category.active}">(inactif)</span>
+            </sl:label>
+        </sl:field-set>
+
+        <sl:field th:field="*{fileNameTemplate}">
+            <sl:field-label>Nom de fichier (facultatif, remplace le modèle par défaut global)</sl:field-label>
+            <sl:input/>
+        </sl:field>
+
         <sl:field orientation="horizontal">
             <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
         </sl:field>

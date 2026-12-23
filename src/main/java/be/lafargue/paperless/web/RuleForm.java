@@ -15,6 +15,7 @@ public class RuleForm {
     private String name;
     private String description;
     private List<String> typeIds = new ArrayList<>();
+    private List<String> additionalCategoryIds = new ArrayList<>();
     private String path;
     private String fileNameTemplate;
     private String preferredDateLabel;
@@ -26,6 +27,7 @@ public class RuleForm {
         form.name = rule.name();
         form.description = rule.description();
         form.typeIds = new ArrayList<>(rule.typeIds());
+        form.additionalCategoryIds = new ArrayList<>(rule.additionalCategoryIds());
         form.path = rule.path();
         form.fileNameTemplate = rule.fileNameTemplate();
         form.preferredDateLabel = rule.preferredDateLabel();

@@ -11,6 +11,7 @@ import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.naming.CategoryTokens;
 import be.lafargue.paperless.core.detection.CategoryTagProposition;
 import be.lafargue.paperless.core.detection.RuleCandidate;
 import be.lafargue.paperless.core.detection.RuleDetector;
@@ -59,10 +60,13 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/inbox")
@@ -176,11 +180,14 @@ public class InboxController {
     public String chooseRule(@PathVariable String documentId, @RequestParam String ruleId) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
-        List<Type> activeTypes = definitionsStore.current().types().stream().filter(Type::active).toList();
+        List<Type> allTypes = definitionsStore.current().types();
+        List<Type> activeTypes = allTypes.stream().filter(Type::active).toList();
         List<String> words = analysis.extractedText().words().stream().map(Word::normalized).toList();
         String effectiveTypeId = TypeResolution.effectiveTypeId(words, activeTypes, analysis.chosenTypeId());
         List<Rule> activeRules = definitionsStore.current().rules().stream().filter(Rule::active).toList();
-        RuleProposition proposition = RuleDetector.detect(effectiveTypeId, activeRules);
+        Set<String> categoryIdsWithResolvedValue = resolvedCategoryIds(words, analysis);
+        RuleProposition proposition = RuleDetector.detect(effectiveTypeId, activeRules, allTypes,
+                categoryIdsWithResolvedValue);
         boolean isFreeChoice = proposition.candidates().stream()
                 .noneMatch(candidate -> candidate.rule().id().equals(ruleId));
         analysisStore.save(analysis.withChosenRuleId(ruleId, isFreeChoice));
@@ -294,19 +301,39 @@ public class InboxController {
         model.addAttribute("chosenTypeId", effectiveTypeId);
         model.addAttribute("typeChosenManually", analysis.chosenTypeId() != null);
 
+        List<Type> allTypes = definitionsStore.current().types();
+        Optional<Type> effectiveType = effectiveTypeId == null ? Optional.empty()
+                : allTypes.stream().filter(type -> type.id().equals(effectiveTypeId)).findFirst();
+
         List<Category> activeCategories = definitionsStore.current().categories().stream()
                 .filter(Category::active).toList();
         List<Tag> activeTags = definitionsStore.current().tags().stream().filter(Tag::active).toList();
         List<CategoryTagProposition> tagPropositions = TagDetector.detectByCategory(words, activeCategories,
                 activeTags);
-        List<TagCategoryView> tagCategoryViews = tagPropositions.stream()
-                .map(proposition -> toTagCategoryView(proposition, activeTags, analysis))
-                .toList();
+        Map<String, TagChoice> effectiveTagChoices = new HashMap<>();
+        List<TagCategoryView> tagCategoryViews = new ArrayList<>();
+        for (CategoryTagProposition proposition : tagPropositions) {
+            String categoryId = proposition.category().id();
+            TagChoice chosen = analysis.tagChoice(categoryId);
+            TagChoice effective = TagResolution.effectiveChoice(proposition, chosen);
+            effectiveTagChoices.put(categoryId, effective);
+            List<Tag> activeTagsOfCategory = activeTags.stream()
+                    .filter(tag -> tag.categoryId().equals(categoryId))
+                    .toList();
+            tagCategoryViews.add(new TagCategoryView(proposition.category(), proposition.candidates(),
+                    activeTagsOfCategory, effective.tagId(), effective.freeText(), chosen.isPresent()));
+        }
         model.addAttribute("tagCategories", tagCategoryViews);
+
+        Set<String> categoryIdsWithResolvedValue = effectiveTagChoices.entrySet().stream()
+                .filter(entry -> entry.getValue().isPresent())
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
 
         List<Rule> allRules = definitionsStore.current().rules();
         List<Rule> activeRules = allRules.stream().filter(Rule::active).toList();
-        RuleProposition ruleProposition = RuleDetector.detect(effectiveTypeId, activeRules);
+        RuleProposition ruleProposition = RuleDetector.detect(effectiveTypeId, activeRules, allTypes,
+                categoryIdsWithResolvedValue);
         String effectiveRuleId = RuleResolution.effectiveRuleId(ruleProposition, analysis.chosenRuleId(),
                 analysis.chosenRuleIsFreeChoice(), analysis.noRuleChosen(), allRules);
         Optional<Rule> effectiveRule = effectiveRuleId == null ? Optional.empty()
@@ -329,10 +356,12 @@ public class InboxController {
             tokens.put("type", effectiveTypeId);
         }
         tokens.putAll(DateTokens.tokensFor(effectiveDate != null ? effectiveDate.date() : null));
+        tokens.putAll(CategoryTokens.tokensFor(activeCategories, activeTags, effectiveTagChoices));
+        String typeFileNameTemplate = effectiveType.map(Type::fileNameTemplate).orElse(null);
         List<RuleCandidateView> candidateViews = ruleProposition.candidates().stream()
                 .map(RuleCandidate::rule)
                 .map(rule -> new RuleCandidateView(rule.id(), rule.name(),
-                        resolvePreview(rule, tokens, stem, extension)))
+                        resolvePreview(rule, typeFileNameTemplate, tokens, stem, extension)))
                 .toList();
 
         model.addAttribute("ruleCandidates", candidateViews);
@@ -342,25 +371,25 @@ public class InboxController {
         model.addAttribute("ruleChosenManually", analysis.chosenRuleId() != null || analysis.noRuleChosen());
     }
 
-    private static TagCategoryView toTagCategoryView(CategoryTagProposition proposition, List<Tag> activeTags,
-                                                       StoredAnalysis analysis) {
-        String categoryId = proposition.category().id();
-        TagChoice chosen = analysis.tagChoice(categoryId);
-        TagChoice effective = TagResolution.effectiveChoice(proposition, chosen);
-        List<Tag> activeTagsOfCategory = activeTags.stream()
-                .filter(tag -> tag.categoryId().equals(categoryId))
-                .toList();
-        return new TagCategoryView(proposition.category(), proposition.candidates(), activeTagsOfCategory,
-                effective.tagId(), effective.freeText(), chosen.isPresent());
+    private Set<String> resolvedCategoryIds(List<String> words, StoredAnalysis analysis) {
+        List<Category> activeCategories = definitionsStore.current().categories().stream()
+                .filter(Category::active).toList();
+        List<Tag> activeTags = definitionsStore.current().tags().stream().filter(Tag::active).toList();
+        return TagDetector.detectByCategory(words, activeCategories, activeTags).stream()
+                .filter(proposition -> TagResolution
+                        .effectiveChoice(proposition, analysis.tagChoice(proposition.category().id())).isPresent())
+                .map(proposition -> proposition.category().id())
+                .collect(Collectors.toSet());
     }
 
     public record TagCategoryView(Category category, List<TagCandidate> candidates, List<Tag> activeTagsOfCategory,
                                    String effectiveTagId, String effectiveFreeText, boolean chosenManually) {
     }
 
-    private static String resolvePreview(Rule rule, Map<String, String> tokens, String stem, String extension) {
+    private static String resolvePreview(Rule rule, String typeFileNameTemplate, Map<String, String> tokens,
+                                          String stem, String extension) {
         String path = ArchiveNaming.resolvePath(rule.path(), tokens);
-        String template = rule.fileNameTemplate() != null ? rule.fileNameTemplate() : ArchiveNaming.DEFAULT_NAME_TEMPLATE;
+        String template = ArchiveNaming.resolveFileNameTemplate(rule.fileNameTemplate(), typeFileNameTemplate);
         String name = ArchiveNaming.resolveBaseName(template, tokens, stem);
         String fileName = extension.isEmpty() ? name : name + "." + extension;
         return (path.isBlank() ? "divers/a-classer" : path) + "/" + fileName;

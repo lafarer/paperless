@@ -5,13 +5,20 @@ import be.lafargue.paperless.core.dates.DateDetector;
 import be.lafargue.paperless.core.dates.DateProposition;
 import be.lafargue.paperless.core.dates.DateResolution;
 import be.lafargue.paperless.core.dates.DateTokens;
+import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.detection.CategoryTagProposition;
 import be.lafargue.paperless.core.detection.RuleDetector;
 import be.lafargue.paperless.core.detection.RuleProposition;
 import be.lafargue.paperless.core.detection.RuleResolution;
+import be.lafargue.paperless.core.detection.TagChoice;
+import be.lafargue.paperless.core.detection.TagDetector;
+import be.lafargue.paperless.core.detection.TagResolution;
 import be.lafargue.paperless.core.detection.TypeResolution;
 import be.lafargue.paperless.core.naming.ArchiveNaming;
+import be.lafargue.paperless.core.naming.CategoryTokens;
 import be.lafargue.paperless.core.text.Word;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.inbox.InboxDocument;
@@ -28,7 +35,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 
 /**
  * Action « Valider » (analyse §6.2, §4.2 ; architecture §6.4). Recalcule le type et la règle
@@ -79,17 +88,38 @@ public class ValidationService {
         String extension = dot > 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
 
         Optional<StoredAnalysis> analysis = analysisStore.find(document.contentHash());
-        List<Type> activeTypes = definitionsStore.current().types().stream().filter(Type::active).toList();
+        List<Type> allTypes = definitionsStore.current().types();
+        List<Type> activeTypes = allTypes.stream().filter(Type::active).toList();
         // Note : pas de `analysis.map(...).orElse(...)` ici — si la fonction appliquée retourne
         // elle-même null (aucun type/règle effectif), Optional.map() le traite comme "absent" et
         // orElse() reprend la main à tort ; un if/else explicite évite ce piège.
         String effectiveTypeId = analysis.isPresent()
                 ? TypeResolution.effectiveTypeId(wordsOf(analysis.get()), activeTypes, analysis.get().chosenTypeId())
                 : null;
+        Optional<Type> effectiveType = effectiveTypeId == null ? Optional.empty()
+                : allTypes.stream().filter(type -> type.id().equals(effectiveTypeId)).findFirst();
+
+        List<Category> activeCategories = definitionsStore.current().categories().stream()
+                .filter(Category::active).toList();
+        List<Tag> activeTags = definitionsStore.current().tags().stream().filter(Tag::active).toList();
+        Map<String, TagChoice> effectiveTagChoices = new HashMap<>();
+        if (analysis.isPresent()) {
+            for (CategoryTagProposition proposition : TagDetector.detectByCategory(wordsOf(analysis.get()),
+                    activeCategories, activeTags)) {
+                String categoryId = proposition.category().id();
+                TagChoice chosen = analysis.get().tagChoice(categoryId);
+                effectiveTagChoices.put(categoryId, TagResolution.effectiveChoice(proposition, chosen));
+            }
+        }
+        Set<String> categoryIdsWithResolvedValue = effectiveTagChoices.entrySet().stream()
+                .filter(entry -> entry.getValue().isPresent())
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
 
         List<Rule> allRules = definitionsStore.current().rules();
         List<Rule> activeRules = allRules.stream().filter(Rule::active).toList();
-        RuleProposition ruleProposition = RuleDetector.detect(effectiveTypeId, activeRules);
+        RuleProposition ruleProposition = RuleDetector.detect(effectiveTypeId, activeRules, allTypes,
+                categoryIdsWithResolvedValue);
         String effectiveRuleId = analysis.isPresent()
                 ? RuleResolution.effectiveRuleId(ruleProposition, analysis.get().chosenRuleId(),
                         analysis.get().chosenRuleIsFreeChoice(), analysis.get().noRuleChosen(), allRules)
@@ -111,17 +141,19 @@ public class ValidationService {
             tokens.put("type", effectiveTypeId);
         }
         tokens.putAll(DateTokens.tokensFor(effectiveDate != null ? effectiveDate.date() : null));
+        tokens.putAll(CategoryTokens.tokensFor(activeCategories, activeTags, effectiveTagChoices));
 
+        String typeFileNameTemplate = effectiveType.map(Type::fileNameTemplate).orElse(null);
         Path path;
         String template;
         if (effectiveRule.isPresent()) {
             Rule rule = effectiveRule.get();
             String resolvedPath = ArchiveNaming.resolvePath(rule.path(), tokens);
             path = resolvedPath.isBlank() ? ArchiveNaming.DEFAULT_PATH : Path.of(resolvedPath);
-            template = rule.fileNameTemplate() != null ? rule.fileNameTemplate() : ArchiveNaming.DEFAULT_NAME_TEMPLATE;
+            template = ArchiveNaming.resolveFileNameTemplate(rule.fileNameTemplate(), typeFileNameTemplate);
         } else {
             path = ArchiveNaming.DEFAULT_PATH;
-            template = ArchiveNaming.DEFAULT_NAME_TEMPLATE;
+            template = ArchiveNaming.resolveFileNameTemplate(null, typeFileNameTemplate);
         }
         String baseName = ArchiveNaming.resolveBaseName(template, tokens, stem);
 

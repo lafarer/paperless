@@ -1,6 +1,8 @@
 package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.archive.ValidationService;
+import be.lafargue.paperless.core.definitions.Category;
+import be.lafargue.paperless.core.definitions.RequestedCategories;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.detection.TypeResolution;
@@ -68,7 +70,7 @@ public class RulesController {
             prefillPathFromDocument(form, documentId);
         }
         model.addAttribute("form", form);
-        populateFormModel(model, "/rules");
+        populateFormModel(model, "/rules", form);
         return "rules/form";
     }
 
@@ -79,8 +81,9 @@ public class RulesController {
 
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable String id, Model model) {
-        model.addAttribute("form", RuleForm.from(findOrThrow(id)));
-        populateFormModel(model, "/rules/" + id);
+        RuleForm form = RuleForm.from(findOrThrow(id));
+        model.addAttribute("form", form);
+        populateFormModel(model, "/rules/" + id, form);
         return "rules/form";
     }
 
@@ -109,7 +112,7 @@ public class RulesController {
 
         model.addAttribute("testResults", matches);
         String formAction = form.getId() == null || form.getId().isBlank() ? "/rules" : "/rules/" + form.getId();
-        populateFormModel(model, formAction);
+        populateFormModel(model, formAction, form);
         return "rules/form";
     }
 
@@ -148,15 +151,18 @@ public class RulesController {
             bindingResult.rejectValue("path", "required", "Le chemin est obligatoire.");
         }
         if (bindingResult.hasErrors()) {
-            populateFormModel(model, formAction);
+            populateFormModel(model, formAction, form);
             return "rules/form";
         }
         try {
-            definitionsStore.saveRule(form.getId(), form.getName(), form.getDescription(), typeIds, form.getPath(),
-                    form.getFileNameTemplate(), form.getPreferredDateLabel(), form.isActive());
+            List<String> additionalCategoryIds = form.getAdditionalCategoryIds() == null
+                    ? List.of() : form.getAdditionalCategoryIds();
+            definitionsStore.saveRule(form.getId(), form.getName(), form.getDescription(), typeIds,
+                    additionalCategoryIds, form.getPath(), form.getFileNameTemplate(), form.getPreferredDateLabel(),
+                    form.isActive());
         } catch (DuplicateRuleIdException e) {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());
-            populateFormModel(model, formAction);
+            populateFormModel(model, formAction, form);
             return "rules/form";
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -171,9 +177,19 @@ public class RulesController {
                 .orElseThrow(() -> new RuleNotFoundException(id));
     }
 
-    private void populateFormModel(Model model, String formAction) {
+    private void populateFormModel(Model model, String formAction, RuleForm form) {
         model.addAttribute("formAction", formAction);
         model.addAttribute("allTypes", definitionsStore.current().types());
+        model.addAttribute("allCategories", definitionsStore.current().categories());
+        model.addAttribute("inheritedCategories", inheritedCategories(form));
+    }
+
+    private List<Category> inheritedCategories(RuleForm form) {
+        List<String> typeIds = form.getTypeIds() == null ? List.of() : form.getTypeIds();
+        List<String> inheritedIds = RequestedCategories.inheritedFor(typeIds, definitionsStore.current().types());
+        return definitionsStore.current().categories().stream()
+                .filter(category -> inheritedIds.contains(category.id()))
+                .toList();
     }
 
     @ExceptionHandler(RuleNotFoundException.class)

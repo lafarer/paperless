@@ -36,6 +36,22 @@
             </sl:label>
         </sl:field-set>
 
+        <div th:if="${not #lists.isEmpty(inheritedCategories)}">
+            <p>Catégories héritées des types sélectionnés (lecture seule) :</p>
+            <ul>
+                <li th:each="category : ${inheritedCategories}" th:text="${category.name}">Véhicule</li>
+            </ul>
+        </div>
+
+        <sl:field-set th:field="*{additionalCategoryIds}">
+            <legend>Catégories ajoutées</legend>
+            <sl:label th:each="category : ${allCategories}" class="flex items-center gap-2">
+                <sl:checkbox th:field="*{additionalCategoryIds}" th:value="${category.id}"/>
+                <th:block th:text="${category.name}">Habitation</th:block>
+                <span th:unless="${category.active}">(inactif)</span>
+            </sl:label>
+        </sl:field-set>
+
         <sl:field th:field="*{path}">
             <sl:field-label>Chemin</sl:field-label>
             <sl:input/>

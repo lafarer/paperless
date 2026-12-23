@@ -68,6 +68,21 @@ class ArchiveNamingTest {
     }
 
     @Test
+    void resolveFileNameTemplatePrefersTheRuleTemplate() {
+        assertThat(ArchiveNaming.resolveFileNameTemplate("Acme_{type}", "Scan_{type}")).isEqualTo("Acme_{type}");
+    }
+
+    @Test
+    void resolveFileNameTemplateFallsBackToTheTypeTemplate() {
+        assertThat(ArchiveNaming.resolveFileNameTemplate(null, "Scan_{type}")).isEqualTo("Scan_{type}");
+    }
+
+    @Test
+    void resolveFileNameTemplateFallsBackToTheGlobalDefault() {
+        assertThat(ArchiveNaming.resolveFileNameTemplate(null, null)).isEqualTo(ArchiveNaming.DEFAULT_NAME_TEMPLATE);
+    }
+
+    @Test
     void uniqueFileNameReturnsCandidateWhenNoCollision() {
         assertThat(ArchiveNaming.uniqueFileName("facture", "pdf", existing -> false))
                 .isEqualTo("facture.pdf");

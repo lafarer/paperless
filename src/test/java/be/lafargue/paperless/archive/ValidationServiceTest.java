@@ -1,10 +1,12 @@
 package be.lafargue.paperless.archive;
 
+import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.detection.TagChoice;
 import be.lafargue.paperless.core.document.DocumentFormat;
 import be.lafargue.paperless.core.document.SupportedFormat;
 import be.lafargue.paperless.core.text.ExtractedText;
@@ -103,8 +105,9 @@ class ValidationServiceTest {
     @Test
     void effectiveRuleDrivesPathAndFileName() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
-        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "factures/{type}",
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), List.of(), "factures/{type}",
                 "Acme_{type}", null, true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
         when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
@@ -118,8 +121,9 @@ class ValidationServiceTest {
     @Test
     void explicitNoRuleChoiceFallsBackToDefaultPathEvenWithACandidate() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
-        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "factures/{type}",
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), List.of(), "factures/{type}",
                 null, null, true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
         when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
@@ -128,6 +132,39 @@ class ValidationServiceTest {
         Path preview = service.previewRelativePath(document);
 
         assertThat(preview).isEqualTo(Path.of("divers/a-classer/facture.pdf"));
+    }
+
+    @Test
+    void typesOwnFileNameTemplateAppliesWithoutAnEffectiveRule() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), "Scan_{type}", true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
+                UserChoices.empty().withChosenTypeId("facture"))));
+
+        Path preview = service.previewRelativePath(document);
+
+        assertThat(preview).isEqualTo(Path.of("divers/a-classer/scan_facture.pdf"));
+    }
+
+    @Test
+    void resolvedCategoryFeedsItsSlugifiedNameToken() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
+        Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
+                "vehicules/{vehicule}", null, null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture), List.of(vehicule), List.of(), List.of(rule)));
+        UserChoices choices = UserChoices.empty().withChosenTypeId("facture")
+                .withTagChoice("vehicule", TagChoice.ofFreeText("Kia EV6"));
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture", choices)));
+
+        Path preview = service.previewRelativePath(document);
+
+        assertThat(preview).isEqualTo(Path.of("vehicules/kia-ev6/facture.pdf"));
     }
 
     private static StoredAnalysis extractedAnalysis(String hash, String word, UserChoices choices) {

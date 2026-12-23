@@ -20,12 +20,13 @@ public interface DefinitionsStore {
      * nom, rejeté s'il existe déjà) ; {@code id} renseigné remplace le type existant portant cet
      * identifiant (erreur s'il n'existe pas).
      */
-    Type saveType(String id, String name, String description, List<String> keywords, MatchMode mode, boolean active)
-            throws IOException;
+    Type saveType(String id, String name, String description, List<String> keywords, MatchMode mode,
+                  List<String> requestedCategoryIds, String fileNameTemplate, boolean active) throws IOException;
 
     /** Même sémantique upsert que {@link #saveType}, pour une règle. */
-    Rule saveRule(String id, String name, String description, List<String> typeIds, String path,
-                  String fileNameTemplate, String preferredDateLabel, boolean active) throws IOException;
+    Rule saveRule(String id, String name, String description, List<String> typeIds,
+                  List<String> additionalCategoryIds, String path, String fileNameTemplate,
+                  String preferredDateLabel, boolean active) throws IOException;
 
     /** Même sémantique upsert que {@link #saveType}, pour une catégorie de tag. */
     Category saveCategory(String id, String name, String description, String color, boolean active)

@@ -141,7 +141,7 @@ Réfs : analyse §3.2, §3.3, §3.5, §5.3 point 2, §6.2 (choix tags) · archit
 - Un tag désactivé n'est plus détecté ; les règles qui demandent sa catégorie fonctionnent avec
   les autres tags actifs.
 
-## 8. Catégories demandées — statut : à faire
+## 8. Catégories demandées — statut : fait
 
 Au type (lecture seule pour la règle) et à la règle (ajout libre) ; résolution du nom de fichier
 type → règle.

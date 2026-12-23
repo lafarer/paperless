@@ -77,8 +77,10 @@ public class TypesController {
             return "types/form";
         }
         try {
+            List<String> requestedCategoryIds = form.getRequestedCategoryIds() == null
+                    ? List.of() : form.getRequestedCategoryIds();
             definitionsStore.saveType(form.getId(), form.getName(), form.getDescription(), keywords,
-                    form.getMode(), form.isActive());
+                    form.getMode(), requestedCategoryIds, form.getFileNameTemplate(), form.isActive());
         } catch (DuplicateTypeIdException e) {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());
             populateFormModel(model, formAction);
@@ -96,9 +98,10 @@ public class TypesController {
                 .orElseThrow(() -> new TypeNotFoundException(id));
     }
 
-    private static void populateFormModel(Model model, String formAction) {
+    private void populateFormModel(Model model, String formAction) {
         model.addAttribute("formAction", formAction);
         model.addAttribute("matchModes", MatchMode.values());
+        model.addAttribute("allCategories", definitionsStore.current().categories());
     }
 
     private static List<String> splitKeywords(String text) {

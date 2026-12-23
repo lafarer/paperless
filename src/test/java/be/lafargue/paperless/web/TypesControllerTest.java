@@ -1,10 +1,12 @@
 package be.lafargue.paperless.web;
 
+import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTypeIdException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -33,11 +35,16 @@ class TypesControllerTest {
     @MockitoBean
     private DefinitionsStore definitionsStore;
 
+    @BeforeEach
+    void noDefinitionsByDefault() {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+    }
+
     @Test
     void listRendersExistingTypes() throws Exception {
         Type facture = new Type("facture", "Facture", "desc",
-                new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of()));
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
 
         mockMvc.perform(get("/types"))
                 .andExpect(status().isOk())
@@ -55,7 +62,7 @@ class TypesControllerTest {
                 .andExpect(redirectedUrl("/types"));
 
         verify(definitionsStore).saveType(eq(null), eq("Facture"), any(), eq(List.of("facture", "invoice")),
-                eq(MatchMode.ANY), eq(true));
+                eq(MatchMode.ANY), any(), any(), eq(true));
     }
 
     @Test
@@ -78,7 +85,8 @@ class TypesControllerTest {
 
     @Test
     void duplicateIdIsReportedOnTheForm() throws Exception {
-        when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
+        when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean()))
                 .thenThrow(new DuplicateTypeIdException("facture"));
 
         mockMvc.perform(post("/types")
@@ -91,8 +99,8 @@ class TypesControllerTest {
     @Test
     void editingPreservesId() throws Exception {
         Type facture = new Type("facture", "Facture", "desc",
-                new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of()));
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
 
         mockMvc.perform(post("/types/{id}", "facture")
                         .param("name", "Facture (renommée)")
@@ -102,6 +110,6 @@ class TypesControllerTest {
                 .andExpect(redirectedUrl("/types"));
 
         verify(definitionsStore).saveType(eq("facture"), eq("Facture (renommée)"), any(), eq(List.of("facture")),
-                eq(MatchMode.ANY), org.mockito.ArgumentMatchers.anyBoolean());
+                eq(MatchMode.ANY), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 }
