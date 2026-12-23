@@ -56,6 +56,41 @@ class GarbledTextDetectorTest {
         assertThat(GarbledTextDetector.isPageGarbled(words)).isTrue();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"5.042]", "motif{N100-AM", "8:00|", "{1"})
+    void wordWithNoiseCharacterGluedToAlphanumericIsSuspect(String word) {
+        assertThat(GarbledTextDetector.hasGluedNoiseCharacter(word)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"bonjour", "FR7612345", "|", "]", "{}"})
+    void wordWithoutGluedAlphanumericAndNoiseIsNotSuspect(String word) {
+        assertThat(GarbledTextDetector.hasGluedNoiseCharacter(word)).isFalse();
+    }
+
+    @Test
+    void pageWithASingleGluedNoiseWordIsGarbledEvenBelowRatioThreshold() {
+        List<String> words = new ArrayList<>();
+        words.add("5.042]");
+        for (int i = 0; i < 100; i++) {
+            words.add("bonjour");
+        }
+
+        assertThat(GarbledTextDetector.isPageGarbled(words)).isTrue();
+    }
+
+    @Test
+    void pageWithOnlyIsolatedPunctuationTokensIsNotGarbled() {
+        List<String> words = new ArrayList<>();
+        words.add("|");
+        words.add("]");
+        for (int i = 0; i < 100; i++) {
+            words.add("bonjour");
+        }
+
+        assertThat(GarbledTextDetector.isPageGarbled(words)).isFalse();
+    }
+
     private static List<String> pageOf(int suspectCount, int totalCount) {
         List<String> words = new ArrayList<>();
         for (int i = 0; i < suspectCount; i++) {

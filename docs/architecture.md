@@ -221,6 +221,13 @@ tout de même passer cette page à Tesseract :
 - Ces trois valeurs (3 alternances, 3 mots, 3 %) sont des constantes du code, pas des paramètres de
   configuration : pas de cas réel à ce jour justifiant de les rendre réglables (voir CLAUDE.md,
   « garder simple »).
+- Second signal, indépendant du premier : un **mot** est aussi jugé suspect s'il mélange un
+  caractère alphanumérique et un caractère de bruit peu probable en prose ou en chiffres normaux
+  (`{ } [ ] |`) — signature d'une cellule de tableau mal découpée par l'OCR d'origine (ex.
+  `5.042]`, `8:00|`). La **page** est alors jugée illisible dès qu'une seule occurrence apparaît,
+  sans passer par le seuil 3 mots/3 % du premier signal : ce motif est beaucoup plus spécifique
+  (quasi aucun faux positif observé), un plancher proportionnel n'aurait fait que rater les pages
+  n'ayant que quelques cellules mal découpées au milieu d'un texte par ailleurs correct.
 
 ### 6.3 Détection et affichage
 
@@ -433,7 +440,7 @@ l'autre) : en conteneur, l'orchestrateur garantit déjà une seule instance, et 
 | D7 | Positions des mots normalisées entre 0 et 1 et surlignage calculé par le serveur | même traitement pour les PDF à couche texte et les images |
 | D8 | Écritures atomiques et sérialisées, verrou d'archivage | ne jamais perdre ni écraser un fichier |
 | D9 | Instance unique du paquet natif garantie par un verrou de fichier (`FileLock` sur `PAPERLESS_DATA/paperless.lock`), actif uniquement hors profil `prod` et hors Spring DevTools ; un second lancement lit le port dans ce fichier et ouvre le navigateur dessus plutôt que de démarrer un second contexte | le port est choisi par l'OS (dynamique), un second lancement ne peut pas le deviner autrement ; en conteneur, l'orchestrateur garantit déjà une seule instance, le verrou n'apporterait rien |
-| D10 | Couche texte PDF jugée illisible page par page (`GarbledTextDetector`, seuils fixes — détail §6.2) traitée comme absente, fallback OCR pour cette page | certains PDF scannés portent déjà une couche OCR historique de mauvaise qualité (colonnes mélangées) ; sans cette détection, elle serait relue telle quelle indéfiniment, même après « Ré-analyser » |
+| D10 | Couche texte PDF jugée illisible page par page (`GarbledTextDetector`, deux signaux indépendants à seuils fixes — détail §6.2) traitée comme absente, fallback OCR pour cette page | certains PDF scannés portent déjà une couche OCR historique de mauvaise qualité (colonnes mélangées) ; sans cette détection, elle serait relue telle quelle indéfiniment, même après « Ré-analyser » |
 | D11 | Historique des archivages en fichier séparé append-only (`historique.jsonl`), jamais compacté ni réécrit | une entrée annulable doit survivre à tout redémarrage et ne jamais se faire écraser par une écriture concurrente ; append-only évite le verrou d'écriture complexe qu'imposerait un fichier réécrit en entier |
 | D12 | Validation statique des types et règles au moment de l'écriture, dans `core` (pure, sans Spring) | rattraper les erreurs de token à la source plutôt qu'en détection, où elles seraient découvertes document par document ; rester testable sans aucune I/O |
 | D13 | Avancement de l'extraction poussé par SSE (`SseEmitter`, Spring MVC) plutôt que fragment htmx interrogé périodiquement | supprime l'attente moyenne d'un cycle de polling ; pas besoin de WebFlux pour un seul flux, mono-utilisateur |
