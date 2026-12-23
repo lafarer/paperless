@@ -21,6 +21,12 @@
                     Documentation d'installation de Tesseract
                 </a>
             </p>
+            <p>
+                <sl:button hx:post="@{/inbox/tesseract-recheck}" hx-target="#inbox-list" hx-swap="outerHTML"
+                           variant="outline" size="icon-sm" aria-label="Revérifier Tesseract">
+                    <sl:icon name="refresh-cw"/>
+                </sl:button>
+            </p>
         </sl:alert-description>
     </sl:alert>
 

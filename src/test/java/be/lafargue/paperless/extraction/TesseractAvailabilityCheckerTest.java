@@ -89,6 +89,17 @@ class TesseractAvailabilityCheckerTest {
         verify(taskScheduler, never()).schedule(any(Runnable.class), any(Instant.class));
     }
 
+    @Test
+    void recheckNowRunsCheckSynchronouslyAndReturnsUpdatedStatus() throws IOException, InterruptedException {
+        TesseractAvailabilityChecker checker = new TesseractAvailabilityChecker(
+                fakeLauncher("fra\nnld\neng\n"), properties, taskScheduler);
+
+        TesseractStatus status = checker.recheckNow();
+
+        assertThat(status.available()).isTrue();
+        assertThat(checker.currentStatus()).isEqualTo(status);
+    }
+
     private TesseractProcessLauncher fakeLauncher(String listLangsOutput) throws IOException, InterruptedException {
         Process process = mock(Process.class);
         when(process.getInputStream())

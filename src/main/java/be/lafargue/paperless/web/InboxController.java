@@ -109,6 +109,13 @@ public class InboxController {
         return "inbox/documents :: list";
     }
 
+    @PostMapping("/tesseract-recheck")
+    public String recheckTesseract(Model model) {
+        tesseractAvailabilityChecker.recheckNow();
+        populateList(model);
+        return "inbox/documents :: list";
+    }
+
     @PostMapping("/{documentId}/reanalyze")
     public String reanalyze(@PathVariable String documentId) {
         InboxDocument document = findOrThrow(documentId);

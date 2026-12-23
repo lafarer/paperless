@@ -46,6 +46,11 @@ public class TesseractAvailabilityChecker {
         return status;
     }
 
+    public TesseractStatus recheckNow() {
+        check();
+        return status;
+    }
+
     public boolean isAvailable() {
         return status.available();
     }

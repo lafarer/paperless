@@ -211,4 +211,17 @@ class InboxControllerTest {
 
         verify(analysisStore, never()).delete(org.mockito.ArgumentMatchers.any());
     }
+
+    @Test
+    void tesseractRecheckTriggersImmediateCheckAndReturnsRefreshedList() throws Exception {
+        when(scanner.currentDocuments()).thenReturn(List.of());
+        when(tesseractAvailabilityChecker.recheckNow())
+                .thenReturn(new TesseractStatus(true, List.of(), null));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/tesseract-recheck"))
+                .andExpect(status().isOk());
+
+        verify(tesseractAvailabilityChecker).recheckNow();
+    }
 }
