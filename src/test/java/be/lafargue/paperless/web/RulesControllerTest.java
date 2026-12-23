@@ -1,0 +1,152 @@
+package be.lafargue.paperless.web;
+
+import be.lafargue.paperless.archive.ValidationService;
+import be.lafargue.paperless.core.definitions.Definitions;
+import be.lafargue.paperless.core.definitions.KeywordMatch;
+import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.document.DocumentFormat;
+import be.lafargue.paperless.core.document.SupportedFormat;
+import be.lafargue.paperless.core.text.ExtractedText;
+import be.lafargue.paperless.core.text.NormalizedRect;
+import be.lafargue.paperless.core.text.Page;
+import be.lafargue.paperless.core.text.Word;
+import be.lafargue.paperless.definitions.DefinitionsStore;
+import be.lafargue.paperless.definitions.DuplicateRuleIdException;
+import be.lafargue.paperless.inbox.InboxDocument;
+import be.lafargue.paperless.inbox.InboxScanner;
+import be.lafargue.paperless.storage.AnalysisStatus;
+import be.lafargue.paperless.storage.AnalysisStore;
+import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UserChoices;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(RulesController.class)
+class RulesControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private DefinitionsStore definitionsStore;
+
+    @MockitoBean
+    private InboxScanner scanner;
+
+    @MockitoBean
+    private AnalysisStore analysisStore;
+
+    @MockitoBean
+    private ValidationService validationService;
+
+    @Test
+    void listRendersExistingRules() throws Exception {
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "divers", null, null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(rule)));
+
+        mockMvc.perform(get("/rules"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Facture Engie")));
+    }
+
+    @Test
+    void creatingAValidRuleRedirectsToList() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of()));
+
+        mockMvc.perform(post("/rules")
+                        .param("name", "Facture Engie")
+                        .param("typeIds", "facture")
+                        .param("path", "divers/engie")
+                        .param("active", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rules"));
+
+        verify(definitionsStore).saveRule(eq(null), eq("Facture Engie"), any(), eq(List.of("facture")),
+                eq("divers/engie"), any(), any(), eq(true));
+    }
+
+    @Test
+    void creatingWithoutTypeReRendersFormWithError() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of()));
+
+        mockMvc.perform(post("/rules")
+                        .param("name", "Facture Engie")
+                        .param("path", "divers/engie"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Au moins un type est requis")));
+    }
+
+    @Test
+    void duplicateRuleIdIsReportedOnTheForm() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of()));
+        when(definitionsStore.saveRule(eq(null), any(), any(), any(), any(), any(), any(), anyBoolean()))
+                .thenThrow(new DuplicateRuleIdException("facture-engie"));
+
+        mockMvc.perform(post("/rules")
+                        .param("name", "Facture Engie")
+                        .param("typeIds", "facture")
+                        .param("path", "divers/engie"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("existe déjà")));
+    }
+
+    @Test
+    void testingADraftRuleListsMatchingInboxDocuments() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(
+                List.of(new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true)),
+                List.of()));
+        InboxDocument document = new InboxDocument(Path.of("facture-engie.pdf"),
+                new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        when(scanner.currentDocuments()).thenReturn(List.of(document));
+        ExtractedText text = new ExtractedText(List.of(
+                new Page(0, false, List.of(new Word("facture", "facture", new NormalizedRect(0.1, 0.1, 0.3, 0.15), 1.0)))));
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(new StoredAnalysis(1, "facture-engie.pdf",
+                "hash-pdf", AnalysisStatus.EXTRACTED, text, Instant.parse("2026-12-22T10:00:00Z"), null,
+                UserChoices.empty())));
+
+        mockMvc.perform(post("/rules/test")
+                        .param("name", "Facture Engie")
+                        .param("typeIds", "facture")
+                        .param("path", "divers/engie"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("facture-engie.pdf")));
+    }
+
+    @Test
+    void editingPreservesId() throws Exception {
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "divers", null, null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(rule)));
+
+        mockMvc.perform(post("/rules/{id}", "r-facture")
+                        .param("name", "Facture Engie (renommée)")
+                        .param("typeIds", "facture")
+                        .param("path", "divers/engie"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rules"));
+
+        verify(definitionsStore).saveRule(eq("r-facture"), eq("Facture Engie (renommée)"), any(),
+                eq(List.of("facture")), eq("divers/engie"), any(), any(), anyBoolean());
+    }
+}

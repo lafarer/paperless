@@ -1,15 +1,34 @@
 package be.lafargue.paperless.archive;
 
+import be.lafargue.paperless.core.definitions.Definitions;
+import be.lafargue.paperless.core.definitions.KeywordMatch;
+import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.document.DocumentFormat;
 import be.lafargue.paperless.core.document.SupportedFormat;
+import be.lafargue.paperless.core.text.ExtractedText;
+import be.lafargue.paperless.core.text.NormalizedRect;
+import be.lafargue.paperless.core.text.Page;
+import be.lafargue.paperless.core.text.Word;
+import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxFiles;
+import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
+import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UserChoices;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -22,7 +41,14 @@ class ValidationServiceTest {
     private final InboxFiles inboxFiles = mock(InboxFiles.class);
     private final ArchiveFiles archiveFiles = mock(ArchiveFiles.class);
     private final AnalysisStore analysisStore = mock(AnalysisStore.class);
-    private final ValidationService service = new ValidationService(inboxFiles, archiveFiles, analysisStore);
+    private final DefinitionsStore definitionsStore = mock(DefinitionsStore.class);
+    private final ValidationService service = new ValidationService(inboxFiles, archiveFiles, analysisStore,
+            definitionsStore);
+
+    @BeforeEach
+    void noDefinitionsByDefault() {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of()));
+    }
 
     @Test
     void validateMovesToDefaultFallbackPathAndDiscardsAnalysis() throws IOException {
@@ -47,7 +73,7 @@ class ValidationServiceTest {
         service.validate(document);
 
         verify(archiveFiles).prepareDestination(eq(Path.of("divers/a-classer/facture_2.pdf")));
-        verify(inboxFiles).moveTo(eq(Path.of("facture.pdf")), org.mockito.ArgumentMatchers.any());
+        verify(inboxFiles).moveTo(eq(Path.of("facture.pdf")), any());
     }
 
     @Test
@@ -56,10 +82,59 @@ class ValidationServiceTest {
 
         Path preview = service.previewRelativePath(document);
 
-        org.assertj.core.api.Assertions.assertThat(preview)
-                .isEqualTo(Path.of("divers/a-classer/facture.pdf"));
-        verifyNoInteractions(inboxFiles, analysisStore);
-        verify(archiveFiles, never()).prepareDestination(org.mockito.ArgumentMatchers.any());
+        assertThat(preview).isEqualTo(Path.of("divers/a-classer/facture.pdf"));
+        verifyNoInteractions(inboxFiles);
+        verify(analysisStore, never()).save(any());
+        verify(analysisStore, never()).delete(any());
+        verify(archiveFiles, never()).prepareDestination(any());
+    }
+
+    @Test
+    void resolvedTypeFeedsTheDefaultNameTemplateEvenWithoutARule() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
+                UserChoices.empty().withChosenTypeId("facture"))));
+
+        Path preview = service.previewRelativePath(document);
+
+        assertThat(preview).isEqualTo(Path.of("divers/a-classer/facture.pdf"));
+    }
+
+    @Test
+    void effectiveRuleDrivesPathAndFileName() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "factures/{type}",
+                "Acme_{type}", null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(rule)));
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
+                UserChoices.empty().withChosenTypeId("facture"))));
+
+        Path preview = service.previewRelativePath(document);
+
+        assertThat(preview).isEqualTo(Path.of("factures/facture/acme_facture.pdf"));
+    }
+
+    @Test
+    void explicitNoRuleChoiceFallsBackToDefaultPathEvenWithACandidate() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), "factures/{type}",
+                null, null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(rule)));
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
+                UserChoices.empty().withChosenTypeId("facture").withNoRuleChosen())));
+
+        Path preview = service.previewRelativePath(document);
+
+        assertThat(preview).isEqualTo(Path.of("divers/a-classer/facture.pdf"));
+    }
+
+    private static StoredAnalysis extractedAnalysis(String hash, String word, UserChoices choices) {
+        ExtractedText text = new ExtractedText(List.of(
+                new Page(0, false, List.of(new Word(word, word, new NormalizedRect(0.1, 0.1, 0.3, 0.15), 1.0)))));
+        return new StoredAnalysis(1, "scan001.pdf", hash, AnalysisStatus.EXTRACTED, text,
+                Instant.parse("2026-12-22T10:00:00Z"), null, choices);
     }
 
     private static InboxDocument supported(String name, String hash) {

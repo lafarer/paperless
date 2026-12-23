@@ -84,7 +84,7 @@ Réfs : analyse §3.1, §3.5, §5.3 point 1, §5.4, §6.2 (choix type) · archit
   attente » et à un redémarrage.
 - « Revenir aux propositions » efface le choix et revient à la détection.
 
-## 5. Règles sans tags — statut : à faire
+## 5. Règles sans tags — statut : fait
 
 Définition, évaluation, choix, création depuis la review avec test.
 Réfs : analyse §3.4, §5.3 point 4, §5.4, §6.2 (choix règle, créer une règle) · architecture §4.2.

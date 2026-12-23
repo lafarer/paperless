@@ -8,6 +8,7 @@ import be.lafargue.paperless.inbox.InboxFiles;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UserChoices;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -49,7 +50,7 @@ public class ExtractionTask {
                     extracted,
                     Instant.now(),
                     null,
-                    null));
+                    UserChoices.empty()));
         } catch (TesseractUnavailableException e) {
             log.debug("Tesseract indisponible, {} reste en attente : {}", document.relativePath(), e.getMessage());
         } catch (Exception e) {
@@ -62,7 +63,7 @@ public class ExtractionTask {
                     null,
                     null,
                     e.getMessage(),
-                    null));
+                    UserChoices.empty()));
         } finally {
             broadcaster.notifyChanged();
         }

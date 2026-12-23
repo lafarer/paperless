@@ -17,8 +17,8 @@ import java.time.Instant;
  * @param extractedText null tant que {@code status != EXTRACTED}
  * @param extractedAt   null tant que {@code status != EXTRACTED}
  * @param errorMessage  non-null seulement si {@code status == ERROR}
- * @param chosenTypeId  choix de type fait à la main (analyse §5.4), null tant qu'aucun choix
- *                      explicite n'a été fait (la présélection de la détection s'applique alors)
+ * @param choices       choix faits dans la review (analyse §5.4) ; l'accesseur ne retourne jamais
+ *                      nul (voir ci-dessous), même si un fichier plus ancien ne porte pas ce champ
  */
 public record StoredAnalysis(
         int version,
@@ -28,10 +28,46 @@ public record StoredAnalysis(
         ExtractedText extractedText,
         Instant extractedAt,
         String errorMessage,
-        String chosenTypeId) {
+        UserChoices choices) {
+
+    public UserChoices choices() {
+        return choices != null ? choices : UserChoices.empty();
+    }
+
+    public String chosenTypeId() {
+        return choices().chosenTypeId();
+    }
+
+    public String chosenRuleId() {
+        return choices().chosenRuleId();
+    }
+
+    public boolean chosenRuleIsFreeChoice() {
+        return choices().chosenRuleIsFreeChoice();
+    }
+
+    public boolean noRuleChosen() {
+        return choices().noRuleChosen();
+    }
 
     public StoredAnalysis withChosenTypeId(String chosenTypeId) {
+        return withChoices(choices().withChosenTypeId(chosenTypeId));
+    }
+
+    public StoredAnalysis withChosenRuleId(String chosenRuleId, boolean isFreeChoice) {
+        return withChoices(choices().withChosenRuleId(chosenRuleId, isFreeChoice));
+    }
+
+    public StoredAnalysis withNoRuleChosen() {
+        return withChoices(choices().withNoRuleChosen());
+    }
+
+    public StoredAnalysis withRuleChoiceReset() {
+        return withChoices(choices().withRuleChoiceReset());
+    }
+
+    private StoredAnalysis withChoices(UserChoices choices) {
         return new StoredAnalysis(version, relativePath, contentHash, status, extractedText, extractedAt,
-                errorMessage, chosenTypeId);
+                errorMessage, choices);
     }
 }

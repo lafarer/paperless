@@ -37,7 +37,7 @@ class TypesControllerTest {
     void listRendersExistingTypes() throws Exception {
         Type facture = new Type("facture", "Facture", "desc",
                 new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture)));
+        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of()));
 
         mockMvc.perform(get("/types"))
                 .andExpect(status().isOk())
@@ -54,7 +54,7 @@ class TypesControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/types"));
 
-        verify(definitionsStore).save(eq(null), eq("Facture"), any(), eq(List.of("facture", "invoice")),
+        verify(definitionsStore).saveType(eq(null), eq("Facture"), any(), eq(List.of("facture", "invoice")),
                 eq(MatchMode.ANY), eq(true));
     }
 
@@ -78,7 +78,7 @@ class TypesControllerTest {
 
     @Test
     void duplicateIdIsReportedOnTheForm() throws Exception {
-        when(definitionsStore.save(eq(null), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
+        when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
                 .thenThrow(new DuplicateTypeIdException("facture"));
 
         mockMvc.perform(post("/types")
@@ -92,7 +92,7 @@ class TypesControllerTest {
     void editingPreservesId() throws Exception {
         Type facture = new Type("facture", "Facture", "desc",
                 new KeywordMatch(List.of("facture"), MatchMode.ANY), true);
-        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture)));
+        when(definitionsStore.current()).thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of()));
 
         mockMvc.perform(post("/types/{id}", "facture")
                         .param("name", "Facture (renommée)")
@@ -101,7 +101,7 @@ class TypesControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/types"));
 
-        verify(definitionsStore).save(eq("facture"), eq("Facture (renommée)"), any(), eq(List.of("facture")),
+        verify(definitionsStore).saveType(eq("facture"), eq("Facture (renommée)"), any(), eq(List.of("facture")),
                 eq(MatchMode.ANY), org.mockito.ArgumentMatchers.anyBoolean());
     }
 }

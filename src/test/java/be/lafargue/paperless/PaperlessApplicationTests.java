@@ -26,9 +26,17 @@ class PaperlessApplicationTests {
     @TempDir
     static Path inbox;
 
+    @TempDir
+    static Path data;
+
+    @TempDir
+    static Path archive;
+
     @DynamicPropertySource
-    static void inboxLocation(DynamicPropertyRegistry registry) {
+    static void overrideFilesystemLocations(DynamicPropertyRegistry registry) {
         registry.add("paperless.inbox", () -> inbox.toString());
+        registry.add("paperless.data", () -> data.toString());
+        registry.add("paperless.archive", () -> archive.toString());
     }
 
     @Autowired

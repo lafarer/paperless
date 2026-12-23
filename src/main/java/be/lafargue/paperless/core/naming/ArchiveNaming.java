@@ -1,9 +1,11 @@
 package be.lafargue.paperless.core.naming;
 
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Map;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Résolution du nom et du chemin d'archivage (analyse §4.2, §4.4). Ne connaît pas le disque : la
@@ -13,21 +15,29 @@ public final class ArchiveNaming {
 
     public static final Path DEFAULT_PATH = Path.of("divers", "a-classer");
 
+    /** Modèle par défaut global (analyse §4.2). */
+    public static final String DEFAULT_NAME_TEMPLATE = "{date}_{type}_{emetteur}";
+
+    private static final Pattern TOKEN = Pattern.compile("^\\{([a-zA-Z0-9-]+)}$");
+
     private ArchiveNaming() {
     }
 
     /**
-     * Modèle par défaut global {@code {date}_{type}_{emetteur}}, parties vides retirées. Tant
-     * qu'aucune des trois n'est renseignée (avant les tranches Types/Dates/Catégories), on replie
-     * sur {@code fallbackStem} (le nom de fichier d'origine, sans extension) plutôt que de
-     * produire un nom vide.
+     * Résout un modèle de nom (parties séparées par {@code _}). Chaque partie qui est exactement
+     * un jeton {@code {jeton}} connu dans {@code tokenValues} est remplacée par sa valeur ; un
+     * jeton inconnu ou sans valeur (jetons de catégorie ou de date avant que ces tranches
+     * n'existent) est traité comme une partie absente et retiré, comme une valeur facultative
+     * manquante (§4.2). Replie sur {@code fallbackStem} si tout est vide.
      */
-    public static String resolveBaseName(String date, String type, String emetteur, String fallbackStem) {
-        String joined = Stream.of(date, type, emetteur)
-                .filter(value -> value != null && !value.isBlank())
-                .map(Slugifier::slugify)
-                .collect(Collectors.joining("_"));
+    public static String resolveBaseName(String template, Map<String, String> tokenValues, String fallbackStem) {
+        String joined = resolveTemplate(template, tokenValues, "_");
         return joined.isEmpty() ? Slugifier.slugify(fallbackStem) : joined;
+    }
+
+    /** Même mécanique que {@link #resolveBaseName}, pour un chemin (parties séparées par {@code /}). */
+    public static String resolvePath(String template, Map<String, String> tokenValues) {
+        return resolveTemplate(template, tokenValues, "/");
     }
 
     public static String uniqueFileName(String baseName, String extension, Predicate<String> fileNameExists) {
@@ -38,5 +48,18 @@ public final class ArchiveNaming {
             suffix++;
         }
         return candidate;
+    }
+
+    private static String resolveTemplate(String template, Map<String, String> tokenValues, String delimiter) {
+        return Arrays.stream(template.split(Pattern.quote(delimiter)))
+                .map(part -> resolvePart(part, tokenValues))
+                .filter(value -> value != null && !value.isBlank())
+                .map(Slugifier::slugify)
+                .collect(Collectors.joining(delimiter));
+    }
+
+    private static String resolvePart(String part, Map<String, String> tokenValues) {
+        var matcher = TOKEN.matcher(part);
+        return matcher.matches() ? tokenValues.get(matcher.group(1)) : part;
     }
 }

@@ -71,6 +71,49 @@
     </form>
 </div>
 
+<div th:if="${ruleCandidates != null}" class="mb-4">
+    <h2 class="font-semibold mb-2">Règle</h2>
+    <p th:if="${noRuleChosen}"><sl:badge variant="secondary">Aucune règle</sl:badge></p>
+    <ul th:if="${not #lists.isEmpty(ruleCandidates)}">
+        <li th:each="candidate : ${ruleCandidates}">
+            <sl:badge th:if="${candidate.id == chosenRuleId}" variant="success" th:text="${candidate.name}">
+                Facture Engie
+            </sl:badge>
+            <sl:badge th:unless="${candidate.id == chosenRuleId}" variant="secondary" th:text="${candidate.name}">
+                Facture Engie
+            </sl:badge>
+            → <code th:text="${candidate.preview}">divers/engie/facture.pdf</code>
+        </li>
+    </ul>
+    <p th:if="${#lists.isEmpty(ruleCandidates) and !noRuleChosen}">Aucune règle ne correspond.</p>
+
+    <form th:action="@{/inbox/{id}/rule(id=${document.documentId})}" method="post" class="flex items-center gap-2 mt-2">
+        <sl:native-select name="ruleId">
+            <option value="">— choisir une règle —</option>
+            <option th:each="rule : ${allRules}" th:value="${rule.id}" th:selected="${rule.id == chosenRuleId}">
+                <th:block th:text="${rule.name}">Facture Engie</th:block>
+                <th:block th:unless="${rule.active}">(inactif)</th:block>
+            </option>
+        </sl:native-select>
+        <sl:button type="submit" variant="outline" size="sm">Choisir</sl:button>
+    </form>
+
+    <div class="flex items-center gap-2 mt-2">
+        <form th:action="@{/inbox/{id}/rule/none(id=${document.documentId})}" method="post">
+            <sl:button type="submit" variant="outline" size="sm">Aucune règle</sl:button>
+        </form>
+        <form th:if="${ruleChosenManually}" th:action="@{/inbox/{id}/rule/reset(id=${document.documentId})}"
+              method="post">
+            <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
+        </form>
+        <sl:button as="a"
+                   th:href="@{/rules/new(typeId=${chosenTypeId},documentId=${document.documentId})}"
+                   variant="outline" size="sm">
+            Créer une règle
+        </sl:button>
+    </div>
+</div>
+
 <p th:if="${document.supported}" class="mb-4 text-sm">
     Archivage proposé : <code th:text="${proposedArchivePath}">divers/a-classer/facture.pdf</code>
 </p>

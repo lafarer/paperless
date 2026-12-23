@@ -30,11 +30,11 @@
         </sl:alert-description>
     </sl:alert>
 
-    <sl:alert th:if="${definitionsReloadError != null}" variant="warning" class="mb-3">
+    <sl:alert th:each="entry : ${definitionsReloadErrors}" variant="warning" class="mb-3">
         <sl:icon name="circle-alert"/>
-        <sl:alert-title>Fichier de définitions invalide</sl:alert-title>
+        <sl:alert-title th:text="|Fichier de définitions invalide : ${entry.key}|">Fichier de définitions invalide</sl:alert-title>
         <sl:alert-description>
-            <p th:text="${definitionsReloadError}">erreur</p>
+            <p th:text="${entry.value}">erreur</p>
             <p>La dernière version valide reste utilisée.</p>
         </sl:alert-description>
     </sl:alert>

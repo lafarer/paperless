@@ -2,10 +2,17 @@ package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.archive.ValidationService;
 import be.lafargue.paperless.config.PaperlessProperties;
+import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.detection.RuleCandidate;
+import be.lafargue.paperless.core.detection.RuleDetector;
+import be.lafargue.paperless.core.detection.RuleProposition;
+import be.lafargue.paperless.core.detection.RuleResolution;
 import be.lafargue.paperless.core.detection.TypeDetector;
 import be.lafargue.paperless.core.detection.TypeProposition;
+import be.lafargue.paperless.core.detection.TypeResolution;
 import be.lafargue.paperless.core.document.SupportedFormat;
+import be.lafargue.paperless.core.naming.ArchiveNaming;
 import be.lafargue.paperless.core.text.Word;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.extraction.ExtractionQueue;
@@ -40,6 +47,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/inbox")
@@ -107,6 +115,37 @@ public class InboxController {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save(analysis.withChosenTypeId(null));
+        return "redirect:/inbox/" + documentId;
+    }
+
+    @PostMapping("/{documentId}/rule")
+    public String chooseRule(@PathVariable String documentId, @RequestParam String ruleId) {
+        InboxDocument document = findOrThrow(documentId);
+        StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        List<Type> activeTypes = definitionsStore.current().types().stream().filter(Type::active).toList();
+        List<String> words = analysis.extractedText().words().stream().map(Word::normalized).toList();
+        String effectiveTypeId = TypeResolution.effectiveTypeId(words, activeTypes, analysis.chosenTypeId());
+        List<Rule> activeRules = definitionsStore.current().rules().stream().filter(Rule::active).toList();
+        RuleProposition proposition = RuleDetector.detect(effectiveTypeId, activeRules);
+        boolean isFreeChoice = proposition.candidates().stream()
+                .noneMatch(candidate -> candidate.rule().id().equals(ruleId));
+        analysisStore.save(analysis.withChosenRuleId(ruleId, isFreeChoice));
+        return "redirect:/inbox/" + documentId;
+    }
+
+    @PostMapping("/{documentId}/rule/none")
+    public String chooseNoRule(@PathVariable String documentId) {
+        InboxDocument document = findOrThrow(documentId);
+        StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        analysisStore.save(analysis.withNoRuleChosen());
+        return "redirect:/inbox/" + documentId;
+    }
+
+    @PostMapping("/{documentId}/rule/reset")
+    public String resetRuleChoice(@PathVariable String documentId) {
+        InboxDocument document = findOrThrow(documentId);
+        StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        analysisStore.save(analysis.withRuleChoiceReset());
         return "redirect:/inbox/" + documentId;
     }
 
@@ -188,20 +227,52 @@ public class InboxController {
     private void populateTypeSection(Model model, InboxDocument document) {
         analysisStore.find(document.contentHash())
                 .filter(analysis -> analysis.status() == AnalysisStatus.EXTRACTED)
-                .ifPresent(analysis -> {
-                    List<String> words = analysis.extractedText().words().stream().map(Word::normalized).toList();
-                    List<Type> activeTypes = definitionsStore.current().types().stream()
-                            .filter(Type::active)
-                            .toList();
-                    TypeProposition proposition = TypeDetector.detect(words, activeTypes);
-                    String effectiveTypeId = analysis.chosenTypeId() != null
-                            ? analysis.chosenTypeId()
-                            : proposition.preselectedTypeId();
-                    model.addAttribute("typeCandidates", proposition.candidates());
-                    model.addAttribute("allActiveTypes", activeTypes);
-                    model.addAttribute("chosenTypeId", effectiveTypeId);
-                    model.addAttribute("typeChosenManually", analysis.chosenTypeId() != null);
-                });
+                .ifPresent(analysis -> populateTypeAndRuleSections(model, document, analysis));
+    }
+
+    private void populateTypeAndRuleSections(Model model, InboxDocument document, StoredAnalysis analysis) {
+        List<String> words = analysis.extractedText().words().stream().map(Word::normalized).toList();
+        List<Type> activeTypes = definitionsStore.current().types().stream().filter(Type::active).toList();
+        TypeProposition typeProposition = TypeDetector.detect(words, activeTypes);
+        String effectiveTypeId = TypeResolution.effectiveTypeId(words, activeTypes, analysis.chosenTypeId());
+        model.addAttribute("typeCandidates", typeProposition.candidates());
+        model.addAttribute("allActiveTypes", activeTypes);
+        model.addAttribute("chosenTypeId", effectiveTypeId);
+        model.addAttribute("typeChosenManually", analysis.chosenTypeId() != null);
+
+        List<Rule> allRules = definitionsStore.current().rules();
+        List<Rule> activeRules = allRules.stream().filter(Rule::active).toList();
+        RuleProposition ruleProposition = RuleDetector.detect(effectiveTypeId, activeRules);
+        String effectiveRuleId = RuleResolution.effectiveRuleId(ruleProposition, analysis.chosenRuleId(),
+                analysis.chosenRuleIsFreeChoice(), analysis.noRuleChosen(), allRules);
+
+        String fileName = document.fileName();
+        int dot = fileName.lastIndexOf('.');
+        String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+        String extension = dot > 0 ? fileName.substring(dot + 1) : "";
+        Map<String, String> tokens = effectiveTypeId != null ? Map.of("type", effectiveTypeId) : Map.of();
+        List<RuleCandidateView> candidateViews = ruleProposition.candidates().stream()
+                .map(RuleCandidate::rule)
+                .map(rule -> new RuleCandidateView(rule.id(), rule.name(),
+                        resolvePreview(rule, tokens, stem, extension)))
+                .toList();
+
+        model.addAttribute("ruleCandidates", candidateViews);
+        model.addAttribute("allRules", allRules);
+        model.addAttribute("chosenRuleId", effectiveRuleId);
+        model.addAttribute("noRuleChosen", analysis.noRuleChosen());
+        model.addAttribute("ruleChosenManually", analysis.chosenRuleId() != null || analysis.noRuleChosen());
+    }
+
+    private static String resolvePreview(Rule rule, Map<String, String> tokens, String stem, String extension) {
+        String path = ArchiveNaming.resolvePath(rule.path(), tokens);
+        String template = rule.fileNameTemplate() != null ? rule.fileNameTemplate() : ArchiveNaming.DEFAULT_NAME_TEMPLATE;
+        String name = ArchiveNaming.resolveBaseName(template, tokens, stem);
+        String fileName = extension.isEmpty() ? name : name + "." + extension;
+        return (path.isBlank() ? "divers/a-classer" : path) + "/" + fileName;
+    }
+
+    public record RuleCandidateView(String id, String name, String preview) {
     }
 
     private InboxDocument findOrThrow(String documentId) {
@@ -216,7 +287,7 @@ public class InboxController {
         model.addAttribute("documents", documents);
         model.addAttribute("scanDelaySeconds", properties.getInboxScanDelay().toSeconds());
         model.addAttribute("tesseractStatus", tesseractAvailabilityChecker.currentStatus());
-        model.addAttribute("definitionsReloadError", definitionsStore.lastReloadError().orElse(null));
+        model.addAttribute("definitionsReloadErrors", definitionsStore.lastReloadErrors());
     }
 
     @ExceptionHandler(DocumentNotFoundException.class)

@@ -7,6 +7,7 @@ import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UserChoices;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -90,6 +91,6 @@ class ExtractionQueueFeederTest {
     }
 
     private static StoredAnalysis analysis(String hash, AnalysisStatus status) {
-        return new StoredAnalysis(1, "facture.pdf", hash, status, null, null, null, null);
+        return new StoredAnalysis(1, "facture.pdf", hash, status, null, null, null, UserChoices.empty());
     }
 }

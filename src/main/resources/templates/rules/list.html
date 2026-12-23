@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Paperless — Règles</title>
+    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
+    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+</head>
+<body class="p-6">
+<div class="flex items-center justify-between mb-4">
+    <sl:button as="a" th:href="@{/inbox}" variant="outline" size="sm">&larr; Retour à l'inbox</sl:button>
+    <h1 class="text-xl font-bold">Règles</h1>
+    <sl:button as="a" th:href="@{/rules/new}" variant="default" size="sm">Nouvelle règle</sl:button>
+</div>
+
+<sl:table id="rules-table">
+    <caption>Règles d'archivage</caption>
+    <thead>
+    <tr>
+        <th>Nom</th>
+        <th>Types</th>
+        <th>Chemin</th>
+        <th>Actif</th>
+        <th></th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="rule : ${rules}">
+        <td th:text="${rule.name}">Fiches de paie Acme</td>
+        <td th:text="${#strings.listJoin(rule.typeIds, ', ')}">fiche-de-paie</td>
+        <td th:text="${rule.path}">personnes/acme</td>
+        <td>
+            <sl:badge th:if="${rule.active}" variant="success">actif</sl:badge>
+            <sl:badge th:unless="${rule.active}" variant="secondary">inactif</sl:badge>
+        </td>
+        <td>
+            <sl:button as="a" th:href="@{/rules/{id}/edit(id=${rule.id})}" variant="outline" size="sm">
+                Modifier
+            </sl:button>
+        </td>
+    </tr>
+    <sl:table-empty colspan="5" th:if="${#lists.isEmpty(rules)}"/>
+    </tbody>
+</sl:table>
+</body>
+</html>

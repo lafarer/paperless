@@ -1,6 +1,7 @@
 package be.lafargue.paperless.definitions;
 
 import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -18,40 +19,41 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class YamlDefinitionsStoreTest {
 
     @Test
-    void startsEmptyWhenFileDoesNotExist(@TempDir Path tempDir) throws IOException {
-        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions/types.yaml"));
+    void startsEmptyWhenNoFilesExist(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
 
         assertThat(store.current().types()).isEmpty();
+        assertThat(store.current().rules()).isEmpty();
     }
 
     @Test
     void creatingATypeGeneratesIdFromNameAndPersists(@TempDir Path tempDir) throws IOException {
-        Path file = tempDir.resolve("definitions/types.yaml");
-        YamlDefinitionsStore store = new YamlDefinitionsStore(file);
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
 
-        Type saved = store.save(null, "Facture Électricité", "desc", List.of("facture"), MatchMode.ANY, true);
+        Type saved = store.saveType(null, "Facture Électricité", "desc", List.of("facture"), MatchMode.ANY, true);
 
         assertThat(saved.id()).isEqualTo("facture-electricite");
-        assertThat(file).exists();
-        YamlDefinitionsStore reloaded = new YamlDefinitionsStore(file);
+        assertThat(dir.resolve("types.yaml")).exists();
+        YamlDefinitionsStore reloaded = new YamlDefinitionsStore(dir);
         assertThat(reloaded.current().types()).containsExactly(saved);
     }
 
     @Test
     void creatingWithCollidingIdIsRejected(@TempDir Path tempDir) throws IOException {
-        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions/types.yaml"));
-        store.save(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+        store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
 
-        assertThatThrownBy(() -> store.save(null, "Facture", null, List.of("autre"), MatchMode.ANY, true))
+        assertThatThrownBy(() -> store.saveType(null, "Facture", null, List.of("autre"), MatchMode.ANY, true))
                 .isInstanceOf(DuplicateTypeIdException.class);
     }
 
     @Test
     void updatingAnExistingTypeKeepsItsId(@TempDir Path tempDir) throws IOException {
-        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions/types.yaml"));
-        Type created = store.save(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+        Type created = store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
 
-        Type updated = store.save(created.id(), "Facture (renommé)", "nouvelle desc",
+        Type updated = store.saveType(created.id(), "Facture (renommé)", "nouvelle desc",
                 List.of("facture", "invoice"), MatchMode.ALL, false);
 
         assertThat(updated.id()).isEqualTo(created.id());
@@ -61,21 +63,22 @@ class YamlDefinitionsStoreTest {
     }
 
     @Test
-    void updatingAnUnknownIdThrows(@TempDir Path tempDir) throws IOException {
-        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions/types.yaml"));
+    void updatingAnUnknownTypeIdThrows(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
 
-        assertThatThrownBy(() -> store.save("inconnu", "X", null, List.of("x"), MatchMode.ANY, true))
+        assertThatThrownBy(() -> store.saveType("inconnu", "X", null, List.of("x"), MatchMode.ANY, true))
                 .isInstanceOf(TypeNotFoundException.class);
     }
 
     @Test
-    void secondWriteBacksUpPreviousVersion(@TempDir Path tempDir) throws IOException {
-        Path file = tempDir.resolve("definitions/types.yaml");
-        YamlDefinitionsStore store = new YamlDefinitionsStore(file);
-        store.save(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
+    void secondTypeWriteBacksUpPreviousVersion(@TempDir Path tempDir) throws IOException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
+        store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
+        Path file = dir.resolve("types.yaml");
         String firstVersion = Files.readString(file, StandardCharsets.UTF_8);
 
-        store.save(null, "Fiche de paie", null, List.of("salaire"), MatchMode.ANY, true);
+        store.saveType(null, "Fiche de paie", null, List.of("salaire"), MatchMode.ANY, true);
 
         Path backup = file.resolveSibling(file.getFileName() + ".bak");
         assertThat(backup).exists();
@@ -83,14 +86,14 @@ class YamlDefinitionsStoreTest {
     }
 
     @Test
-    void reloadsAfterExternalModification(@TempDir Path tempDir) throws IOException, InterruptedException {
-        Path file = tempDir.resolve("definitions/types.yaml");
-        YamlDefinitionsStore store = new YamlDefinitionsStore(file);
-        store.save(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
+    void reloadsTypesAfterExternalModification(@TempDir Path tempDir) throws IOException, InterruptedException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
+        store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
         assertThat(store.current().types()).hasSize(1);
 
         Thread.sleep(Duration.ofMillis(1100));
-        Files.writeString(file, """
+        Files.writeString(dir.resolve("types.yaml"), """
                 - id: "facture"
                   name: "Facture"
                   description: null
@@ -106,16 +109,62 @@ class YamlDefinitionsStoreTest {
     }
 
     @Test
-    void invalidExternalFileKeepsLastGoodVersionAndExposesError(@TempDir Path tempDir)
+    void invalidExternalTypesFileKeepsLastGoodVersionAndExposesError(@TempDir Path tempDir)
             throws IOException, InterruptedException {
-        Path file = tempDir.resolve("definitions/types.yaml");
-        YamlDefinitionsStore store = new YamlDefinitionsStore(file);
-        Type saved = store.save(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
+        Type saved = store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
 
         Thread.sleep(Duration.ofMillis(1100));
-        Files.writeString(file, "- id: \"facture\"\n  name: \"Facture\"\n", StandardCharsets.UTF_8);
+        Files.writeString(dir.resolve("types.yaml"), "- id: \"facture\"\n  name: \"Facture\"\n", StandardCharsets.UTF_8);
 
         assertThat(store.current().types()).containsExactly(saved);
-        assertThat(store.lastReloadError()).isPresent();
+        assertThat(store.lastReloadErrors()).containsKey("types.yaml");
+    }
+
+    @Test
+    void creatingARuleGeneratesIdFromNameAndPersists(@TempDir Path tempDir) throws IOException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
+
+        Rule saved = store.saveRule(null, "Fiches de paie Acme", "desc", List.of("fiche-de-paie"),
+                "personnes/acme", null, "Période du", true);
+
+        assertThat(saved.id()).isEqualTo("fiches-de-paie-acme");
+        assertThat(dir.resolve("rules.yaml")).exists();
+        YamlDefinitionsStore reloaded = new YamlDefinitionsStore(dir);
+        assertThat(reloaded.current().rules()).containsExactly(saved);
+    }
+
+    @Test
+    void updatingAnUnknownRuleIdThrows(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+
+        assertThatThrownBy(() -> store.saveRule("inconnu", "X", null, List.of("facture"), "divers", null, null, true))
+                .isInstanceOf(RuleNotFoundException.class);
+    }
+
+    @Test
+    void duplicateRuleIdIsRejected(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"));
+        store.saveRule(null, "Facture Engie", null, List.of("facture"), "divers", null, null, true);
+
+        assertThatThrownBy(() -> store.saveRule(null, "Facture Engie", null, List.of("facture"), "divers",
+                null, null, true))
+                .isInstanceOf(DuplicateRuleIdException.class);
+    }
+
+    @Test
+    void brokenRulesFileDoesNotAffectValidTypesFile(@TempDir Path tempDir) throws IOException, InterruptedException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir);
+        store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, true);
+        store.saveRule(null, "Facture Engie", null, List.of("facture"), "divers", null, null, true);
+
+        Thread.sleep(Duration.ofMillis(1100));
+        Files.writeString(dir.resolve("rules.yaml"), "- id: \"r\"\n", StandardCharsets.UTF_8);
+
+        assertThat(store.current().types()).hasSize(1);
+        assertThat(store.lastReloadErrors()).containsOnlyKeys("rules.yaml");
     }
 }

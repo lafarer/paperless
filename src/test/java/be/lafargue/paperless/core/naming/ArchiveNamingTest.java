@@ -2,6 +2,7 @@ package be.lafargue.paperless.core.naming;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,26 +11,53 @@ class ArchiveNamingTest {
 
     @Test
     void fallsBackToSlugifiedStemWhenAllPartsAreEmpty() {
-        assertThat(ArchiveNaming.resolveBaseName(null, null, null, "Facture Électricité"))
+        assertThat(ArchiveNaming.resolveBaseName(ArchiveNaming.DEFAULT_NAME_TEMPLATE, Map.of(), "Facture Électricité"))
                 .isEqualTo("facture-electricite");
     }
 
     @Test
-    void blankPartsAreTreatedAsEmpty() {
-        assertThat(ArchiveNaming.resolveBaseName("", "  ", null, "Facture"))
+    void blankTokenValueIsTreatedAsEmpty() {
+        assertThat(ArchiveNaming.resolveBaseName("{date}_{type}_{emetteur}",
+                Map.of("date", "", "type", "  ", "emetteur", ""), "Facture"))
                 .isEqualTo("facture");
     }
 
     @Test
     void singlePresentPartDoesNotLeaveStrayUnderscore() {
-        assertThat(ArchiveNaming.resolveBaseName(null, "Facture", null, "repli"))
+        assertThat(ArchiveNaming.resolveBaseName(ArchiveNaming.DEFAULT_NAME_TEMPLATE,
+                Map.of("type", "Facture"), "repli"))
                 .isEqualTo("facture");
     }
 
     @Test
     void allPartsPresentAreJoinedInOrder() {
-        assertThat(ArchiveNaming.resolveBaseName("2026-10-15", "Facture", "Engie", "repli"))
+        assertThat(ArchiveNaming.resolveBaseName(ArchiveNaming.DEFAULT_NAME_TEMPLATE,
+                Map.of("date", "2026-10-15", "type", "Facture", "emetteur", "Engie"), "repli"))
                 .isEqualTo("2026-10-15_facture_engie");
+    }
+
+    @Test
+    void unknownTokenKindIsTreatedAsAbsent() {
+        assertThat(ArchiveNaming.resolveBaseName("{personne}_{type}", Map.of("type", "Facture"), "repli"))
+                .isEqualTo("facture");
+    }
+
+    @Test
+    void fixedTextPartIsKeptAndSlugified() {
+        assertThat(ArchiveNaming.resolveBaseName("Acme_{type}", Map.of("type", "facture"), "repli"))
+                .isEqualTo("acme_facture");
+    }
+
+    @Test
+    void resolvePathSubstitutesTokensAndSlugifiesEachSegment() {
+        assertThat(ArchiveNaming.resolvePath("Factures/{type}", Map.of("type", "facture")))
+                .isEqualTo("factures/facture");
+    }
+
+    @Test
+    void resolvePathDropsSegmentWithUnresolvedToken() {
+        assertThat(ArchiveNaming.resolvePath("personnes/{personne}/travail", Map.of()))
+                .isEqualTo("personnes/travail");
     }
 
     @Test

@@ -2,11 +2,12 @@ package be.lafargue.paperless.definitions;
 
 import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 public interface DefinitionsStore {
 
@@ -17,9 +18,17 @@ public interface DefinitionsStore {
      * nom, rejeté s'il existe déjà) ; {@code id} renseigné remplace le type existant portant cet
      * identifiant (erreur s'il n'existe pas).
      */
-    Type save(String id, String name, String description, List<String> keywords, MatchMode mode, boolean active)
+    Type saveType(String id, String name, String description, List<String> keywords, MatchMode mode, boolean active)
             throws IOException;
 
-    /** Dernière erreur de rechargement d'un fichier de définitions modifié à la main, si présente. */
-    Optional<String> lastReloadError();
+    /** Même sémantique upsert que {@link #saveType}, pour une règle. */
+    Rule saveRule(String id, String name, String description, List<String> typeIds, String path,
+                  String fileNameTemplate, String preferredDateLabel, boolean active) throws IOException;
+
+    /**
+     * Dernière erreur de rechargement d'un fichier de définitions modifié à la main, par fichier
+     * (ex. {@code "types.yaml"}) — chaque fichier reste indépendant, un fichier cassé n'en cache
+     * pas un autre resté valide.
+     */
+    Map<String, String> lastReloadErrors();
 }

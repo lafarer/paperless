@@ -77,7 +77,7 @@ public class TypesController {
             return "types/form";
         }
         try {
-            definitionsStore.save(form.getId(), form.getName(), form.getDescription(), keywords,
+            definitionsStore.saveType(form.getId(), form.getName(), form.getDescription(), keywords,
                     form.getMode(), form.isActive());
         } catch (DuplicateTypeIdException e) {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());

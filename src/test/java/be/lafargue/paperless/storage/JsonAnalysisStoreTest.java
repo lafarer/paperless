@@ -26,7 +26,7 @@ class JsonAnalysisStoreTest {
                         new Word("Facture", "facture", new NormalizedRect(0.1, 0.1, 0.3, 0.15), 1.0)))));
         StoredAnalysis analysis = new StoredAnalysis(
                 1, "travail/facture.pdf", "abc123", AnalysisStatus.EXTRACTED, text,
-                Instant.parse("2026-12-22T10:00:00Z"), null, null);
+                Instant.parse("2026-12-22T10:00:00Z"), null, UserChoices.empty());
 
         store.save(analysis);
         Optional<StoredAnalysis> found = store.find("abc123");
@@ -38,7 +38,7 @@ class JsonAnalysisStoreTest {
     void roundTripsAPendingAnalysisWithNullFields(@TempDir Path tempDir) throws IOException {
         JsonAnalysisStore store = new JsonAnalysisStore(tempDir.resolve("analyses"));
         StoredAnalysis analysis = new StoredAnalysis(
-                1, "facture.pdf", "pending-hash", AnalysisStatus.PENDING, null, null, null, null);
+                1, "facture.pdf", "pending-hash", AnalysisStatus.PENDING, null, null, null, UserChoices.empty());
 
         store.save(analysis);
 
@@ -55,7 +55,8 @@ class JsonAnalysisStoreTest {
     @Test
     void deleteRemovesTheFile(@TempDir Path tempDir) throws IOException {
         JsonAnalysisStore store = new JsonAnalysisStore(tempDir.resolve("analyses"));
-        store.save(new StoredAnalysis(1, "a.pdf", "hash-a", AnalysisStatus.ERROR, null, null, "timeout", null));
+        store.save(new StoredAnalysis(1, "a.pdf", "hash-a", AnalysisStatus.ERROR, null, null, "timeout",
+                UserChoices.empty()));
 
         store.delete("hash-a");
 
@@ -110,8 +111,10 @@ class JsonAnalysisStoreTest {
     @Test
     void findAllListsEverySavedAnalysis(@TempDir Path tempDir) throws IOException {
         JsonAnalysisStore store = new JsonAnalysisStore(tempDir.resolve("analyses"));
-        store.save(new StoredAnalysis(1, "a.pdf", "hash-a", AnalysisStatus.PENDING, null, null, null, null));
-        store.save(new StoredAnalysis(1, "b.pdf", "hash-b", AnalysisStatus.PENDING, null, null, null, null));
+        store.save(new StoredAnalysis(1, "a.pdf", "hash-a", AnalysisStatus.PENDING, null, null, null,
+                UserChoices.empty()));
+        store.save(new StoredAnalysis(1, "b.pdf", "hash-b", AnalysisStatus.PENDING, null, null, null,
+                UserChoices.empty()));
 
         assertThat(store.findAll()).hasSize(2);
     }

@@ -11,6 +11,6 @@ public class DefinitionsConfiguration {
 
     @Bean
     DefinitionsStore definitionsStore(PaperlessProperties properties) throws IOException {
-        return new YamlDefinitionsStore(properties.dataPath().resolve("definitions").resolve("types.yaml"));
+        return new YamlDefinitionsStore(properties.dataPath().resolve("definitions"));
     }
 }
