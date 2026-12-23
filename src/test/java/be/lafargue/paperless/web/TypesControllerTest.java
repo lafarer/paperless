@@ -6,6 +6,7 @@ import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTypeIdException;
+import be.lafargue.paperless.inbox.InboxScanner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,9 +36,13 @@ class TypesControllerTest {
     @MockitoBean
     private DefinitionsStore definitionsStore;
 
+    @MockitoBean
+    private InboxScanner scanner;
+
     @BeforeEach
     void noDefinitionsByDefault() {
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+        when(scanner.currentDocuments()).thenReturn(List.of());
     }
 
     @Test

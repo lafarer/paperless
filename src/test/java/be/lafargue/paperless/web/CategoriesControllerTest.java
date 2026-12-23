@@ -4,6 +4,8 @@ import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateCategoryIdException;
+import be.lafargue.paperless.inbox.InboxScanner;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -32,6 +34,15 @@ class CategoriesControllerTest {
 
     @MockitoBean
     private DefinitionsStore definitionsStore;
+
+    @MockitoBean
+    private InboxScanner scanner;
+
+    @BeforeEach
+    void noDefinitionsByDefault() {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+        when(scanner.currentDocuments()).thenReturn(List.of());
+    }
 
     @Test
     void listRendersExistingCategories() throws Exception {

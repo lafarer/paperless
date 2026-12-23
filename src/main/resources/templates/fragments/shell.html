@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<body>
+
+<th:block th:fragment="head">
+    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
+    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/paperless-theme.css}"/>
+    <script th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
+</th:block>
+
+<sl:sidebar th:fragment="sidebar" variant="floating" collapsible="icon">
+    <sl:sidebar-header>
+        <sl:sidebar-menu>
+            <sl:sidebar-menu-item>
+                <sl:sidebar-menu-button th:href="@{/inbox}" size="lg">
+                    <sl:slot name="icon-start"><sl:icon name="file-stack"/></sl:slot>
+                    <strong>Paperless</strong>
+                </sl:sidebar-menu-button>
+            </sl:sidebar-menu-item>
+        </sl:sidebar-menu>
+    </sl:sidebar-header>
+
+    <sl:sidebar-content>
+        <sl:sidebar-group>
+            <sl:sidebar-group-content>
+                <sl:sidebar-menu>
+                    <sl:sidebar-menu-item>
+                        <sl:sidebar-menu-button th:href="@{/inbox}" th:active="${#slNav.current('/inbox')}"
+                                                 tooltip="Inbox">
+                            <sl:slot name="icon-start"><sl:icon name="inbox"/></sl:slot>
+                            Inbox
+                            <sl:sidebar-menu-badge th:text="${navCounts.inbox}">0</sl:sidebar-menu-badge>
+                        </sl:sidebar-menu-button>
+                    </sl:sidebar-menu-item>
+                </sl:sidebar-menu>
+            </sl:sidebar-group-content>
+        </sl:sidebar-group>
+
+        <sl:sidebar-group>
+            <sl:sidebar-group-label>Définitions</sl:sidebar-group-label>
+            <sl:sidebar-group-content>
+                <sl:sidebar-menu>
+                    <sl:sidebar-menu-item>
+                        <sl:sidebar-menu-button th:href="@{/types}" th:active="${#slNav.current('/types')}"
+                                                 tooltip="Types">
+                            <sl:slot name="icon-start"><sl:icon name="file-text"/></sl:slot>
+                            Types
+                            <sl:sidebar-menu-badge th:text="${navCounts.types}">0</sl:sidebar-menu-badge>
+                        </sl:sidebar-menu-button>
+                    </sl:sidebar-menu-item>
+                    <sl:sidebar-menu-item>
+                        <sl:sidebar-menu-button th:href="@{/categories}" th:active="${#slNav.current('/categories')}"
+                                                 tooltip="Catégories">
+                            <sl:slot name="icon-start"><sl:icon name="shapes"/></sl:slot>
+                            Catégories
+                            <sl:sidebar-menu-badge th:text="${navCounts.categories}">0</sl:sidebar-menu-badge>
+                        </sl:sidebar-menu-button>
+                    </sl:sidebar-menu-item>
+                    <sl:sidebar-menu-item>
+                        <sl:sidebar-menu-button th:href="@{/tags}" th:active="${#slNav.current('/tags')}"
+                                                 tooltip="Tags">
+                            <sl:slot name="icon-start"><sl:icon name="tag"/></sl:slot>
+                            Tags
+                            <sl:sidebar-menu-badge th:text="${navCounts.tags}">0</sl:sidebar-menu-badge>
+                        </sl:sidebar-menu-button>
+                    </sl:sidebar-menu-item>
+                    <sl:sidebar-menu-item>
+                        <sl:sidebar-menu-button th:href="@{/rules}" th:active="${#slNav.current('/rules')}"
+                                                 tooltip="Règles">
+                            <sl:slot name="icon-start"><sl:icon name="workflow"/></sl:slot>
+                            Règles
+                            <sl:sidebar-menu-badge th:text="${navCounts.rules}">0</sl:sidebar-menu-badge>
+                        </sl:sidebar-menu-button>
+                    </sl:sidebar-menu-item>
+                </sl:sidebar-menu>
+            </sl:sidebar-group-content>
+        </sl:sidebar-group>
+    </sl:sidebar-content>
+
+    <sl:sidebar-footer>
+        <sl:theme-toggle/>
+    </sl:sidebar-footer>
+</sl:sidebar>
+
+</body>
+</html>

@@ -1,0 +1,36 @@
+/*
+ * Réassignation des jetons de thème Shadleaf (skin vega) avec la palette du prototype visuel
+ * (docs/analyse-fonctionnelle.md, écran de review). Chargée après sl/layout :: assets.
+ */
+:root {
+  --primary: #2B4C7E;
+  --primary-foreground: #FFFFFF;
+  --success: #2F7D54;
+  --success-bg: #E4F1E9;
+  --success-border: #2F7D54;
+  --success-text: #2F7D54;
+  --success-icon: #2F7D54;
+  --warning: #A8762A;
+  --warning-bg: #F6ECD9;
+  --warning-border: #A8762A;
+  --warning-text: #A8762A;
+  --warning-icon: #A8762A;
+  --destructive: #B23A3A;
+  --radius: 8px;
+}
+
+.dark {
+  --primary: #6E97D1;
+  --primary-foreground: #141813;
+  --success: #5FBE8B;
+  --success-bg: #17291F;
+  --success-border: #5FBE8B;
+  --success-text: #5FBE8B;
+  --success-icon: #5FBE8B;
+  --warning: #D9A648;
+  --warning-bg: #2C2415;
+  --warning-border: #D9A648;
+  --warning-text: #D9A648;
+  --warning-icon: #D9A648;
+  --destructive: #E07272;
+}

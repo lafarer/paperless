@@ -3,44 +3,55 @@
 <head>
     <meta charset="UTF-8"/>
     <title>Paperless — Catégories</title>
-    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
-    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+    <th:block th:replace="~{fragments/shell :: head}"></th:block>
 </head>
-<body class="p-6">
-<div class="flex items-center justify-between mb-4">
-    <sl:button as="a" th:href="@{/inbox}" variant="outline" size="sm">&larr; Retour à l'inbox</sl:button>
-    <h1 class="text-xl font-bold">Catégories</h1>
-    <sl:button as="a" th:href="@{/categories/new}" variant="default" size="sm">Nouvelle catégorie</sl:button>
-</div>
-
-<sl:table id="categories-table">
-    <caption>Catégories de tags</caption>
-    <thead>
-    <tr>
-        <th>Nom</th>
-        <th>Description</th>
-        <th>Couleur</th>
-        <th>Actif</th>
-        <th></th>
-    </tr>
-    </thead>
-    <tbody>
-    <tr th:each="category : ${categories}">
-        <td th:text="${category.name}">Personne</td>
-        <td th:text="${category.description}">description</td>
-        <td th:text="${category.color}">#3b82f6</td>
-        <td>
-            <sl:badge th:if="${category.active}" variant="success">actif</sl:badge>
-            <sl:badge th:unless="${category.active}" variant="secondary">inactif</sl:badge>
-        </td>
-        <td>
-            <sl:button as="a" th:href="@{/categories/{id}/edit(id=${category.id})}" variant="outline" size="sm">
-                Modifier
-            </sl:button>
-        </td>
-    </tr>
-    <sl:table-empty colspan="5" th:if="${#lists.isEmpty(categories)}"/>
-    </tbody>
-</sl:table>
+<body>
+<sl:skip-link/>
+<sl:sidebar-provider>
+    <th:block th:replace="~{fragments/shell :: sidebar}"></th:block>
+    <sl:sidebar-inset>
+        <sl:site-header>
+            <sl:sidebar-trigger/>
+            <h1 class="text-base font-semibold">Catégories</h1>
+            <sl:slot name="end">
+                <sl:button as="a" th:href="@{/categories/new}" variant="default" size="sm">Nouvelle catégorie</sl:button>
+            </sl:slot>
+        </sl:site-header>
+        <main class="p-6">
+            <sl:table id="categories-table">
+                <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Description</th>
+                    <th>Actif</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="category : ${categories}">
+                    <td>
+                        <div class="flex items-center gap-2"
+                             th:with="color=${category.color != null and not #strings.isEmpty(category.color) ? category.color : '#8A938B'}">
+                            <span th:style="|display:inline-block;width:1em;height:1em;border-radius:50%;background-color:${color};|"></span>
+                            <span th:text="${category.name}">Personne</span>
+                        </div>
+                    </td>
+                    <td th:text="${category.description}">description</td>
+                    <td>
+                        <sl:badge th:if="${category.active}" variant="success">actif</sl:badge>
+                        <sl:badge th:unless="${category.active}" variant="secondary">inactif</sl:badge>
+                    </td>
+                    <td>
+                        <sl:button as="a" th:href="@{/categories/{id}/edit(id=${category.id})}" variant="outline" size="sm">
+                            Modifier
+                        </sl:button>
+                    </td>
+                </tr>
+                <sl:table-empty colspan="4" th:if="${#lists.isEmpty(categories)}"/>
+                </tbody>
+            </sl:table>
+        </main>
+    </sl:sidebar-inset>
+</sl:sidebar-provider>
 </body>
 </html>

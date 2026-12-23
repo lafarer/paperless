@@ -7,6 +7,7 @@ import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTagIdException;
+import be.lafargue.paperless.inbox.InboxScanner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,19 +38,25 @@ class TagsControllerTest {
     @MockitoBean
     private DefinitionsStore definitionsStore;
 
+    @MockitoBean
+    private InboxScanner scanner;
+
     @BeforeEach
     void noDefinitionsByDefault() {
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+        when(scanner.currentDocuments()).thenReturn(List.of());
     }
 
     @Test
     void listRendersExistingTags() throws Exception {
         Tag jean = new Tag("jean", "Jean", "desc", "personne", new KeywordMatch(List.of("jean"), MatchMode.ANY), true);
-        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(jean), List.of()));
+        Category personne = new Category("personne", "Personne", "desc", "#3b82f6", true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(personne), List.of(jean), List.of()));
 
         mockMvc.perform(get("/tags"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Jean")));
+                .andExpect(content().string(containsString("Jean")))
+                .andExpect(content().string(containsString("Personne")));
     }
 
     @Test

@@ -36,6 +36,7 @@ public class TagsController {
     @GetMapping
     public String list(Model model) {
         model.addAttribute("tags", definitionsStore.current().tags());
+        model.addAttribute("categories", definitionsStore.current().categories());
         return "tags/list";
     }
 

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<span th:fragment="category(cat)"
+      class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold"
+      th:with="color=${cat.color != null and not #strings.isEmpty(cat.color) ? cat.color : '#8A938B'}"
+      th:style="|background-color:color-mix(in srgb, ${color} 18%, transparent); color:${color};|">
+    <span class="inline-block h-1.5 w-1.5 rounded-full flex-shrink-0" th:style="|background-color:${color};|"></span>
+    <span th:text="${cat.name}">Personne</span>
+</span>
+</body>
+</html>

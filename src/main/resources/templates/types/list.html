@@ -3,44 +3,51 @@
 <head>
     <meta charset="UTF-8"/>
     <title>Paperless — Types</title>
-    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
-    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+    <th:block th:replace="~{fragments/shell :: head}"></th:block>
 </head>
-<body class="p-6">
-<div class="flex items-center justify-between mb-4">
-    <sl:button as="a" th:href="@{/inbox}" variant="outline" size="sm">&larr; Retour à l'inbox</sl:button>
-    <h1 class="text-xl font-bold">Types</h1>
-    <sl:button as="a" th:href="@{/types/new}" variant="default" size="sm">Nouveau type</sl:button>
-</div>
-
-<sl:table id="types-table">
-    <caption>Types de documents</caption>
-    <thead>
-    <tr>
-        <th>Nom</th>
-        <th>Description</th>
-        <th>Mode</th>
-        <th>Actif</th>
-        <th></th>
-    </tr>
-    </thead>
-    <tbody>
-    <tr th:each="type : ${types}">
-        <td th:text="${type.name}">Facture</td>
-        <td th:text="${type.description}">description</td>
-        <td th:text="${type.keywords.mode}">ANY</td>
-        <td>
-            <sl:badge th:if="${type.active}" variant="success">actif</sl:badge>
-            <sl:badge th:unless="${type.active}" variant="secondary">inactif</sl:badge>
-        </td>
-        <td>
-            <sl:button as="a" th:href="@{/types/{id}/edit(id=${type.id})}" variant="outline" size="sm">
-                Modifier
-            </sl:button>
-        </td>
-    </tr>
-    <sl:table-empty colspan="5" th:if="${#lists.isEmpty(types)}"/>
-    </tbody>
-</sl:table>
+<body>
+<sl:skip-link/>
+<sl:sidebar-provider>
+    <th:block th:replace="~{fragments/shell :: sidebar}"></th:block>
+    <sl:sidebar-inset>
+        <sl:site-header>
+            <sl:sidebar-trigger/>
+            <h1 class="text-base font-semibold">Types</h1>
+            <sl:slot name="end">
+                <sl:button as="a" th:href="@{/types/new}" variant="default" size="sm">Nouveau type</sl:button>
+            </sl:slot>
+        </sl:site-header>
+        <main class="p-6">
+            <sl:table id="types-table">
+                <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Description</th>
+                    <th>Mode</th>
+                    <th>Actif</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="type : ${types}">
+                    <td th:text="${type.name}">Facture</td>
+                    <td th:text="${type.description}">description</td>
+                    <td th:text="${type.keywords.mode}">ANY</td>
+                    <td>
+                        <sl:badge th:if="${type.active}" variant="success">actif</sl:badge>
+                        <sl:badge th:unless="${type.active}" variant="secondary">inactif</sl:badge>
+                    </td>
+                    <td>
+                        <sl:button as="a" th:href="@{/types/{id}/edit(id=${type.id})}" variant="outline" size="sm">
+                            Modifier
+                        </sl:button>
+                    </td>
+                </tr>
+                <sl:table-empty colspan="5" th:if="${#lists.isEmpty(types)}"/>
+                </tbody>
+            </sl:table>
+        </main>
+    </sl:sidebar-inset>
+</sl:sidebar-provider>
 </body>
 </html>

@@ -3,88 +3,96 @@
 <head>
     <meta charset="UTF-8"/>
     <title>Paperless — Règle</title>
-    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
-    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+    <th:block th:replace="~{fragments/shell :: head}"></th:block>
 </head>
-<body class="p-6">
-<div class="flex items-center justify-between mb-4">
-    <sl:button as="a" th:href="@{/rules}" variant="outline" size="sm">&larr; Retour aux règles</sl:button>
-    <h1 class="text-xl font-bold">Règle</h1>
-</div>
+<body>
+<sl:skip-link/>
+<sl:sidebar-provider>
+    <th:block th:replace="~{fragments/shell :: sidebar}"></th:block>
+    <sl:sidebar-inset>
+        <sl:site-header>
+            <sl:sidebar-trigger/>
+            <sl:button as="a" th:href="@{/rules}" variant="ghost" size="sm">&larr; Règles</sl:button>
+            <h1 class="text-base font-semibold">Règle</h1>
+        </sl:site-header>
+        <main class="p-6">
+            <sl:form th:object="${form}" th:action="${formAction}" method="post" novalidate>
+                <input type="hidden" th:field="*{id}"/>
+                <sl:field-group>
+                    <sl:field th:field="*{name}">
+                        <sl:field-label>Nom</sl:field-label>
+                        <sl:input/>
+                        <sl:field-error/>
+                    </sl:field>
 
-<sl:form th:object="${form}" th:action="${formAction}" method="post" novalidate>
-    <input type="hidden" th:field="*{id}"/>
-    <sl:field-group>
-        <sl:field th:field="*{name}">
-            <sl:field-label>Nom</sl:field-label>
-            <sl:input/>
-            <sl:field-error/>
-        </sl:field>
+                    <sl:field th:field="*{description}">
+                        <sl:field-label>Description</sl:field-label>
+                        <sl:textarea/>
+                    </sl:field>
 
-        <sl:field th:field="*{description}">
-            <sl:field-label>Description</sl:field-label>
-            <sl:textarea/>
-        </sl:field>
+                    <sl:field-set th:field="*{typeIds}">
+                        <legend>Types</legend>
+                        <sl:field-error/>
+                        <sl:label th:each="type : ${allTypes}" class="flex items-center gap-2">
+                            <sl:checkbox th:field="*{typeIds}" th:value="${type.id}"/>
+                            <th:block th:text="${type.name}">Facture</th:block>
+                            <span th:unless="${type.active}">(inactif)</span>
+                        </sl:label>
+                    </sl:field-set>
 
-        <sl:field-set th:field="*{typeIds}">
-            <legend>Types</legend>
-            <sl:field-error/>
-            <sl:label th:each="type : ${allTypes}" class="flex items-center gap-2">
-                <sl:checkbox th:field="*{typeIds}" th:value="${type.id}"/>
-                <th:block th:text="${type.name}">Facture</th:block>
-                <span th:unless="${type.active}">(inactif)</span>
-            </sl:label>
-        </sl:field-set>
+                    <div th:if="${not #lists.isEmpty(inheritedCategories)}">
+                        <p>Catégories héritées des types sélectionnés (lecture seule) :</p>
+                        <div class="flex flex-wrap gap-2">
+                            <th:block th:each="category : ${inheritedCategories}"
+                                      th:replace="~{fragments/chips :: category(${category})}"></th:block>
+                        </div>
+                    </div>
 
-        <div th:if="${not #lists.isEmpty(inheritedCategories)}">
-            <p>Catégories héritées des types sélectionnés (lecture seule) :</p>
-            <ul>
-                <li th:each="category : ${inheritedCategories}" th:text="${category.name}">Véhicule</li>
-            </ul>
-        </div>
+                    <sl:field-set th:field="*{additionalCategoryIds}">
+                        <legend>Catégories ajoutées</legend>
+                        <sl:label th:each="category : ${allCategories}" class="flex items-center gap-2">
+                            <sl:checkbox th:field="*{additionalCategoryIds}" th:value="${category.id}"/>
+                            <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
+                            <span th:unless="${category.active}">(inactif)</span>
+                        </sl:label>
+                    </sl:field-set>
 
-        <sl:field-set th:field="*{additionalCategoryIds}">
-            <legend>Catégories ajoutées</legend>
-            <sl:label th:each="category : ${allCategories}" class="flex items-center gap-2">
-                <sl:checkbox th:field="*{additionalCategoryIds}" th:value="${category.id}"/>
-                <th:block th:text="${category.name}">Habitation</th:block>
-                <span th:unless="${category.active}">(inactif)</span>
-            </sl:label>
-        </sl:field-set>
+                    <sl:field th:field="*{path}">
+                        <sl:field-label>Chemin</sl:field-label>
+                        <sl:input/>
+                        <sl:field-error/>
+                    </sl:field>
 
-        <sl:field th:field="*{path}">
-            <sl:field-label>Chemin</sl:field-label>
-            <sl:input/>
-            <sl:field-error/>
-        </sl:field>
+                    <sl:field th:field="*{fileNameTemplate}">
+                        <sl:field-label>Nom de fichier (facultatif, remplace le modèle du type)</sl:field-label>
+                        <sl:input/>
+                    </sl:field>
 
-        <sl:field th:field="*{fileNameTemplate}">
-            <sl:field-label>Nom de fichier (facultatif, remplace le modèle du type)</sl:field-label>
-            <sl:input/>
-        </sl:field>
+                    <sl:field th:field="*{preferredDateLabel}">
+                        <sl:field-label>Libellé de date préféré (facultatif)</sl:field-label>
+                        <sl:input/>
+                    </sl:field>
 
-        <sl:field th:field="*{preferredDateLabel}">
-            <sl:field-label>Libellé de date préféré (facultatif)</sl:field-label>
-            <sl:input/>
-        </sl:field>
+                    <sl:field orientation="horizontal">
+                        <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+                    </sl:field>
 
-        <sl:field orientation="horizontal">
-            <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
-        </sl:field>
+                    <sl:field orientation="horizontal" class="flex items-center gap-2">
+                        <sl:button type="submit" formaction="/rules/test" variant="outline">Tester</sl:button>
+                        <sl:button type="submit">Enregistrer</sl:button>
+                    </sl:field>
+                </sl:field-group>
+            </sl:form>
 
-        <sl:field orientation="horizontal" class="flex items-center gap-2">
-            <sl:button type="submit" formaction="/rules/test" variant="outline">Tester</sl:button>
-            <sl:button type="submit">Enregistrer</sl:button>
-        </sl:field>
-    </sl:field-group>
-</sl:form>
-
-<div th:if="${testResults != null}" class="mt-4">
-    <h2 class="font-semibold mb-2">Résultat du test sur l'inbox</h2>
-    <p th:if="${#lists.isEmpty(testResults)}">Aucun document de l'inbox ne correspondrait actuellement.</p>
-    <ul th:unless="${#lists.isEmpty(testResults)}">
-        <li th:each="name : ${testResults}" th:text="${name}">facture.pdf</li>
-    </ul>
-</div>
+            <div th:if="${testResults != null}" class="mt-4">
+                <h2 class="font-semibold mb-2">Résultat du test sur l'inbox</h2>
+                <p th:if="${#lists.isEmpty(testResults)}">Aucun document de l'inbox ne correspondrait actuellement.</p>
+                <ul th:unless="${#lists.isEmpty(testResults)}">
+                    <li th:each="name : ${testResults}" th:text="${name}">facture.pdf</li>
+                </ul>
+            </div>
+        </main>
+    </sl:sidebar-inset>
+</sl:sidebar-provider>
 </body>
 </html>

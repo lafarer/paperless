@@ -3,69 +3,76 @@
 <head>
     <meta charset="UTF-8"/>
     <title>Paperless — Type</title>
-    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
-    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+    <th:block th:replace="~{fragments/shell :: head}"></th:block>
 </head>
-<body class="p-6">
-<div class="flex items-center justify-between mb-4">
-    <sl:button as="a" th:href="@{/types}" variant="outline" size="sm">&larr; Retour aux types</sl:button>
-    <h1 class="text-xl font-bold">Type</h1>
-</div>
+<body>
+<sl:skip-link/>
+<sl:sidebar-provider>
+    <th:block th:replace="~{fragments/shell :: sidebar}"></th:block>
+    <sl:sidebar-inset>
+        <sl:site-header>
+            <sl:sidebar-trigger/>
+            <sl:button as="a" th:href="@{/types}" variant="ghost" size="sm">&larr; Types</sl:button>
+            <h1 class="text-base font-semibold">Type</h1>
+        </sl:site-header>
+        <main class="p-6">
+            <sl:form th:object="${form}" th:action="${formAction}" method="post" novalidate>
+                <input type="hidden" th:field="*{id}"/>
+                <sl:field-group>
+                    <sl:field th:field="*{name}">
+                        <sl:field-label>Nom</sl:field-label>
+                        <sl:input/>
+                        <sl:field-error/>
+                    </sl:field>
 
-<sl:form th:object="${form}" th:action="${formAction}" method="post" novalidate>
-    <input type="hidden" th:field="*{id}"/>
-    <sl:field-group>
-        <sl:field th:field="*{name}">
-            <sl:field-label>Nom</sl:field-label>
-            <sl:input/>
-            <sl:field-error/>
-        </sl:field>
+                    <sl:field th:field="*{description}">
+                        <sl:field-label>Description</sl:field-label>
+                        <sl:textarea/>
+                    </sl:field>
 
-        <sl:field th:field="*{description}">
-            <sl:field-label>Description</sl:field-label>
-            <sl:textarea/>
-        </sl:field>
+                    <sl:field th:field="*{keywordsText}">
+                        <sl:field-label>Mots-clés (un par ligne)</sl:field-label>
+                        <sl:textarea rows="5"/>
+                        <sl:field-error/>
+                    </sl:field>
 
-        <sl:field th:field="*{keywordsText}">
-            <sl:field-label>Mots-clés (un par ligne)</sl:field-label>
-            <sl:textarea rows="5"/>
-            <sl:field-error/>
-        </sl:field>
+                    <p>Mode de correspondance</p>
+                    <sl:field-set th:field="*{mode}">
+                        <sl:radio-group>
+                            <sl:label th:each="matchMode : ${matchModes}">
+                                <sl:radio-group-item th:field="*{mode}" th:value="${matchMode}"/>
+                                <th:block th:text="${matchMode == T(be.lafargue.paperless.core.definitions.MatchMode).ANY} ? 'Un seul suffit' : 'Tous requis'">
+                                    Un seul suffit
+                                </th:block>
+                            </sl:label>
+                        </sl:radio-group>
+                    </sl:field-set>
 
-        <p>Mode de correspondance</p>
-        <sl:field-set th:field="*{mode}">
-            <sl:radio-group>
-                <sl:label th:each="matchMode : ${matchModes}">
-                    <sl:radio-group-item th:field="*{mode}" th:value="${matchMode}"/>
-                    <th:block th:text="${matchMode == T(be.lafargue.paperless.core.definitions.MatchMode).ANY} ? 'Un seul suffit' : 'Tous requis'">
-                        Un seul suffit
-                    </th:block>
-                </sl:label>
-            </sl:radio-group>
-        </sl:field-set>
+                    <sl:field-set th:field="*{requestedCategoryIds}">
+                        <legend>Catégories demandées</legend>
+                        <sl:label th:each="category : ${allCategories}" class="flex items-center gap-2">
+                            <sl:checkbox th:field="*{requestedCategoryIds}" th:value="${category.id}"/>
+                            <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
+                            <span th:unless="${category.active}">(inactif)</span>
+                        </sl:label>
+                    </sl:field-set>
 
-        <sl:field-set th:field="*{requestedCategoryIds}">
-            <legend>Catégories demandées</legend>
-            <sl:label th:each="category : ${allCategories}" class="flex items-center gap-2">
-                <sl:checkbox th:field="*{requestedCategoryIds}" th:value="${category.id}"/>
-                <th:block th:text="${category.name}">Véhicule</th:block>
-                <span th:unless="${category.active}">(inactif)</span>
-            </sl:label>
-        </sl:field-set>
+                    <sl:field th:field="*{fileNameTemplate}">
+                        <sl:field-label>Nom de fichier (facultatif, remplace le modèle par défaut global)</sl:field-label>
+                        <sl:input/>
+                    </sl:field>
 
-        <sl:field th:field="*{fileNameTemplate}">
-            <sl:field-label>Nom de fichier (facultatif, remplace le modèle par défaut global)</sl:field-label>
-            <sl:input/>
-        </sl:field>
+                    <sl:field orientation="horizontal">
+                        <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+                    </sl:field>
 
-        <sl:field orientation="horizontal">
-            <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
-        </sl:field>
-
-        <sl:field orientation="horizontal">
-            <sl:button type="submit">Enregistrer</sl:button>
-        </sl:field>
-    </sl:field-group>
-</sl:form>
+                    <sl:field orientation="horizontal">
+                        <sl:button type="submit">Enregistrer</sl:button>
+                    </sl:field>
+                </sl:field-group>
+            </sl:form>
+        </main>
+    </sl:sidebar-inset>
+</sl:sidebar-provider>
 </body>
 </html>
