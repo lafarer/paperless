@@ -66,11 +66,12 @@ détection, qui aide à se rappeler pourquoi la définition existe.
 - **Nom** (par exemple « Fiche de paie », qui donne `fiche-de-paie` dans les noms) ;
 - **description** (facultative) ;
 - **mots-clés et mode de correspondance** (voir §3.5, mécanisme commun avec les tags) ;
-- **catégories demandées** : les catégories que ce type utilise habituellement. Elles servent à
-  deux choses : alimenter les tokens de son nom de fichier par défaut (ci-dessous), et être
-  proposées en lecture seule à toute règle qui sélectionne ce type (voir §3.4) ;
 - **nom de fichier** (facultatif) : remplace, pour ce type, le modèle par défaut global
-  `{date}_{type}_{emetteur}` (voir §4.2). Peut utiliser les catégories demandées du type ;
+  `{date}_{type}_{emetteur}` (voir §4.2) ;
+- **catégories demandées** : déduites du nom de fichier ci-dessus, pas choisies — toute catégorie
+  dont le nom (slugifié) apparaît comme token du modèle (ex. `{vehicule}`) est automatiquement une
+  catégorie demandée du type, affichée en lecture seule. Elles sont proposées en lecture seule à
+  toute règle qui sélectionne ce type (voir §3.4) ;
 - **actif** : oui ou non.
 
 Un type se reconnaît à sa forme, sans connaître l'expéditeur. « Facture » est un type. « Facture

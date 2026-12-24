@@ -16,63 +16,112 @@
             <h1 class="text-base font-semibold">Type</h1>
         </sl:site-header>
         <main class="p-6">
-            <sl:form th:object="${form}" th:action="${formAction}" method="post" novalidate>
+            <sl:form id="type-form" th:object="${form}" th:action="${formAction}" method="post" novalidate>
                 <input type="hidden" th:field="*{id}"/>
-                <sl:field-group>
-                    <sl:field th:field="*{name}">
-                        <sl:field-label>Nom</sl:field-label>
-                        <sl:input/>
-                        <sl:field-error/>
-                    </sl:field>
+                <sl:card>
+                    <sl:card-content>
+                        <sl:field-group>
+                            <sl:field th:field="*{name}">
+                                <sl:field-label>Nom</sl:field-label>
+                                <sl:input placeholder="Facture"/>
+                                <sl:field-error/>
+                            </sl:field>
 
-                    <sl:field th:field="*{description}">
-                        <sl:field-label>Description</sl:field-label>
-                        <sl:textarea/>
-                    </sl:field>
+                            <sl:field th:field="*{description}">
+                                <sl:field-label>Description</sl:field-label>
+                                <sl:textarea placeholder="Description facultative"/>
+                            </sl:field>
 
-                    <sl:field th:field="*{keywordsText}">
-                        <sl:field-label>Mots-clés (un par ligne)</sl:field-label>
-                        <sl:textarea rows="5"/>
-                        <sl:field-error/>
-                    </sl:field>
+                            <sl:field th:field="*{keywordsText}">
+                                <sl:field-label>Mots-clés</sl:field-label>
+                                <sl:field-content>
+                                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                                        <sl:native-select th:field="*{mode}" class="w-40">
+                                            <option th:each="matchMode : ${matchModes}" th:value="${matchMode}"
+                                                    th:text="${matchMode == T(be.lafargue.paperless.core.definitions.MatchMode).ALL ? 'Tous' : 'L''un de'}">
+                                                L'un de
+                                            </option>
+                                        </sl:native-select>
+                                        <sl:input placeholder="facture, invoice" class="flex-1"/>
+                                    </div>
+                                </sl:field-content>
+                                <sl:field-description>Séparés par des virgules.</sl:field-description>
+                                <sl:field-error/>
+                            </sl:field>
 
-                    <p>Mode de correspondance</p>
-                    <sl:field-set th:field="*{mode}">
-                        <sl:radio-group>
-                            <sl:label th:each="matchMode : ${matchModes}">
-                                <sl:radio-group-item th:field="*{mode}" th:value="${matchMode}"/>
-                                <th:block th:text="${matchMode == T(be.lafargue.paperless.core.definitions.MatchMode).ANY} ? 'Un seul suffit' : 'Tous requis'">
-                                    Un seul suffit
+                            <sl:field th:field="*{fileNameTemplate}">
+                                <sl:field-label>Pattern du nom de fichier</sl:field-label>
+                                <sl:input placeholder="{date}_{type}_{emetteur}"
+                                          hx:get="@{/types/deduce-categories}"
+                                          hx-trigger="keyup changed delay:300ms, change"
+                                          hx-target="#deduced-categories" hx-swap="outerHTML"/>
+                                <sl:field-description>
+                                    Facultatif, remplace le modèle par défaut global. Les catégories
+                                    référencées par leur nom déterminent les catégories demandées
+                                    ci-dessous.
+                                </sl:field-description>
+                                <div class="flex flex-wrap gap-1 mt-1">
+                                    <code th:each="token : ${availableTokens}" th:text="|{${token}}|"
+                                          class="font-mono text-xs text-muted-foreground bg-muted rounded-md px-2 py-0.5">{date}</code>
+                                </div>
+                                <p id="fileNameTemplate-error" class="field-error"
+                                   th:text="${#fields.hasErrors('fileNameTemplate')} ? ${#strings.listJoin(#fields.errors('fileNameTemplate'), ', ')} : ''"></p>
+                            </sl:field>
+
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                                    Catégories demandées (déduites du pattern de nom de fichier)
+                                </p>
+                                <th:block th:fragment="deducedCategoriesContent">
+                                    <div id="deduced-categories">
+                                        <div th:if="${not #lists.isEmpty(deducedCategories)}" class="flex flex-wrap gap-2">
+                                            <span th:each="category : ${deducedCategories}">
+                                                <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
+                                            </span>
+                                        </div>
+                                        <p th:if="${#lists.isEmpty(deducedCategories)}" class="text-sm text-muted-foreground">
+                                            Aucune — référencez le nom d'une catégorie dans le pattern ci-dessus pour
+                                            la demander.
+                                        </p>
+                                    </div>
+                                    <p th:text="${tokenError} ?: ''" id="fileNameTemplate-error"
+                                       hx-swap-oob="true" class="field-error"></p>
                                 </th:block>
-                            </sl:label>
-                        </sl:radio-group>
-                    </sl:field-set>
+                            </div>
 
-                    <sl:field-set th:field="*{requestedCategoryIds}">
-                        <legend>Catégories demandées</legend>
-                        <sl:label th:each="category : ${allCategories}" class="flex items-center gap-2">
-                            <sl:checkbox th:field="*{requestedCategoryIds}" th:value="${category.id}"/>
-                            <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
-                            <span th:unless="${category.active}">(inactif)</span>
-                        </sl:label>
-                    </sl:field-set>
-
-                    <sl:field th:field="*{fileNameTemplate}">
-                        <sl:field-label>Nom de fichier (facultatif, remplace le modèle par défaut global)</sl:field-label>
-                        <sl:input/>
-                    </sl:field>
-
-                    <sl:field orientation="horizontal">
-                        <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
-                    </sl:field>
-
-                    <sl:field orientation="horizontal">
-                        <sl:button type="submit">Enregistrer</sl:button>
-                    </sl:field>
-                </sl:field-group>
+                            <sl:field orientation="horizontal">
+                                <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+                            </sl:field>
+                        </sl:field-group>
+                    </sl:card-content>
+                    <sl:card-footer border class="flex items-center gap-2">
+                        <sl:button as="a" th:href="@{/types}" variant="outline" aria-keyshortcuts="Escape">
+                            Annuler <sl:kbd aria-hidden="true">Esc</sl:kbd>
+                        </sl:button>
+                        <sl:button type="submit" aria-keyshortcuts="Enter">
+                            Enregistrer <sl:kbd aria-hidden="true">Enter</sl:kbd>
+                        </sl:button>
+                    </sl:card-footer>
+                </sl:card>
             </sl:form>
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>
+
+<script th:inline="javascript">
+    (function () {
+        var form = document.getElementById('type-form');
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                window.location.href = /*[[@{/types}]]*/ '/types';
+                return;
+            }
+            if (event.key === 'Enter' && !event.shiftKey && event.target.tagName !== 'TEXTAREA') {
+                event.preventDefault();
+                form.requestSubmit();
+            }
+        });
+    })();
+</script>
 </body>
 </html>

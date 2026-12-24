@@ -2,8 +2,10 @@ package be.lafargue.paperless.core.naming;
 
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -52,6 +54,18 @@ public final class ArchiveNaming {
             return typeTemplate;
         }
         return DEFAULT_NAME_TEMPLATE;
+    }
+
+    /** Noms des jetons {@code {jeton}} présents dans un modèle (parties séparées par {@code _}). */
+    public static List<String> tokenNames(String template) {
+        if (template == null || template.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(template.split("_"))
+                .map(TOKEN::matcher)
+                .filter(Matcher::matches)
+                .map(matcher -> matcher.group(1))
+                .toList();
     }
 
     public static String uniqueFileName(String baseName, String extension, Predicate<String> fileNameExists) {

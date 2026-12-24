@@ -21,33 +21,71 @@
             <sl:table id="types-table">
                 <thead>
                 <tr>
-                    <th>Nom</th>
-                    <th>Description</th>
+                    <th>Type</th>
+                    <th>Nom de fichier</th>
                     <th>Mode</th>
-                    <th>Actif</th>
-                    <th></th>
+                    <th>Mots-clés</th>
+                    <th>Catégories</th>
+                    <th>État</th>
+                    <th><span class="sl-sr-only">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="type : ${types}">
-                    <td th:text="${type.name}">Facture</td>
-                    <td th:text="${type.description}">description</td>
-                    <td th:text="${type.keywords.mode}">ANY</td>
+                <tr th:each="type : ${types}" class="row-clickable"
+                    th:attr="data-href=@{/types/{id}/edit(id=${type.id})}">
+                    <td>
+                        <strong th:text="${type.name}">Facture</strong>
+                        <div class="text-xs text-muted-foreground font-mono" th:text="${type.id}">facture</div>
+                    </td>
+                    <td class="font-mono text-xs text-muted-foreground" th:text="${type.fileNameTemplate}"></td>
+                    <td th:text="${type.keywords.mode == T(be.lafargue.paperless.core.definitions.MatchMode).ALL ? 'Tous' : 'L''un de'}">
+                        L'un de
+                    </td>
+                    <td th:text="${#strings.listJoin(type.keywords.keywords, ', ')}">facture</td>
+                    <td>
+                        <div class="flex flex-wrap gap-1">
+                            <th:block th:each="categoryId : ${type.requestedCategoryIds}">
+                                <span th:each="category : ${categories}" th:if="${category.id == categoryId}">
+                                    <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
+                                </span>
+                            </th:block>
+                        </div>
+                    </td>
                     <td>
                         <sl:badge th:if="${type.active}" variant="success">actif</sl:badge>
                         <sl:badge th:unless="${type.active}" variant="secondary">inactif</sl:badge>
                     </td>
-                    <td>
-                        <sl:button as="a" th:href="@{/types/{id}/edit(id=${type.id})}" variant="outline" size="sm">
-                            Modifier
-                        </sl:button>
+                    <td data-align="end">
+                        <sl:dropdown-menu th:id="|type-${type.id}-actions|">
+                            <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
+                                                       th:aria-label="|Actions pour ${type.name}|">
+                                <sl:icon name="ellipsis"/>
+                            </sl:dropdown-menu-trigger>
+                            <sl:dropdown-menu-content align="end">
+                                <sl:dropdown-menu-item as="a" th:href="@{/types/{id}/edit(id=${type.id})}">
+                                    <sl:icon name="pencil"/>Modifier
+                                </sl:dropdown-menu-item>
+                            </sl:dropdown-menu-content>
+                        </sl:dropdown-menu>
                     </td>
                 </tr>
-                <sl:table-empty colspan="5" th:if="${#lists.isEmpty(types)}"/>
+                <sl:table-empty colspan="7" th:if="${#lists.isEmpty(types)}"/>
                 </tbody>
             </sl:table>
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>
+
+<script th:inline="javascript">
+    document.querySelectorAll('tr[data-href]').forEach(function (row) {
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', function (event) {
+            if (event.target.closest('a, button')) {
+                return;
+            }
+            window.location.href = row.getAttribute('data-href');
+        });
+    });
+</script>
 </body>
 </html>

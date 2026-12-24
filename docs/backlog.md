@@ -148,9 +148,9 @@ type → règle.
 Réfs : analyse §3.1, §3.4, §4.2, §4.3 · architecture §4.4.
 
 **Critères d'acceptation :**
-- Un type déclare les catégories qu'il demande habituellement ; elles alimentent les tokens de
-  son nom de fichier par défaut et sont proposées en lecture seule à toute règle qui sélectionne
-  ce type.
+- Un type ne choisit pas ses catégories demandées : elles sont déduites de son nom de fichier
+  (toute catégorie dont le nom slugifié apparaît comme token du modèle), affichées en lecture
+  seule, et proposées en lecture seule à toute règle qui sélectionne ce type.
 - Une règle compose ses catégories demandées des catégories héritées des types sélectionnés
   (lecture seule) et de catégories ajoutées librement.
 - Entre plusieurs règles par ailleurs valides (même type), seules celles dont chaque catégorie

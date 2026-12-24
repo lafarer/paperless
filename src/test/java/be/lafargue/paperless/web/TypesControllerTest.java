@@ -1,5 +1,6 @@
 package be.lafargue.paperless.web;
 
+import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
@@ -60,7 +61,7 @@ class TypesControllerTest {
     void creatingAValidTypeRedirectsToList() throws Exception {
         mockMvc.perform(post("/types")
                         .param("name", "Facture")
-                        .param("keywordsText", "facture\ninvoice")
+                        .param("keywordsText", "facture, invoice")
                         .param("mode", "ANY")
                         .param("active", "true"))
                 .andExpect(status().is3xxRedirection())
@@ -68,6 +69,26 @@ class TypesControllerTest {
 
         verify(definitionsStore).saveType(eq(null), eq("Facture"), any(), eq(List.of("facture", "invoice")),
                 eq(MatchMode.ANY), any(), any(), eq(true));
+    }
+
+    @Test
+    void creatingWithFileNameTemplateDeducesRequestedCategories() throws Exception {
+        Category vehicule = new Category("vehicule", "Véhicule", "desc", "#3b82f6", true);
+        Category personne = new Category("personne", "Personne", "desc", "#f97316", true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(), List.of(vehicule, personne), List.of(), List.of()));
+
+        mockMvc.perform(post("/types")
+                        .param("name", "Facture")
+                        .param("keywordsText", "facture")
+                        .param("fileNameTemplate", "{date}_{type}_{vehicule}")
+                        .param("mode", "ANY")
+                        .param("active", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"));
+
+        verify(definitionsStore).saveType(eq(null), eq("Facture"), any(), any(), eq(MatchMode.ANY),
+                eq(List.of("vehicule")), eq("{date}_{type}_{vehicule}"), eq(true));
     }
 
     @Test
