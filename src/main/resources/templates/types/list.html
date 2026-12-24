@@ -21,18 +21,23 @@
             <sl:table id="types-table">
                 <thead>
                 <tr>
+                    <th><span class="sl-sr-only">État</span></th>
                     <th>Type</th>
                     <th>Nom de fichier</th>
                     <th>Mode</th>
                     <th>Mots-clés</th>
                     <th>Catégories</th>
-                    <th>État</th>
                     <th><span class="sl-sr-only">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:each="type : ${types}" class="row-clickable"
                     th:attr="data-href=@{/types/{id}/edit(id=${type.id})}">
+                    <td>
+                        <sl:icon th:name="${type.active ? 'circle-check' : 'circle-dashed'}"
+                                 th:style="|color:${type.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
+                                 th:aria-label="${type.active ? 'actif' : 'inactif'}"/>
+                    </td>
                     <td>
                         <strong th:text="${type.name}">Facture</strong>
                         <div class="text-xs text-muted-foreground font-mono" th:text="${type.id}">facture</div>
@@ -51,11 +56,9 @@
                             </th:block>
                         </div>
                     </td>
-                    <td>
-                        <sl:badge th:if="${type.active}" variant="success">actif</sl:badge>
-                        <sl:badge th:unless="${type.active}" variant="secondary">inactif</sl:badge>
-                    </td>
                     <td data-align="end">
+                        <form th:id="|type-${type.id}-toggle-active|" method="post"
+                              th:action="@{/types/{id}/toggle-active(id=${type.id})}"></form>
                         <sl:dropdown-menu th:id="|type-${type.id}-actions|">
                             <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
                                                        th:aria-label="|Actions pour ${type.name}|">
@@ -64,6 +67,10 @@
                             <sl:dropdown-menu-content align="end">
                                 <sl:dropdown-menu-item as="a" th:href="@{/types/{id}/edit(id=${type.id})}">
                                     <sl:icon name="pencil"/>Modifier
+                                </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item type="submit" th:attr="form=|type-${type.id}-toggle-active|">
+                                    <sl:icon th:name="${type.active ? 'circle-dashed' : 'circle-check'}"/>
+                                    <span th:text="${type.active} ? 'Désactiver' : 'Activer'">Désactiver</span>
                                 </sl:dropdown-menu-item>
                             </sl:dropdown-menu-content>
                         </sl:dropdown-menu>

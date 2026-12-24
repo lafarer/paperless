@@ -77,6 +77,14 @@ public class TypesController {
         return saveAndRedirect(form, bindingResult, model, "/types/" + id);
     }
 
+    @PostMapping("/{id}/toggle-active")
+    public String toggleActive(@PathVariable String id) throws IOException {
+        Type type = findOrThrow(id);
+        definitionsStore.saveType(type.id(), type.name(), type.description(), type.keywords().keywords(),
+                type.keywords().mode(), type.requestedCategoryIds(), type.fileNameTemplate(), !type.active());
+        return "redirect:/types";
+    }
+
     @GetMapping("/deduce-categories")
     public String deduceCategories(@RequestParam(required = false) String fileNameTemplate, Model model) {
         model.addAttribute("deducedCategories",
