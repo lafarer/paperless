@@ -18,7 +18,7 @@ public final class ArchiveNaming {
     public static final Path DEFAULT_PATH = Path.of("divers", "a-classer");
 
     /** Modèle par défaut global (analyse §4.2). */
-    public static final String DEFAULT_NAME_TEMPLATE = "{date}_{type}_{emetteur}";
+    public static final String DEFAULT_NAME_TEMPLATE = "{date}_{type}";
 
     private static final Pattern TOKEN = Pattern.compile("^\\{([a-zA-Z0-9+-]+)}$");
 
@@ -56,16 +56,30 @@ public final class ArchiveNaming {
         return DEFAULT_NAME_TEMPLATE;
     }
 
-    /** Noms des jetons {@code {jeton}} présents dans un modèle (parties séparées par {@code _}). */
+    /** Noms des jetons {@code {jeton}} présents dans un modèle de nom (parties séparées par {@code _}). */
     public static List<String> tokenNames(String template) {
+        return tokenNames(template, "_");
+    }
+
+    /** Même mécanique que {@link #tokenNames(String)}, pour un chemin (parties séparées par {@code /}). */
+    public static List<String> pathTokenNames(String template) {
+        return tokenNames(template, "/");
+    }
+
+    private static List<String> tokenNames(String template, String delimiter) {
         if (template == null || template.isBlank()) {
             return List.of();
         }
-        return Arrays.stream(template.split("_"))
+        return Arrays.stream(template.split(Pattern.quote(delimiter)))
                 .map(TOKEN::matcher)
                 .filter(Matcher::matches)
                 .map(matcher -> matcher.group(1))
                 .toList();
+    }
+
+    /** Retire les {@code /} de début et de fin d'un chemin ou d'un nom de fichier saisi. */
+    public static String stripSlashes(String value) {
+        return value == null ? null : value.replaceAll("^/+|/+$", "");
     }
 
     public static String uniqueFileName(String baseName, String extension, Predicate<String> fileNameExists) {

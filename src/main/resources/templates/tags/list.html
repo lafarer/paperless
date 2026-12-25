@@ -18,41 +18,66 @@
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
+            <sl:alert variant="info" class="mb-4">
+                <sl:icon name="info"/>
+                <sl:alert-description>
+                    Une valeur possible d'une catégorie (ex. une personne du foyer, un véhicule),
+                    détectée par mots-clés sur le texte normalisé.
+                </sl:alert-description>
+            </sl:alert>
+
             <sl:table id="tags-table">
                 <thead>
                 <tr>
-                    <th>Nom</th>
-                    <th>Description</th>
+                    <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
+                    <th>Tag</th>
                     <th>Catégorie</th>
                     <th>Mode</th>
-                    <th>Actif</th>
-                    <th></th>
+                    <th>Valeurs de recherche</th>
+                    <th><span class="sl-sr-only">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="tag : ${tags}">
-                    <td th:text="${tag.name}">Jean</td>
-                    <td th:text="${tag.description}">description</td>
+                <tr th:each="tag : ${tags}" class="row-clickable"
+                    th:attr="data-href=@{/tags/{id}/edit(id=${tag.id})}">
                     <td>
-                        <th:block th:with="categoryIds=${categories.![id]}">
-                            <div th:each="c : ${categories}" th:if="${c.id == tag.categoryId}"
-                                 class="flex items-center gap-2"
-                                 th:with="color=${c.color != null and not #strings.isEmpty(c.color) ? c.color : '#8A938B'}">
-                                <span th:style="|display:inline-block;width:1em;height:1em;border-radius:50%;background-color:${color};|"></span>
-                                <span th:text="${c.name}">Personne</span>
-                            </div>
-                            <span th:unless="${categoryIds.contains(tag.categoryId)}" th:text="${tag.categoryId}">personne</span>
-                        </th:block>
-                    </td>
-                    <td th:text="${tag.searchValues.mode}">ANY</td>
-                    <td>
-                        <sl:badge th:if="${tag.active}" variant="success">actif</sl:badge>
-                        <sl:badge th:unless="${tag.active}" variant="secondary">inactif</sl:badge>
+                        <sl:icon th:name="${tag.active ? 'circle-check' : 'circle-dashed'}"
+                                 th:style="|color:${tag.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
+                                 th:aria-label="${tag.active ? 'actif' : 'inactif'}"/>
                     </td>
                     <td>
-                        <sl:button as="a" th:href="@{/tags/{id}/edit(id=${tag.id})}" variant="outline" size="sm">
-                            Modifier
-                        </sl:button>
+                        <strong th:text="${tag.name}">Jean</strong>
+                        <div class="text-xs text-muted-foreground font-mono"
+                             th:text="${T(be.lafargue.paperless.core.naming.Slugifier).slugify(tag.name)}">jean
+                        </div>
+                    </td>
+                    <td>
+                        <span th:each="c : ${categories}" th:if="${c.id == tag.categoryId}">
+                            <th:block th:replace="~{fragments/chips :: category(${c})}"></th:block>
+                        </span>
+                    </td>
+                    <td th:text="${tag.searchValues.mode == T(be.lafargue.paperless.core.definitions.MatchMode).ALL ? 'Tous' : 'L''un de'}">
+                        L'un de
+                    </td>
+                    <td th:text="${#strings.listJoin(tag.searchValues.keywords, ', ')}">jean, jeanne</td>
+                    <td data-align="end">
+                        <form th:id="|tag-${tag.id}-toggle-active|" method="post"
+                              th:action="@{/tags/{id}/toggle-active(id=${tag.id})}"></form>
+                        <sl:dropdown-menu th:id="|tag-${tag.id}-actions|">
+                            <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
+                                                       th:aria-label="|Actions pour ${tag.name}|">
+                                <sl:icon name="ellipsis"/>
+                            </sl:dropdown-menu-trigger>
+                            <sl:dropdown-menu-content align="end">
+                                <sl:dropdown-menu-item as="a" th:href="@{/tags/{id}/edit(id=${tag.id})}">
+                                    <sl:icon name="pencil"/>Modifier
+                                </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item type="submit" th:attr="form=|tag-${tag.id}-toggle-active|">
+                                    <sl:icon th:name="${tag.active ? 'circle-dashed' : 'circle-check'}"/>
+                                    <span th:text="${tag.active ? 'Désactiver' : 'Activer'}">Désactiver</span>
+                                </sl:dropdown-menu-item>
+                            </sl:dropdown-menu-content>
+                        </sl:dropdown-menu>
                     </td>
                 </tr>
                 <sl:table-empty colspan="6" th:if="${#lists.isEmpty(tags)}"/>
@@ -61,5 +86,17 @@
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>
+
+<script th:inline="javascript">
+    document.querySelectorAll('tr[data-href]').forEach(function (row) {
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', function (event) {
+            if (event.target.closest('a, button')) {
+                return;
+            }
+            window.location.href = row.getAttribute('data-href');
+        });
+    });
+</script>
 </body>
 </html>

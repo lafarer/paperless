@@ -7,6 +7,7 @@ import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.detection.TypeResolution;
 import be.lafargue.paperless.core.document.SupportedFormat;
+import be.lafargue.paperless.core.naming.ArchiveNaming;
 import be.lafargue.paperless.core.text.Word;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateRuleIdException;
@@ -33,7 +34,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 @Controller
 @RequestMapping("/rules")
@@ -55,6 +60,8 @@ public class RulesController {
     @GetMapping
     public String list(Model model) {
         model.addAttribute("rules", definitionsStore.current().rules());
+        model.addAttribute("typeNamesByRule", typeNamesByRule());
+        model.addAttribute("effectiveCategoriesByRule", effectiveCategoriesByRule());
         return "rules/list";
     }
 
@@ -140,6 +147,8 @@ public class RulesController {
     }
 
     private String saveAndRedirect(RuleForm form, BindingResult bindingResult, Model model, String formAction) {
+        form.setPath(ArchiveNaming.stripSlashes(form.getPath()));
+        form.setFileNameTemplate(ArchiveNaming.stripSlashes(form.getFileNameTemplate()));
         List<String> typeIds = form.getTypeIds() == null ? List.of() : form.getTypeIds();
         if (form.getName() == null || form.getName().isBlank()) {
             bindingResult.rejectValue("name", "required", "Le nom est obligatoire.");
@@ -150,13 +159,25 @@ public class RulesController {
         if (form.getPath() == null || form.getPath().isBlank()) {
             bindingResult.rejectValue("path", "required", "Le chemin est obligatoire.");
         }
+        List<String> unknownPathTokens = unknownPathTokens(form.getPath());
+        if (!unknownPathTokens.isEmpty()) {
+            bindingResult.rejectValue("path", "unknownToken",
+                    "Jeton(s) inconnu(s) : " + String.join(", ", unknownPathTokens) + ".");
+        }
+        List<String> unknownFileNameTokens = unknownFileNameTokens(form.getFileNameTemplate());
+        if (!unknownFileNameTokens.isEmpty()) {
+            bindingResult.rejectValue("fileNameTemplate", "unknownToken",
+                    "Jeton(s) inconnu(s) : " + String.join(", ", unknownFileNameTokens) + ".");
+        }
         if (bindingResult.hasErrors()) {
             populateFormModel(model, formAction, form);
             return "rules/form";
         }
         try {
-            List<String> additionalCategoryIds = form.getAdditionalCategoryIds() == null
-                    ? List.of() : form.getAdditionalCategoryIds();
+            List<String> additionalCategoryIds = RequestedCategories
+                    .deduceFromPathAndFileNameTemplate(form.getPath(), form.getFileNameTemplate(),
+                            definitionsStore.current().categories())
+                    .stream().map(Category::id).toList();
             definitionsStore.saveRule(form.getId(), form.getName(), form.getDescription(), typeIds,
                     additionalCategoryIds, form.getPath(), form.getFileNameTemplate(), form.getPreferredDateLabel(),
                     form.isActive());
@@ -170,6 +191,69 @@ public class RulesController {
         return "redirect:/rules";
     }
 
+    @GetMapping("/deduce-categories")
+    public String deduceCategories(@RequestParam(required = false) List<String> typeIds,
+                                    @RequestParam(required = false) String path,
+                                    @RequestParam(required = false) String fileNameTemplate, Model model) {
+        RuleForm probe = new RuleForm();
+        probe.setTypeIds(typeIds == null ? List.of() : typeIds);
+        probe.setPath(path);
+        probe.setFileNameTemplate(fileNameTemplate);
+        model.addAttribute("effectiveCategories", effectiveCategories(probe));
+
+        List<String> unknownPathTokens = unknownPathTokens(path);
+        model.addAttribute("pathError", unknownPathTokens.isEmpty() ? null
+                : "Jeton(s) inconnu(s) : " + String.join(", ", unknownPathTokens) + ".");
+        List<String> unknownFileNameTokens = unknownFileNameTokens(fileNameTemplate);
+        model.addAttribute("fileNameTemplateError", unknownFileNameTokens.isEmpty() ? null
+                : "Jeton(s) inconnu(s) : " + String.join(", ", unknownFileNameTokens) + ".");
+        return "rules/form :: deducedCategoriesContent";
+    }
+
+    private List<String> unknownPathTokens(String path) {
+        Set<String> knownTokens = RequestedCategories.knownTokenNames(definitionsStore.current().categories());
+        return ArchiveNaming.pathTokenNames(path).stream()
+                .filter(token -> !knownTokens.contains(token))
+                .distinct()
+                .toList();
+    }
+
+    private List<String> unknownFileNameTokens(String fileNameTemplate) {
+        Set<String> knownTokens = RequestedCategories.knownTokenNames(definitionsStore.current().categories());
+        return ArchiveNaming.tokenNames(fileNameTemplate).stream()
+                .filter(token -> !knownTokens.contains(token))
+                .distinct()
+                .toList();
+    }
+
+    @PostMapping("/{id}/toggle-active")
+    public String toggleActive(@PathVariable String id) throws IOException {
+        Rule rule = findOrThrow(id);
+        definitionsStore.saveRule(rule.id(), rule.name(), rule.description(), rule.typeIds(),
+                rule.additionalCategoryIds(), rule.path(), rule.fileNameTemplate(), rule.preferredDateLabel(),
+                !rule.active());
+        return "redirect:/rules";
+    }
+
+    private Map<String, String> typeNamesByRule() {
+        List<Type> types = definitionsStore.current().types();
+        return definitionsStore.current().rules().stream()
+                .collect(Collectors.toMap(Rule::id, rule -> rule.typeIds().stream()
+                        .flatMap(typeId -> types.stream().filter(type -> type.id().equals(typeId)))
+                        .map(Type::name)
+                        .collect(Collectors.joining(", "))));
+    }
+
+    private Map<String, List<Category>> effectiveCategoriesByRule() {
+        List<Type> types = definitionsStore.current().types();
+        List<Category> categories = definitionsStore.current().categories();
+        return definitionsStore.current().rules().stream()
+                .collect(Collectors.toMap(Rule::id, rule -> {
+                    List<String> ids = RequestedCategories.effectiveFor(rule, types);
+                    return categories.stream().filter(category -> ids.contains(category.id())).toList();
+                }));
+    }
+
     private Rule findOrThrow(String id) {
         return definitionsStore.current().rules().stream()
                 .filter(rule -> rule.id().equals(id))
@@ -180,15 +264,33 @@ public class RulesController {
     private void populateFormModel(Model model, String formAction, RuleForm form) {
         model.addAttribute("formAction", formAction);
         model.addAttribute("allTypes", definitionsStore.current().types());
-        model.addAttribute("allCategories", definitionsStore.current().categories());
-        model.addAttribute("inheritedCategories", inheritedCategories(form));
+        model.addAttribute("effectiveCategories", effectiveCategories(form));
+        model.addAttribute("availableTokens", RequestedCategories.availableTokenNames(definitionsStore.current().categories()));
+        model.addAttribute("defaultPath", defaultPath());
+        model.addAttribute("defaultFileNameTemplate", ArchiveNaming.DEFAULT_NAME_TEMPLATE);
     }
 
-    private List<Category> inheritedCategories(RuleForm form) {
+    private static String defaultPath() {
+        return StreamSupport.stream(ArchiveNaming.DEFAULT_PATH.spliterator(), false)
+                .map(Path::toString)
+                .collect(Collectors.joining("/"));
+    }
+
+    /**
+     * Catégories demandées effectives de la règle en cours de saisie : héritées (lecture seule)
+     * des types sélectionnés, plus celles déduites du chemin et du nom de fichier propres à la
+     * règle — une seule indication fusionnée, les deux sources étant désormais déduites et non
+     * choisies (tranche 8 révisée).
+     */
+    private List<Category> effectiveCategories(RuleForm form) {
         List<String> typeIds = form.getTypeIds() == null ? List.of() : form.getTypeIds();
+        List<Category> categories = definitionsStore.current().categories();
         List<String> inheritedIds = RequestedCategories.inheritedFor(typeIds, definitionsStore.current().types());
-        return definitionsStore.current().categories().stream()
-                .filter(category -> inheritedIds.contains(category.id()))
+        List<String> deducedIds = RequestedCategories
+                .deduceFromPathAndFileNameTemplate(form.getPath(), form.getFileNameTemplate(), categories)
+                .stream().map(Category::id).toList();
+        return categories.stream()
+                .filter(category -> inheritedIds.contains(category.id()) || deducedIds.contains(category.id()))
                 .toList();
     }
 

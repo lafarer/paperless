@@ -28,8 +28,8 @@
                             </sl:field>
 
                             <sl:field th:field="*{description}">
-                                <sl:field-label>Description</sl:field-label>
-                                <sl:textarea placeholder="Description facultative"/>
+                                <sl:field-label>Description (facultatif)</sl:field-label>
+                                <sl:textarea/>
                             </sl:field>
 
                             <sl:field th:field="*{keywordsText}">
@@ -49,28 +49,35 @@
                                 <sl:field-error/>
                             </sl:field>
 
+                            <sl:alert variant="info">
+                                <sl:icon name="info"/>
+                                <sl:alert-description>
+                                    Variables utilisables dans le nom de fichier :
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        <code th:each="token : ${availableTokens}" th:text="|{${token}}|"
+                                              class="font-mono text-xs text-muted-foreground bg-muted rounded-md px-2 py-0.5">{date}</code>
+                                    </div>
+                                </sl:alert-description>
+                            </sl:alert>
+
                             <sl:field th:field="*{fileNameTemplate}">
-                                <sl:field-label>Pattern du nom de fichier</sl:field-label>
-                                <sl:input placeholder="{date}_{type}_{emetteur}"
+                                <sl:field-label>Nom de fichier (facultatif)</sl:field-label>
+                                <sl:input th:placeholder="${defaultFileNameTemplate}"
                                           hx:get="@{/types/deduce-categories}"
                                           hx-trigger="keyup changed delay:300ms, change"
                                           hx-target="#deduced-categories" hx-swap="outerHTML"/>
                                 <sl:field-description>
-                                    Facultatif, remplace le modèle par défaut global. Les catégories
+                                    Remplace le modèle par défaut global. Les catégories
                                     référencées par leur nom déterminent les catégories demandées
                                     ci-dessous.
                                 </sl:field-description>
-                                <div class="flex flex-wrap gap-1 mt-1">
-                                    <code th:each="token : ${availableTokens}" th:text="|{${token}}|"
-                                          class="font-mono text-xs text-muted-foreground bg-muted rounded-md px-2 py-0.5">{date}</code>
-                                </div>
                                 <p id="fileNameTemplate-error" class="field-error"
                                    th:text="${#fields.hasErrors('fileNameTemplate')} ? ${#strings.listJoin(#fields.errors('fileNameTemplate'), ', ')} : ''"></p>
                             </sl:field>
 
                             <div>
                                 <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                                    Catégories demandées (déduites du pattern de nom de fichier)
+                                    Catégories demandées (déduites du nom de fichier)
                                 </p>
                                 <th:block th:fragment="deducedCategoriesContent">
                                     <div id="deduced-categories">
@@ -80,7 +87,7 @@
                                             </span>
                                         </div>
                                         <p th:if="${#lists.isEmpty(deducedCategories)}" class="text-sm text-muted-foreground">
-                                            Aucune — référencez le nom d'une catégorie dans le pattern ci-dessus pour
+                                            Aucune — référencez le nom d'une catégorie dans le nom de fichier ci-dessus pour
                                             la demander.
                                         </p>
                                     </div>

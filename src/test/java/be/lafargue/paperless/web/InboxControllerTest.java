@@ -330,7 +330,8 @@ class InboxControllerTest {
 
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Revenir aux propositions")));
+                .andExpect(content().string(
+                        org.hamcrest.Matchers.containsString("value=\"autre\" selected=\"selected\"")));
     }
 
     @Test
@@ -368,7 +369,7 @@ class InboxControllerTest {
     }
 
     @Test
-    void documentPageShowsRuleCandidateWithResolvedPreview() throws Exception {
+    void documentPageShowsRuleCandidate() throws Exception {
         Path relativePath = Path.of("facture.pdf");
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         String documentId = DocumentId.encode(relativePath);
@@ -384,8 +385,7 @@ class InboxControllerTest {
 
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Facture Engie")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("divers/facture/facture.pdf")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Facture Engie")));
     }
 
     @Test

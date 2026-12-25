@@ -18,33 +18,58 @@
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
+            <sl:alert variant="info" class="mb-4">
+                <sl:icon name="info"/>
+                <sl:alert-description>
+                    Un regroupement de tags (personnes, véhicules, comptes...), utilisable dans les chemins
+                    et noms de fichier via le nom de la catégorie.
+                </sl:alert-description>
+            </sl:alert>
+
             <sl:table id="categories-table">
                 <thead>
                 <tr>
-                    <th>Nom</th>
-                    <th>Description</th>
-                    <th>Actif</th>
-                    <th></th>
+                    <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
+                    <th>Catégorie</th>
+                    <th>Tags</th>
+                    <th><span class="sl-sr-only">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="category : ${categories}">
+                <tr th:each="category : ${categories}" class="row-clickable"
+                    th:attr="data-href=@{/categories/{id}/edit(id=${category.id})}">
                     <td>
-                        <div class="flex items-center gap-2"
-                             th:with="color=${category.color != null and not #strings.isEmpty(category.color) ? category.color : '#8A938B'}">
-                            <span th:style="|display:inline-block;width:1em;height:1em;border-radius:50%;background-color:${color};|"></span>
-                            <span th:text="${category.name}">Personne</span>
+                        <sl:icon th:name="${category.active ? 'circle-check' : 'circle-dashed'}"
+                                 th:style="|color:${category.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
+                                 th:aria-label="${category.active ? 'actif' : 'inactif'}"/>
+                    </td>
+                    <td>
+                        <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
+                        <div class="text-xs text-muted-foreground font-mono mt-1"
+                             th:text="${T(be.lafargue.paperless.core.naming.Slugifier).slugify(category.name)}">
+                            personne
                         </div>
                     </td>
-                    <td th:text="${category.description}">description</td>
-                    <td>
-                        <sl:badge th:if="${category.active}" variant="success">actif</sl:badge>
-                        <sl:badge th:unless="${category.active}" variant="secondary">inactif</sl:badge>
-                    </td>
-                    <td>
-                        <sl:button as="a" th:href="@{/categories/{id}/edit(id=${category.id})}" variant="outline" size="sm">
-                            Modifier
-                        </sl:button>
+                    <td th:text="${tagNamesByCategory.get(category.id)}">Jean, Jeanne</td>
+                    <td data-align="end">
+                        <form th:id="|category-${category.id}-toggle-active|" method="post"
+                              th:action="@{/categories/{id}/toggle-active(id=${category.id})}"></form>
+                        <sl:dropdown-menu th:id="|category-${category.id}-actions|">
+                            <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
+                                                       th:aria-label="|Actions pour ${category.name}|">
+                                <sl:icon name="ellipsis"/>
+                            </sl:dropdown-menu-trigger>
+                            <sl:dropdown-menu-content align="end">
+                                <sl:dropdown-menu-item as="a" th:href="@{/categories/{id}/edit(id=${category.id})}">
+                                    <sl:icon name="pencil"/>Modifier
+                                </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item type="submit"
+                                                        th:attr="form=|category-${category.id}-toggle-active|">
+                                    <sl:icon th:name="${category.active ? 'circle-dashed' : 'circle-check'}"/>
+                                    <span th:text="${category.active ? 'Désactiver' : 'Activer'}">Désactiver</span>
+                                </sl:dropdown-menu-item>
+                            </sl:dropdown-menu-content>
+                        </sl:dropdown-menu>
                     </td>
                 </tr>
                 <sl:table-empty colspan="4" th:if="${#lists.isEmpty(categories)}"/>
@@ -53,5 +78,17 @@
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>
+
+<script th:inline="javascript">
+    document.querySelectorAll('tr[data-href]').forEach(function (row) {
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', function (event) {
+            if (event.target.closest('a, button')) {
+                return;
+            }
+            window.location.href = row.getAttribute('data-href');
+        });
+    });
+</script>
 </body>
 </html>

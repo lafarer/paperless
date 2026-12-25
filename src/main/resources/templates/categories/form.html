@@ -16,36 +16,67 @@
             <h1 class="text-base font-semibold">Catégorie</h1>
         </sl:site-header>
         <main class="p-6">
-            <sl:form th:object="${form}" th:action="${formAction}" method="post" novalidate>
+            <sl:form id="category-form" th:object="${form}" th:action="${formAction}" method="post" novalidate>
                 <input type="hidden" th:field="*{id}"/>
-                <sl:field-group>
-                    <sl:field th:field="*{name}">
-                        <sl:field-label>Nom</sl:field-label>
-                        <sl:input/>
-                        <sl:field-error/>
-                    </sl:field>
+                <sl:card>
+                    <sl:card-content>
+                        <sl:field-group>
+                            <sl:field th:field="*{name}">
+                                <sl:field-label>Nom</sl:field-label>
+                                <sl:input placeholder="Personne" hx:get="@{/categories/slug-preview}"
+                                          hx-trigger="keyup changed delay:300ms, change" hx-target="#name-token"
+                                          hx-swap="outerHTML"/>
+                                <sl:field-description>
+                                    Utilisable dans les chemins et noms de fichier sous la forme
+                                    <code id="name-token" th:fragment="nameTokenContent"
+                                          th:text="|{${#strings.isEmpty(form.name) ? 'xxx' : T(be.lafargue.paperless.core.naming.Slugifier).slugify(form.name)}}|">{xxx}</code>.
+                                </sl:field-description>
+                                <sl:field-error/>
+                            </sl:field>
 
-                    <sl:field th:field="*{description}">
-                        <sl:field-label>Description</sl:field-label>
-                        <sl:textarea/>
-                    </sl:field>
+                            <sl:field th:field="*{description}">
+                                <sl:field-label>Description (facultatif)</sl:field-label>
+                                <sl:textarea/>
+                            </sl:field>
 
-                    <sl:field th:field="*{color}">
-                        <sl:field-label>Couleur de surlignage</sl:field-label>
-                        <input type="color" th:field="*{color}" class="h-9 w-16 rounded-md border p-1"/>
-                    </sl:field>
+                            <sl:field th:field="*{color}">
+                                <sl:field-label>Couleur de surlignage</sl:field-label>
+                                <input type="color" th:field="*{color}" class="h-9 w-16 rounded-md border p-1"/>
+                            </sl:field>
 
-                    <sl:field orientation="horizontal">
-                        <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
-                    </sl:field>
-
-                    <sl:field orientation="horizontal">
-                        <sl:button type="submit">Enregistrer</sl:button>
-                    </sl:field>
-                </sl:field-group>
+                            <sl:field orientation="horizontal">
+                                <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+                            </sl:field>
+                        </sl:field-group>
+                    </sl:card-content>
+                    <sl:card-footer border class="flex items-center gap-2">
+                        <sl:button as="a" th:href="@{/categories}" variant="outline" aria-keyshortcuts="Escape">
+                            Annuler <sl:kbd aria-hidden="true">Esc</sl:kbd>
+                        </sl:button>
+                        <sl:button type="submit" aria-keyshortcuts="Enter">
+                            Enregistrer <sl:kbd aria-hidden="true">Enter</sl:kbd>
+                        </sl:button>
+                    </sl:card-footer>
+                </sl:card>
             </sl:form>
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>
+
+<script th:inline="javascript">
+    (function () {
+        var form = document.getElementById('category-form');
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                window.location.href = /*[[@{/categories}]]*/ '/categories';
+                return;
+            }
+            if (event.key === 'Enter' && !event.shiftKey && event.target.tagName !== 'TEXTAREA') {
+                event.preventDefault();
+                form.requestSubmit();
+            }
+        });
+    })();
+</script>
 </body>
 </html>

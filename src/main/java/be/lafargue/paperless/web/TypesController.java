@@ -1,12 +1,10 @@
 package be.lafargue.paperless.web;
 
-import be.lafargue.paperless.core.dates.DateTokens;
 import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.RequestedCategories;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.naming.ArchiveNaming;
-import be.lafargue.paperless.core.naming.Slugifier;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTypeIdException;
 import be.lafargue.paperless.definitions.TypeNotFoundException;
@@ -25,10 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -96,6 +91,7 @@ public class TypesController {
     }
 
     private String saveAndRedirect(TypeForm form, BindingResult bindingResult, Model model, String formAction) {
+        form.setFileNameTemplate(ArchiveNaming.stripSlashes(form.getFileNameTemplate()));
         List<String> keywords = splitKeywords(form.getKeywordsText());
         if (form.getName() == null || form.getName().isBlank()) {
             bindingResult.rejectValue("name", "required", "Le nom est obligatoire.");
@@ -140,24 +136,12 @@ public class TypesController {
         model.addAttribute("matchModes", MatchMode.values());
         model.addAttribute("deducedCategories", RequestedCategories
                 .deduceFromFileNameTemplate(form.getFileNameTemplate(), definitionsStore.current().categories()));
-        model.addAttribute("availableTokens", availableTokens());
-    }
-
-    /** Jetons utilisables dans le pattern de nom de fichier, pour aider l'utilisateur à le saisir. */
-    private List<String> availableTokens() {
-        List<String> tokens = new ArrayList<>(List.of("date", "annee", "annee-1", "annee+1", "mois", "jour", "type"));
-        definitionsStore.current().categories().stream()
-                .filter(Category::active)
-                .map(category -> Slugifier.slugify(category.name()))
-                .forEach(tokens::add);
-        return tokens;
+        model.addAttribute("availableTokens", RequestedCategories.availableTokenNames(definitionsStore.current().categories()));
+        model.addAttribute("defaultFileNameTemplate", ArchiveNaming.DEFAULT_NAME_TEMPLATE);
     }
 
     private List<String> unknownTokensIn(String fileNameTemplate) {
-        Set<String> knownTokens = new HashSet<>(DateTokens.tokensFor(LocalDate.now()).keySet());
-        knownTokens.add("type");
-        definitionsStore.current().categories()
-                .forEach(category -> knownTokens.add(Slugifier.slugify(category.name())));
+        Set<String> knownTokens = RequestedCategories.knownTokenNames(definitionsStore.current().categories());
         return ArchiveNaming.tokenNames(fileNameTemplate).stream()
                 .filter(token -> !knownTokens.contains(token))
                 .distinct()

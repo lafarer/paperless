@@ -67,7 +67,7 @@ détection, qui aide à se rappeler pourquoi la définition existe.
 - **description** (facultative) ;
 - **mots-clés et mode de correspondance** (voir §3.5, mécanisme commun avec les tags) ;
 - **nom de fichier** (facultatif) : remplace, pour ce type, le modèle par défaut global
-  `{date}_{type}_{emetteur}` (voir §4.2) ;
+  `{date}_{type}` (voir §4.2) ;
 - **catégories demandées** : déduites du nom de fichier ci-dessus, pas choisies — toute catégorie
   dont le nom (slugifié) apparaît comme token du modèle (ex. `{vehicule}`) est automatiquement une
   catégorie demandée du type, affichée en lecture seule. Elles sont proposées en lecture seule à
@@ -209,12 +209,11 @@ texte fixe de la règle ou du type :
 
 ### 4.2 Nom de fichier
 
-- **Modèle par défaut global** : `{date}_{type}_{emetteur}`, par exemple
-  `2026-10-15_facture_engie.pdf`.
+- **Modèle par défaut global** : `{date}_{type}`, par exemple `2026-10-15_facture.pdf`. Limité aux
+  deux jetons toujours disponibles ; `{emetteur}` dépend d'une catégorie qui peut ne pas exister.
 - **Résolution du modèle**, dans l'ordre : le nom de la règle choisie, sinon le nom du type
   effectivement retenu pour le document, sinon le modèle par défaut global. Un type ou une règle
-  qui ne précise rien laisse la main au niveau suivant plutôt que de dupliquer
-  `{date}_{type}_{emetteur}`.
+  qui ne précise rien laisse la main au niveau suivant plutôt que de dupliquer `{date}_{type}`.
 - **Séparateur entre parties** : l'underscore, qui n'apparaît donc jamais dans une partie.
 - **Date** : toujours `aaaa-mm-jj`. Si le jour est inconnu, on met `01`.
 - **Partie vide** (valeur facultative absente) : la partie et son underscore sont retirés.

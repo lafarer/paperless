@@ -23,7 +23,7 @@ public class TagForm {
         form.name = tag.name();
         form.description = tag.description();
         form.categoryId = tag.categoryId();
-        form.searchValuesText = String.join("\n", tag.searchValues().keywords());
+        form.searchValuesText = String.join(", ", tag.searchValues().keywords());
         form.mode = tag.searchValues().mode();
         form.active = tag.active();
         return form;

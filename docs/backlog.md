@@ -60,7 +60,7 @@ Réfs : analyse §4.1, §4.2, §4.4, §5.3 point 5, §6.2 (action Valider) · ar
 
 **Critères d'acceptation :**
 - Sans aucune définition, un document se voit proposer `divers/a-classer/` et le nom par défaut
-  `{date}_{type}_{emetteur}` (parties vides retirées).
+  `{date}_{type}` (parties vides retirées).
 - Chaque partie du nom et du chemin est slugifiée (accents, casse, caractères spéciaux).
 - Si le nom cible existe déjà dans l'archive, un suffixe `_2`, `_3`, etc. est ajouté.
 - Valider déplace le fichier (création des dossiers si besoin), jette l'analyse du document, et
@@ -157,7 +157,7 @@ Réfs : analyse §3.1, §3.4, §4.2, §4.3 · architecture §4.4.
   demandée a une valeur résolue restent candidates ; une règle seule n'est pas écartée pour
   autant (la review demande la valeur manquante).
 - Le nom de fichier résout dans l'ordre : nom de la règle choisie, sinon nom du type retenu,
-  sinon modèle par défaut global `{date}_{type}_{emetteur}`.
+  sinon modèle par défaut global `{date}_{type}`.
 - La validation statique (tranche 12) vérifie qu'un token de catégorie utilisé correspond à une
   catégorie existante et, pour un type, figure dans ses catégories demandées.
 
@@ -221,6 +221,11 @@ Réfs : analyse §4.3 (validation statique) · architecture §4.5, D12.
 - Une définition invalide n'est pas enregistrée ; l'erreur est expliquée dans l'interface.
 - Un fichier de définitions modifié à la main et invalide (YAML ou validation statique) est
   signalé, la dernière version valide reste en service.
+- Un token de catégorie est apparié par le nom slugifié de la catégorie (pas par son identifiant
+  stable) : renommer une catégorie peut donc rendre invalide un type ou une règle existant sans que
+  celui-ci ait été modifié. À l'ouverture d'un type ou d'une règle (pas seulement à l'enregistrement),
+  les mêmes vérifications sont rejouées et toute erreur est signalée dans l'interface, même si
+  l'utilisateur ne change rien.
 
 ## 13. Historique des archivages et son annulation — statut : à faire
 
@@ -246,6 +251,9 @@ Réfs : analyse §6.5 · architecture §4.6.
   l'inbox :
   - les recouvrements totaux entre règles actives (mêmes types, mêmes catégories demandées) ;
   - les règles citant un type ou une catégorie désactivé ou supprimé ;
+  - les types et règles dont un token de catégorie dans le chemin ou le nom de fichier ne
+    correspond plus à aucune catégorie existante (cas d'une catégorie renommée depuis, voir
+    tranche 12) ;
   - les catégories demandées jamais utilisées dans le chemin ou le nom d'une règle ;
   - les catégories demandées sans aucun tag actif.
 - Purement informatif : aucune définition n'est modifiée ou désactivée automatiquement.

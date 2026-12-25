@@ -60,103 +60,81 @@
                 <!-- Décisions -->
                 <div class="flex flex-col gap-4">
 
+                    <!-- Résultat -->
+                    <sl:card th:if="${document.supported}" class="p-4">
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Résultat</h3>
+                        <p class="font-mono text-sm bg-muted rounded-md p-3 break-all" th:text="${proposedArchivePath}">
+                            divers/a-classer/facture.pdf
+                        </p>
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <sl:button hx:post="@{/inbox/{id}/validate(id=${document.documentId})}"
+                                       variant="default" size="sm">
+                                Valider
+                            </sl:button>
+                            <sl:button th:attr="commandfor='delete-document'" command="show-modal" variant="destructive" size="sm">
+                                Supprimer
+                            </sl:button>
+                        </div>
+                    </sl:card>
+
                     <!-- Règle -->
                     <sl:card th:if="${ruleCandidates != null}" class="p-4">
                         <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Règle</h3>
 
-                        <p th:if="${noRuleChosen}"><sl:badge variant="secondary">Aucune règle</sl:badge></p>
-
-                        <form th:if="${not #lists.isEmpty(ruleCandidates)}"
+                        <form th:if="${not #lists.isEmpty(ruleCandidates) or not #lists.isEmpty(otherRules)}"
                               th:action="@{/inbox/{id}/rule(id=${document.documentId})}" method="post"
                               onchange="this.requestSubmit()">
-                            <sl:radio-group aria-label="Règle" class="flex flex-col gap-2">
-                                <sl:label th:each="candidate : ${ruleCandidates}"
-                                          class="flex items-start gap-2 rounded-md border p-2"
-                                          th:classappend="${candidate.id == chosenRuleId} ? 'border-primary' : ''">
-                                    <sl:radio-group-item name="ruleId" th:value="${candidate.id}"
-                                                          th:checked="${candidate.id == chosenRuleId}"/>
-                                    <div class="flex flex-col min-w-0">
-                                        <span class="font-semibold text-sm" th:text="${candidate.name}">Facture Engie</span>
-                                        <code class="text-xs text-muted-foreground truncate" th:text="${candidate.preview}">
-                                            divers/engie/facture.pdf
-                                        </code>
-                                    </div>
-                                </sl:label>
-                            </sl:radio-group>
+                            <sl:combobox name="ruleId" placeholder="— aucune règle —" show-clear auto-highlight>
+                                <sl:combobox-group th:if="${not #lists.isEmpty(ruleCandidates)}" label="Candidats">
+                                    <sl:combobox-item th:each="candidate : ${ruleCandidates}" th:value="${candidate.id}"
+                                                       th:selected="${candidate.id == chosenRuleId}">
+                                        [[${candidate.name}]]
+                                    </sl:combobox-item>
+                                </sl:combobox-group>
+                                <sl:combobox-separator
+                                        th:if="${not #lists.isEmpty(ruleCandidates) and not #lists.isEmpty(otherRules)}"/>
+                                <sl:combobox-group th:if="${not #lists.isEmpty(otherRules)}" label="Autres">
+                                    <sl:combobox-item th:each="rule : ${otherRules}" th:value="${rule.id}"
+                                                       th:selected="${rule.id == chosenRuleId}">
+                                        [[${rule.name}]]<th:block th:unless="${rule.active}"> (inactif)</th:block>
+                                    </sl:combobox-item>
+                                </sl:combobox-group>
+                            </sl:combobox>
                         </form>
-                        <p th:if="${#lists.isEmpty(ruleCandidates) and !noRuleChosen}" class="text-sm text-muted-foreground">
-                            Aucune règle ne correspond.
+                        <p th:if="${#lists.isEmpty(ruleCandidates) and #lists.isEmpty(otherRules)}"
+                           class="text-sm text-muted-foreground">
+                            Aucune règle définie.
                         </p>
-
-                        <form th:action="@{/inbox/{id}/rule(id=${document.documentId})}" method="post"
-                              class="flex items-center gap-2 mt-2" onchange="this.requestSubmit()">
-                            <sl:native-select name="ruleId">
-                                <option value="">— choisir une autre règle —</option>
-                                <option th:each="rule : ${allRules}" th:value="${rule.id}" th:selected="${rule.id == chosenRuleId}">
-                                    <th:block th:text="${rule.name}">Facture Engie</th:block>
-                                    <th:block th:unless="${rule.active}">(inactif)</th:block>
-                                </option>
-                            </sl:native-select>
-                        </form>
-
-                        <div class="flex items-center flex-wrap gap-2 mt-2">
-                            <form th:action="@{/inbox/{id}/rule/none(id=${document.documentId})}" method="post">
-                                <sl:button type="submit" variant="outline" size="sm">Aucune règle</sl:button>
-                            </form>
-                            <form th:if="${ruleChosenManually}" th:action="@{/inbox/{id}/rule/reset(id=${document.documentId})}"
-                                  method="post">
-                                <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
-                            </form>
-                            <sl:button as="a" th:href="@{/rules/new(typeId=${chosenTypeId},documentId=${document.documentId})}"
-                                       variant="outline" size="sm">
-                                Créer une règle
-                            </sl:button>
-                        </div>
                     </sl:card>
 
                     <!-- Type -->
                     <sl:card th:if="${typeCandidates != null}" class="p-4">
                         <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Type</h3>
 
-                        <form th:if="${not #lists.isEmpty(typeCandidates)}"
+                        <form th:if="${not #lists.isEmpty(typeCandidates) or not #lists.isEmpty(otherActiveTypes)}"
                               th:action="@{/inbox/{id}/type(id=${document.documentId})}" method="post"
                               onchange="this.requestSubmit()">
-                            <sl:radio-group aria-label="Type" class="flex flex-col gap-2">
-                                <sl:label th:each="candidate : ${typeCandidates}"
-                                          class="flex items-start gap-2 rounded-md border p-2"
-                                          th:classappend="${candidate.type.id == chosenTypeId} ? 'border-primary' : ''">
-                                    <sl:radio-group-item name="typeId" th:value="${candidate.type.id}"
-                                                          th:checked="${candidate.type.id == chosenTypeId}"/>
-                                    <div class="flex flex-col min-w-0">
-                                        <span class="font-semibold text-sm" th:text="${candidate.type.name}">Facture</span>
-                                        <span class="text-xs text-muted-foreground">
-                                            mots-clés : <span th:text="${#strings.listJoin(candidate.matchedKeywords, ', ')}">facture</span>
-                                            (mode
-                                            <span th:text="${candidate.type.keywords.mode == T(be.lafargue.paperless.core.definitions.MatchMode).ANY} ? 'un seul suffit' : 'tous requis'">
-                                                un seul suffit
-                                            </span>)
-                                        </span>
-                                    </div>
-                                </sl:label>
-                            </sl:radio-group>
+                            <sl:combobox name="typeId" placeholder="— aucun type —" show-clear auto-highlight>
+                                <sl:combobox-group th:if="${not #lists.isEmpty(typeCandidates)}" label="Candidats">
+                                    <sl:combobox-item th:each="candidate : ${typeCandidates}" th:value="${candidate.type.id}"
+                                                       th:selected="${candidate.type.id == chosenTypeId}">
+                                        [[${candidate.type.name}]]
+                                    </sl:combobox-item>
+                                </sl:combobox-group>
+                                <sl:combobox-separator
+                                        th:if="${not #lists.isEmpty(typeCandidates) and not #lists.isEmpty(otherActiveTypes)}"/>
+                                <sl:combobox-group th:if="${not #lists.isEmpty(otherActiveTypes)}" label="Autres">
+                                    <sl:combobox-item th:each="type : ${otherActiveTypes}" th:value="${type.id}"
+                                                       th:selected="${type.id == chosenTypeId}">
+                                        [[${type.name}]]
+                                    </sl:combobox-item>
+                                </sl:combobox-group>
+                            </sl:combobox>
                         </form>
-                        <p th:if="${#lists.isEmpty(typeCandidates)}" class="text-sm text-muted-foreground">Aucun type détecté.</p>
-
-                        <form th:action="@{/inbox/{id}/type(id=${document.documentId})}" method="post"
-                              class="flex items-center gap-2 mt-2" onchange="this.requestSubmit()">
-                            <sl:native-select name="typeId">
-                                <option value="">— choisir un autre type —</option>
-                                <option th:each="type : ${allActiveTypes}" th:value="${type.id}" th:text="${type.name}"
-                                        th:selected="${type.id == chosenTypeId}">
-                                    Facture
-                                </option>
-                            </sl:native-select>
-                        </form>
-
-                        <form th:if="${typeChosenManually}" th:action="@{/inbox/{id}/type/reset(id=${document.documentId})}"
-                              method="post" class="mt-2">
-                            <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
-                        </form>
+                        <p th:if="${#lists.isEmpty(typeCandidates) and #lists.isEmpty(otherActiveTypes)}"
+                           class="text-sm text-muted-foreground">
+                            Aucun type défini.
+                        </p>
                     </sl:card>
 
                     <!-- Tags -->
@@ -184,36 +162,27 @@
                                 Aucun tag détecté.
                             </p>
 
-                            <form th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
-                                  method="post" class="flex items-center gap-2 mb-2">
-                                <sl:native-select name="tagId">
-                                    <option value="">— choisir un tag —</option>
-                                    <option th:each="tag : ${categoryView.activeTagsOfCategory}" th:value="${tag.id}" th:text="${tag.name}"
-                                            th:selected="${tag.id == categoryView.effectiveTagId}">
-                                        Jean
-                                    </option>
-                                </sl:native-select>
-                                <sl:button type="submit" variant="outline" size="sm">Choisir</sl:button>
+                            <form th:if="${not #lists.isEmpty(categoryView.candidates) or not #lists.isEmpty(categoryView.otherTagsOfCategory)}"
+                                  th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
+                                  method="post" onchange="this.requestSubmit()">
+                                <sl:combobox name="tagId" placeholder="— aucun —" show-clear auto-highlight>
+                                    <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.candidates)}" label="Candidats">
+                                        <sl:combobox-item th:each="candidate : ${categoryView.candidates}"
+                                                           th:value="${candidate.tag.id}"
+                                                           th:selected="${candidate.tag.id == categoryView.effectiveTagId}">
+                                            [[${candidate.tag.name}]]
+                                        </sl:combobox-item>
+                                    </sl:combobox-group>
+                                    <sl:combobox-separator
+                                            th:if="${not #lists.isEmpty(categoryView.candidates) and not #lists.isEmpty(categoryView.otherTagsOfCategory)}"/>
+                                    <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.otherTagsOfCategory)}" label="Autres">
+                                        <sl:combobox-item th:each="tag : ${categoryView.otherTagsOfCategory}" th:value="${tag.id}"
+                                                           th:selected="${tag.id == categoryView.effectiveTagId}">
+                                            [[${tag.name}]]
+                                        </sl:combobox-item>
+                                    </sl:combobox-group>
+                                </sl:combobox>
                             </form>
-
-                            <form th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
-                                  method="post" class="flex items-center gap-2 mb-2">
-                                <sl:input name="value" th:value="${categoryView.effectiveFreeText}"/>
-                                <sl:button type="submit" variant="outline" size="sm">Saisir</sl:button>
-                            </form>
-
-                            <div class="flex items-center flex-wrap gap-2">
-                                <sl:button th:if="${categoryView.effectiveFreeText != null}" as="a"
-                                           th:href="@{/tags/new(categoryId=${categoryView.category.id},value=${categoryView.effectiveFreeText})}"
-                                           variant="outline" size="sm">
-                                    Créer un tag
-                                </sl:button>
-                                <form th:if="${categoryView.chosenManually}"
-                                      th:action="@{/inbox/{id}/tags/{categoryId}/reset(id=${document.documentId},categoryId=${categoryView.category.id})}"
-                                      method="post">
-                                    <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
-                                </form>
-                            </div>
                         </div>
                     </sl:card>
 
@@ -251,23 +220,6 @@
                               method="post">
                             <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
                         </form>
-                    </sl:card>
-
-                    <!-- Résultat -->
-                    <sl:card th:if="${document.supported}" class="p-4">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Résultat</h3>
-                        <p class="font-mono text-sm bg-muted rounded-md p-3 break-all" th:text="${proposedArchivePath}">
-                            divers/a-classer/facture.pdf
-                        </p>
-                        <div class="flex flex-wrap gap-2 mt-3">
-                            <sl:button hx:post="@{/inbox/{id}/validate(id=${document.documentId})}"
-                                       variant="default" size="sm">
-                                Valider
-                            </sl:button>
-                            <sl:button th:attr="commandfor='delete-document'" command="show-modal" variant="destructive" size="sm">
-                                Supprimer
-                            </sl:button>
-                        </div>
                     </sl:card>
                 </div>
             </div>

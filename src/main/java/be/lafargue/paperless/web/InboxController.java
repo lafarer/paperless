@@ -6,12 +6,10 @@ import be.lafargue.paperless.core.dates.DateCandidate;
 import be.lafargue.paperless.core.dates.DateDetector;
 import be.lafargue.paperless.core.dates.DateProposition;
 import be.lafargue.paperless.core.dates.DateResolution;
-import be.lafargue.paperless.core.dates.DateTokens;
 import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
-import be.lafargue.paperless.core.naming.CategoryTokens;
 import be.lafargue.paperless.core.detection.CategoryTagProposition;
 import be.lafargue.paperless.core.detection.RuleCandidate;
 import be.lafargue.paperless.core.detection.RuleDetector;
@@ -25,7 +23,6 @@ import be.lafargue.paperless.core.detection.TypeDetector;
 import be.lafargue.paperless.core.detection.TypeProposition;
 import be.lafargue.paperless.core.detection.TypeResolution;
 import be.lafargue.paperless.core.document.SupportedFormat;
-import be.lafargue.paperless.core.naming.ArchiveNaming;
 import be.lafargue.paperless.core.text.Word;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.extraction.ExtractionQueue;
@@ -122,10 +119,12 @@ public class InboxController {
     }
 
     @PostMapping("/{documentId}/type")
-    public String chooseType(@PathVariable String documentId, @RequestParam String typeId) {
+    public String chooseType(@PathVariable String documentId, @RequestParam(required = false) String typeId) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
-        analysisStore.save(analysis.withChosenTypeId(typeId));
+        analysisStore.save((typeId == null || typeId.isBlank())
+                ? analysis.withChosenTypeId(null)
+                : analysis.withChosenTypeId(typeId));
         return "redirect:/inbox/" + documentId;
     }
 
@@ -143,7 +142,13 @@ public class InboxController {
                              @RequestParam(required = false) String value) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
-        TagChoice choice = (tagId != null && !tagId.isBlank()) ? TagChoice.ofTag(tagId) : TagChoice.ofFreeText(value);
+        boolean tagIdBlank = tagId == null || tagId.isBlank();
+        boolean valueBlank = value == null || value.isBlank();
+        if (tagIdBlank && valueBlank) {
+            analysisStore.save(analysis.withTagChoiceReset(categoryId));
+            return "redirect:/inbox/" + documentId;
+        }
+        TagChoice choice = tagIdBlank ? TagChoice.ofFreeText(value) : TagChoice.ofTag(tagId);
         analysisStore.save(analysis.withTagChoice(categoryId, choice));
         return "redirect:/inbox/" + documentId;
     }
@@ -177,9 +182,13 @@ public class InboxController {
     }
 
     @PostMapping("/{documentId}/rule")
-    public String chooseRule(@PathVariable String documentId, @RequestParam String ruleId) {
+    public String chooseRule(@PathVariable String documentId, @RequestParam(required = false) String ruleId) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        if (ruleId == null || ruleId.isBlank()) {
+            analysisStore.save(analysis.withRuleChoiceReset());
+            return "redirect:/inbox/" + documentId;
+        }
         List<Type> allTypes = definitionsStore.current().types();
         List<Type> activeTypes = allTypes.stream().filter(Type::active).toList();
         List<String> words = analysis.extractedText().words().stream().map(Word::normalized).toList();
@@ -288,22 +297,22 @@ public class InboxController {
     private void populateTypeSection(Model model, InboxDocument document) {
         analysisStore.find(document.contentHash())
                 .filter(analysis -> analysis.status() == AnalysisStatus.EXTRACTED)
-                .ifPresent(analysis -> populateTypeAndRuleSections(model, document, analysis));
+                .ifPresent(analysis -> populateTypeAndRuleSections(model, analysis));
     }
 
-    private void populateTypeAndRuleSections(Model model, InboxDocument document, StoredAnalysis analysis) {
+    private void populateTypeAndRuleSections(Model model, StoredAnalysis analysis) {
         List<String> words = analysis.extractedText().words().stream().map(Word::normalized).toList();
         List<Type> activeTypes = definitionsStore.current().types().stream().filter(Type::active).toList();
         TypeProposition typeProposition = TypeDetector.detect(words, activeTypes);
         String effectiveTypeId = TypeResolution.effectiveTypeId(words, activeTypes, analysis.chosenTypeId());
+        Set<String> candidateTypeIds = typeProposition.candidates().stream()
+                .map(candidate -> candidate.type().id()).collect(Collectors.toSet());
         model.addAttribute("typeCandidates", typeProposition.candidates());
-        model.addAttribute("allActiveTypes", activeTypes);
+        model.addAttribute("otherActiveTypes",
+                activeTypes.stream().filter(type -> !candidateTypeIds.contains(type.id())).toList());
         model.addAttribute("chosenTypeId", effectiveTypeId);
-        model.addAttribute("typeChosenManually", analysis.chosenTypeId() != null);
 
         List<Type> allTypes = definitionsStore.current().types();
-        Optional<Type> effectiveType = effectiveTypeId == null ? Optional.empty()
-                : allTypes.stream().filter(type -> type.id().equals(effectiveTypeId)).findFirst();
 
         List<Category> activeCategories = definitionsStore.current().categories().stream()
                 .filter(Category::active).toList();
@@ -320,8 +329,14 @@ public class InboxController {
             List<Tag> activeTagsOfCategory = activeTags.stream()
                     .filter(tag -> tag.categoryId().equals(categoryId))
                     .toList();
+            Set<String> candidateTagIds = proposition.candidates().stream()
+                    .map(candidate -> candidate.tag().id()).collect(Collectors.toSet());
+            List<Tag> otherTagsOfCategory = activeTagsOfCategory.stream()
+                    .filter(tag -> !candidateTagIds.contains(tag.id()))
+                    .toList();
             tagCategoryViews.add(new TagCategoryView(proposition.category(), proposition.candidates(),
-                    activeTagsOfCategory, effective.tagId(), effective.freeText(), chosen.isPresent()));
+                    activeTagsOfCategory, otherTagsOfCategory, effective.tagId(), effective.freeText(),
+                    chosen.isPresent()));
         }
         model.addAttribute("tagCategories", tagCategoryViews);
 
@@ -347,28 +362,15 @@ public class InboxController {
         model.addAttribute("effectiveDate", effectiveDate);
         model.addAttribute("dateChosenManually", analysis.chosenDate() != null);
 
-        String fileName = document.fileName();
-        int dot = fileName.lastIndexOf('.');
-        String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
-        String extension = dot > 0 ? fileName.substring(dot + 1) : "";
-        Map<String, String> tokens = new HashMap<>();
-        if (effectiveTypeId != null) {
-            tokens.put("type", effectiveTypeId);
-        }
-        tokens.putAll(DateTokens.tokensFor(effectiveDate != null ? effectiveDate.date() : null));
-        tokens.putAll(CategoryTokens.tokensFor(activeCategories, activeTags, effectiveTagChoices));
-        String typeFileNameTemplate = effectiveType.map(Type::fileNameTemplate).orElse(null);
         List<RuleCandidateView> candidateViews = ruleProposition.candidates().stream()
                 .map(RuleCandidate::rule)
-                .map(rule -> new RuleCandidateView(rule.id(), rule.name(),
-                        resolvePreview(rule, typeFileNameTemplate, tokens, stem, extension)))
+                .map(rule -> new RuleCandidateView(rule.id(), rule.name()))
                 .toList();
 
+        Set<String> candidateRuleIds = candidateViews.stream().map(RuleCandidateView::id).collect(Collectors.toSet());
         model.addAttribute("ruleCandidates", candidateViews);
-        model.addAttribute("allRules", allRules);
+        model.addAttribute("otherRules", allRules.stream().filter(rule -> !candidateRuleIds.contains(rule.id())).toList());
         model.addAttribute("chosenRuleId", effectiveRuleId);
-        model.addAttribute("noRuleChosen", analysis.noRuleChosen());
-        model.addAttribute("ruleChosenManually", analysis.chosenRuleId() != null || analysis.noRuleChosen());
     }
 
     private Set<String> resolvedCategoryIds(List<String> words, StoredAnalysis analysis) {
@@ -383,19 +385,11 @@ public class InboxController {
     }
 
     public record TagCategoryView(Category category, List<TagCandidate> candidates, List<Tag> activeTagsOfCategory,
-                                   String effectiveTagId, String effectiveFreeText, boolean chosenManually) {
+                                   List<Tag> otherTagsOfCategory, String effectiveTagId, String effectiveFreeText,
+                                   boolean chosenManually) {
     }
 
-    private static String resolvePreview(Rule rule, String typeFileNameTemplate, Map<String, String> tokens,
-                                          String stem, String extension) {
-        String path = ArchiveNaming.resolvePath(rule.path(), tokens);
-        String template = ArchiveNaming.resolveFileNameTemplate(rule.fileNameTemplate(), typeFileNameTemplate);
-        String name = ArchiveNaming.resolveBaseName(template, tokens, stem);
-        String fileName = extension.isEmpty() ? name : name + "." + extension;
-        return (path.isBlank() ? "divers/a-classer" : path) + "/" + fileName;
-    }
-
-    public record RuleCandidateView(String id, String name, String preview) {
+    public record RuleCandidateView(String id, String name) {
     }
 
     private InboxDocument findOrThrow(String documentId) {

@@ -75,8 +75,16 @@ public class TagsController {
         return saveAndRedirect(form, bindingResult, model, "/tags/" + id);
     }
 
+    @PostMapping("/{id}/toggle-active")
+    public String toggleActive(@PathVariable String id) throws IOException {
+        Tag tag = findOrThrow(id);
+        definitionsStore.saveTag(tag.id(), tag.name(), tag.description(), tag.categoryId(),
+                tag.searchValues().keywords(), tag.searchValues().mode(), !tag.active());
+        return "redirect:/tags";
+    }
+
     private String saveAndRedirect(TagForm form, BindingResult bindingResult, Model model, String formAction) {
-        List<String> searchValues = splitLines(form.getSearchValuesText());
+        List<String> searchValues = splitValues(form.getSearchValuesText());
         if (form.getName() == null || form.getName().isBlank()) {
             bindingResult.rejectValue("name", "required", "Le nom est obligatoire.");
         }
@@ -116,11 +124,11 @@ public class TagsController {
         model.addAttribute("matchModes", MatchMode.values());
     }
 
-    private static List<String> splitLines(String text) {
+    private static List<String> splitValues(String text) {
         if (text == null) {
             return List.of();
         }
-        return Arrays.stream(text.split("\\R")).map(String::trim).filter(line -> !line.isEmpty()).toList();
+        return Arrays.stream(text.split(",")).map(String::trim).filter(part -> !part.isEmpty()).toList();
     }
 
     @ExceptionHandler(TagNotFoundException.class)

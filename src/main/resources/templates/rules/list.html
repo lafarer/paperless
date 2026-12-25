@@ -18,36 +18,82 @@
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
+            <sl:alert variant="info" class="mb-4">
+                <sl:icon name="info"/>
+                <sl:alert-description>
+                    Où ranger un document selon son type et les catégories détectées : chemin et nom
+                    de fichier.
+                </sl:alert-description>
+            </sl:alert>
+
             <sl:table id="rules-table">
                 <thead>
                 <tr>
-                    <th>Nom</th>
+                    <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
+                    <th>Règle</th>
                     <th>Types</th>
                     <th>Chemin</th>
-                    <th>Actif</th>
-                    <th></th>
+                    <th>Catégories</th>
+                    <th><span class="sl-sr-only">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="rule : ${rules}">
-                    <td th:text="${rule.name}">Fiches de paie Acme</td>
-                    <td th:text="${#strings.listJoin(rule.typeIds, ', ')}">fiche-de-paie</td>
-                    <td th:text="${rule.path}">personnes/acme</td>
+                <tr th:each="rule : ${rules}" class="row-clickable"
+                    th:attr="data-href=@{/rules/{id}/edit(id=${rule.id})}">
                     <td>
-                        <sl:badge th:if="${rule.active}" variant="success">actif</sl:badge>
-                        <sl:badge th:unless="${rule.active}" variant="secondary">inactif</sl:badge>
+                        <sl:icon th:name="${rule.active ? 'circle-check' : 'circle-dashed'}"
+                                 th:style="|color:${rule.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
+                                 th:aria-label="${rule.active ? 'actif' : 'inactif'}"/>
                     </td>
                     <td>
-                        <sl:button as="a" th:href="@{/rules/{id}/edit(id=${rule.id})}" variant="outline" size="sm">
-                            Modifier
-                        </sl:button>
+                        <strong th:text="${rule.name}">Fiches de paie Acme</strong>
+                    </td>
+                    <td th:text="${typeNamesByRule.get(rule.id)}">Fiche de paie</td>
+                    <td class="font-mono text-xs text-muted-foreground" th:text="${rule.path}">personnes/acme</td>
+                    <td>
+                        <div class="flex flex-wrap gap-1">
+                            <span th:each="category : ${effectiveCategoriesByRule.get(rule.id)}">
+                                <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
+                            </span>
+                        </div>
+                    </td>
+                    <td data-align="end">
+                        <form th:id="|rule-${rule.id}-toggle-active|" method="post"
+                              th:action="@{/rules/{id}/toggle-active(id=${rule.id})}"></form>
+                        <sl:dropdown-menu th:id="|rule-${rule.id}-actions|">
+                            <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
+                                                       th:aria-label="|Actions pour ${rule.name}|">
+                                <sl:icon name="ellipsis"/>
+                            </sl:dropdown-menu-trigger>
+                            <sl:dropdown-menu-content align="end">
+                                <sl:dropdown-menu-item as="a" th:href="@{/rules/{id}/edit(id=${rule.id})}">
+                                    <sl:icon name="pencil"/>Modifier
+                                </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item type="submit" th:attr="form=|rule-${rule.id}-toggle-active|">
+                                    <sl:icon th:name="${rule.active ? 'circle-dashed' : 'circle-check'}"/>
+                                    <span th:text="${rule.active ? 'Désactiver' : 'Activer'}">Désactiver</span>
+                                </sl:dropdown-menu-item>
+                            </sl:dropdown-menu-content>
+                        </sl:dropdown-menu>
                     </td>
                 </tr>
-                <sl:table-empty colspan="5" th:if="${#lists.isEmpty(rules)}"/>
+                <sl:table-empty colspan="6" th:if="${#lists.isEmpty(rules)}"/>
                 </tbody>
             </sl:table>
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>
+
+<script th:inline="javascript">
+    document.querySelectorAll('tr[data-href]').forEach(function (row) {
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', function (event) {
+            if (event.target.closest('a, button')) {
+                return;
+            }
+            window.location.href = row.getAttribute('data-href');
+        });
+    });
+</script>
 </body>
 </html>

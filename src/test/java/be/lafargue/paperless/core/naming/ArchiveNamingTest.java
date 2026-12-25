@@ -31,7 +31,7 @@ class ArchiveNamingTest {
 
     @Test
     void allPartsPresentAreJoinedInOrder() {
-        assertThat(ArchiveNaming.resolveBaseName(ArchiveNaming.DEFAULT_NAME_TEMPLATE,
+        assertThat(ArchiveNaming.resolveBaseName("{date}_{type}_{emetteur}",
                 Map.of("date", "2026-10-15", "type", "Facture", "emetteur", "Engie"), "repli"))
                 .isEqualTo("2026-10-15_facture_engie");
     }

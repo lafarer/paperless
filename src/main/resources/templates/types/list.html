@@ -18,10 +18,17 @@
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
+            <sl:alert variant="info" class="mb-4">
+                <sl:icon name="info"/>
+                <sl:alert-description>
+                    Ce qu'est le document, d'après sa forme. Détection par mots-clés sur le texte normalisé.
+                </sl:alert-description>
+            </sl:alert>
+
             <sl:table id="types-table">
                 <thead>
                 <tr>
-                    <th><span class="sl-sr-only">État</span></th>
+                    <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
                     <th>Type</th>
                     <th>Nom de fichier</th>
                     <th>Mode</th>

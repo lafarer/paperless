@@ -1,6 +1,7 @@
 package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.core.definitions.Category;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.definitions.CategoryNotFoundException;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateCategoryIdException;
@@ -14,10 +15,13 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/categories")
@@ -32,6 +36,7 @@ public class CategoriesController {
     @GetMapping
     public String list(Model model) {
         model.addAttribute("categories", definitionsStore.current().categories());
+        model.addAttribute("tagNamesByCategory", tagNamesByCategory());
         return "categories/list";
     }
 
@@ -82,11 +87,35 @@ public class CategoriesController {
         return "redirect:/categories";
     }
 
+    @GetMapping("/slug-preview")
+    public String slugPreview(@RequestParam(required = false) String name, Model model) {
+        CategoryForm form = new CategoryForm();
+        form.setName(name);
+        model.addAttribute("form", form);
+        return "categories/form :: nameTokenContent";
+    }
+
+    @PostMapping("/{id}/toggle-active")
+    public String toggleActive(@PathVariable String id) throws IOException {
+        Category category = findOrThrow(id);
+        definitionsStore.saveCategory(category.id(), category.name(), category.description(), category.color(),
+                !category.active());
+        return "redirect:/categories";
+    }
+
     private Category findOrThrow(String id) {
         return definitionsStore.current().categories().stream()
                 .filter(category -> category.id().equals(id))
                 .findFirst()
                 .orElseThrow(() -> new CategoryNotFoundException(id));
+    }
+
+    private Map<String, String> tagNamesByCategory() {
+        return definitionsStore.current().categories().stream()
+                .collect(Collectors.toMap(Category::id, category -> definitionsStore.current().tags().stream()
+                        .filter(tag -> tag.categoryId().equals(category.id()))
+                        .map(Tag::name)
+                        .collect(Collectors.joining(", "))));
     }
 
     private static void populateFormModel(Model model, String formAction) {
