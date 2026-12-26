@@ -16,10 +16,10 @@
             <h1 class="text-base font-semibold truncate" th:text="${document.fileName}">facture.pdf</h1>
             <sl:slot name="end">
                 <sl:button as="a" th:if="${previousDocumentId != null}"
-                           th:href="@{/inbox/{id}(id=${previousDocumentId},filter=${filter})}"
+                           th:href="@{/inbox/{id}(id=${previousDocumentId},filter=${filter},tab=${tab})}"
                            variant="ghost" size="sm">&larr; [[#{document.previous}]]</sl:button>
                 <sl:button as="a" th:if="${nextDocumentId != null}"
-                           th:href="@{/inbox/{id}(id=${nextDocumentId},filter=${filter})}"
+                           th:href="@{/inbox/{id}(id=${nextDocumentId},filter=${filter},tab=${tab})}"
                            variant="ghost" size="sm">[[#{document.next}]] &rarr;</sl:button>
             </sl:slot>
         </sl:site-header>
@@ -31,7 +31,7 @@
                 <sl:badge th:if="${document.extractionStatus == 'extrait'}" variant="success" th:text="#{status.extracted}">extrait</sl:badge>
                 <th:block th:if="${document.extractionStatus == 'erreur'}">
                     <sl:badge variant="destructive" th:text="${document.extractionErrorMessage}">erreur</sl:badge>
-                    <form th:action="@{/inbox/{id}/reanalyze(id=${document.documentId})}" method="post" style="display:inline;">
+                    <form th:action="@{/inbox/{id}/reanalyze(id=${document.documentId},tab=${tab})}" method="post" style="display:inline;">
                         <sl:button type="submit" variant="outline" size="sm" th:text="#{document.reanalyze}">Ré-analyser</sl:button>
                     </form>
                 </th:block>
@@ -53,7 +53,7 @@
                         </sl:empty-header>
                     </sl:empty>
 
-                    <sl:tabs th:if="${document.supported}" id="preview-tabs" active="preview">
+                    <sl:tabs th:if="${document.supported}" id="preview-tabs" th:active="${tab}">
                         <sl:tabs-list>
                             <sl:tabs-trigger tab="preview" th:text="#{document.tab.preview}">Aperçu</sl:tabs-trigger>
                             <sl:tabs-trigger tab="text" th:text="#{document.tab.extractedText}">Texte extrait</sl:tabs-trigger>
@@ -74,7 +74,7 @@
                                      th:attr="data-color-key=${rect.colorKey}"
                                      th:style="|position:absolute; left:${rect.x0*100}%; top:${rect.y0*100}%; width:${(rect.x1-rect.x0)*100}%; height:${(rect.y1-rect.y0)*100}%; background:${rect.color}; opacity:0.35; border-radius:2px;|">
                                     <form th:if="${rect.clickValue != null}"
-                                          th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
+                                          th:action="@{/inbox/{id}/date(id=${document.documentId},tab=${tab})}" method="post"
                                           style="width:100%; height:100%; margin:0;">
                                         <input type="hidden" name="choice" th:value="${rect.clickValue}"/>
                                         <button type="submit" th:title="#{document.selectThisDate}"
@@ -101,7 +101,7 @@
                                     ><th:block th:each="word, wordStat : ${page.words}"
                                     ><th:block th:unless="${wordStat.first}"> </th:block
                                     ><th:block th:if="${word.clickValue != null}"
-                                    ><form th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post" style="display:inline;"
+                                    ><form th:action="@{/inbox/{id}/date(id=${document.documentId},tab=${tab})}" method="post" style="display:inline;"
                                     ><input type="hidden" name="choice" th:value="${word.clickValue}"/><button type="submit" class="text-highlight"
                                             th:attr="data-color-key=${word.colorKey},data-highlight-color=${word.color}"
                                             th:style="|background-color:${word.color}; opacity:0.35; border-radius:2px; border:none; padding:0; margin:0; font:inherit; cursor:pointer;|"
@@ -143,7 +143,7 @@
                             </sl:alert-description>
                         </sl:alert>
                         <div class="flex flex-wrap gap-2 mt-3">
-                            <sl:button hx:post="@{/inbox/{id}/validate(id=${document.documentId},filter=${filter})}"
+                            <sl:button hx:post="@{/inbox/{id}/validate(id=${document.documentId},filter=${filter},tab=${tab})}"
                                        variant="default" size="sm" th:text="#{document.validate}">
                                 Valider
                             </sl:button>
@@ -160,7 +160,7 @@
                                 <sl:label for="rule-combobox" style="min-width:4.5rem;" th:text="#{document.rule.label}">Règle</sl:label>
 
                                 <form th:if="${not #lists.isEmpty(ruleCandidates) or not #lists.isEmpty(otherRules)}"
-                                      th:action="@{/inbox/{id}/rule(id=${document.documentId})}" method="post"
+                                      th:action="@{/inbox/{id}/rule(id=${document.documentId},tab=${tab})}" method="post"
                                       onchange="this.requestSubmit()" class="flex-1 min-w-0">
                                     <sl:combobox id="rule-combobox" name="ruleId" th:placeholder="#{document.rule.placeholder}"
                                                  show-clear auto-highlight>
@@ -190,7 +190,7 @@
                                 <sl:label for="type-combobox" style="min-width:4.5rem;" th:text="#{document.type.label}">Type</sl:label>
 
                                 <form th:if="${not #lists.isEmpty(typeCandidates) or not #lists.isEmpty(otherActiveTypes)}"
-                                      th:action="@{/inbox/{id}/type(id=${document.documentId})}" method="post"
+                                      th:action="@{/inbox/{id}/type(id=${document.documentId},tab=${tab})}" method="post"
                                       onchange="this.requestSubmit()" style="display:contents;">
                                     <sl:combobox id="type-combobox" name="typeId" th:placeholder="#{document.type.placeholder}"
                                                  class="flex-1 min-w-0" show-clear auto-highlight>
@@ -226,7 +226,7 @@
                                           th:text="${categoryView.category.name}">Tag</sl:label>
 
                                 <form th:if="${not #lists.isEmpty(categoryView.candidates) or not #lists.isEmpty(categoryView.otherTagsOfCategory)}"
-                                      th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
+                                      th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id},tab=${tab})}"
                                       method="post" onchange="this.requestSubmit()" style="display:contents;">
                                     <sl:combobox th:id="|tag-combobox-${categoryView.category.id}|" name="tagId"
                                                  class="flex-1 min-w-0"
@@ -269,7 +269,7 @@
                             <sl:label for="date-combobox" style="min-width:4.5rem;" th:text="#{common.date}">Date</sl:label>
 
                             <form th:if="${not #lists.isEmpty(dateCandidateOptions) or manualDateOption != null}"
-                                  th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
+                                  th:action="@{/inbox/{id}/date(id=${document.documentId},tab=${tab})}" method="post"
                                   onchange="this.requestSubmit()" style="display:contents;">
                                 <sl:combobox id="date-combobox" name="choice" class="flex-1 min-w-0"
                                              th:placeholder="#{document.date.placeholder}" show-clear auto-highlight>
@@ -298,7 +298,7 @@
                                 <sl:icon name="eye-off" class="eye-off-icon"/>
                             </sl:toggle>
 
-                            <form th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
+                            <form th:action="@{/inbox/{id}/date(id=${document.documentId},tab=${tab})}" method="post"
                                   class="flex items-center gap-2">
                                 <sl:input type="date" name="choice" style="width:9.5rem;"/>
                                 <sl:button type="submit" variant="outline" size="sm" th:text="#{document.addDate}">Ajouter</sl:button>
@@ -374,6 +374,36 @@
             }
         });
     })();
+
+    // Onglet Aperçu/Texte extrait choisi : le serveur rend déjà le bon onglet actif à partir du
+    // paramètre ?tab=... de l'URL (voir InboxController#document, même mécanisme que ?filter=...).
+    // Mais changer d'onglet ici se fait sans rechargement (Alpine, côté sl:tabs) : sans ce script,
+    // la *prochaine* navigation (Précédent/Suivant, clic sur une date, Valider...) repartirait
+    // avec l'ancien ?tab= figé au chargement de la page. On ne pilote jamais sl:tabs lui-même
+    // (ça ne marchait pas de façon fiable) : on se contente de lire, après coup, l'onglet qu'il a
+    // déjà basculé tout seul, et de répercuter ce choix sur tous les liens/formulaires/attributs
+    // htmx de la page pour la prochaine fois.
+    (function () {
+        function withTab(url, tab) {
+            const u = new URL(url, window.location.origin);
+            u.searchParams.set("tab", tab);
+            return u.pathname + u.search;
+        }
+
+        function syncTabParam(tab) {
+            document.querySelectorAll('a[href*="/inbox/"]')
+                    .forEach(a => a.setAttribute("href", withTab(a.getAttribute("href"), tab)));
+            document.querySelectorAll('form[action*="/inbox/"]')
+                    .forEach(f => f.setAttribute("action", withTab(f.getAttribute("action"), tab)));
+            document.querySelectorAll('[hx-post*="/inbox/"]')
+                    .forEach(el => el.setAttribute("hx-post", withTab(el.getAttribute("hx-post"), tab)));
+            document.querySelectorAll('[hx-delete*="/inbox/"]')
+                    .forEach(el => el.setAttribute("hx-delete", withTab(el.getAttribute("hx-delete"), tab)));
+        }
+
+        document.getElementById("preview-tabs-preview-trigger")?.addEventListener("click", () => syncTabParam("preview"));
+        document.getElementById("preview-tabs-text-trigger")?.addEventListener("click", () => syncTabParam("text"));
+    })();
 </script>
 
 <sl:alert-dialog id="delete-document" size="sm">
@@ -388,7 +418,7 @@
     </sl:alert-dialog-header>
     <sl:alert-dialog-footer>
         <sl:alert-dialog-cancel/>
-        <sl:button variant="destructive" hx:delete="@{/inbox/{id}(id=${document.documentId},filter=${filter})}" th:text="#{common.delete}">
+        <sl:button variant="destructive" hx:delete="@{/inbox/{id}(id=${document.documentId},filter=${filter},tab=${tab})}" th:text="#{common.delete}">
             Supprimer
         </sl:button>
     </sl:alert-dialog-footer>

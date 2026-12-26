@@ -143,10 +143,12 @@ public class InboxController {
     @GetMapping("/{documentId}")
     public String document(@PathVariable String documentId,
                             @RequestParam(defaultValue = "all") String filter,
+                            @RequestParam(defaultValue = "preview") String tab,
                             Model model) {
         InboxDocument found = findOrThrow(documentId);
         model.addAttribute("document", InboxDocumentView.of(found, analysisStore, extractionQueue));
         model.addAttribute("filter", filter);
+        model.addAttribute("tab", tab);
         List<String> ids = filteredDocumentIds(buildSnapshot(), filter);
         int index = ids.indexOf(documentId);
         model.addAttribute("previousDocumentId", index > 0 ? ids.get(index - 1) : null);
@@ -161,46 +163,49 @@ public class InboxController {
     }
 
     @PostMapping("/{documentId}/type")
-    public String chooseType(@PathVariable String documentId, @RequestParam(required = false) String typeId) {
+    public String chooseType(@PathVariable String documentId, @RequestParam(required = false) String typeId,
+                              @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save((typeId == null || typeId.isBlank())
                 ? analysis.withChosenTypeId(null)
                 : analysis.withChosenTypeId(typeId));
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     @PostMapping("/{documentId}/type/reset")
-    public String resetTypeChoice(@PathVariable String documentId) {
+    public String resetTypeChoice(@PathVariable String documentId, @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save(analysis.withChosenTypeId(null));
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     @PostMapping("/{documentId}/tags/{categoryId}")
     public String chooseTag(@PathVariable String documentId, @PathVariable String categoryId,
                              @RequestParam(required = false) String tagId,
-                             @RequestParam(required = false) String value) {
+                             @RequestParam(required = false) String value,
+                             @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         boolean tagIdBlank = tagId == null || tagId.isBlank();
         boolean valueBlank = value == null || value.isBlank();
         if (tagIdBlank && valueBlank) {
             analysisStore.save(analysis.withTagChoiceReset(categoryId));
-            return "redirect:/inbox/" + documentId;
+            return "redirect:/inbox/" + documentId + tabQuery(tab);
         }
         TagChoice choice = tagIdBlank ? TagChoice.ofFreeText(value) : TagChoice.ofTag(tagId);
         analysisStore.save(analysis.withTagChoice(categoryId, choice));
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     @PostMapping("/{documentId}/tags/{categoryId}/reset")
-    public String resetTagChoice(@PathVariable String documentId, @PathVariable String categoryId) {
+    public String resetTagChoice(@PathVariable String documentId, @PathVariable String categoryId,
+                                  @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save(analysis.withTagChoiceReset(categoryId));
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     /**
@@ -211,36 +216,38 @@ public class InboxController {
      * qu'il reste reconnaissable après ce choix (analyse §5.4).
      */
     @PostMapping("/{documentId}/date")
-    public String chooseDate(@PathVariable String documentId, @RequestParam(required = false) String choice) {
+    public String chooseDate(@PathVariable String documentId, @RequestParam(required = false) String choice,
+                              @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         if (choice == null || choice.isBlank()) {
             analysisStore.save(analysis.withDateChoiceReset());
-            return "redirect:/inbox/" + documentId;
+            return "redirect:/inbox/" + documentId + tabQuery(tab);
         }
         int separator = choice.indexOf('~');
         LocalDate date = LocalDate.parse(separator < 0 ? choice : choice.substring(0, separator));
         String label = separator < 0 ? null
                 : URLDecoder.decode(choice.substring(separator + 1), StandardCharsets.UTF_8);
         analysisStore.save(analysis.withChosenDate(date, label));
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     @PostMapping("/{documentId}/date/reset")
-    public String resetDateChoice(@PathVariable String documentId) {
+    public String resetDateChoice(@PathVariable String documentId, @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save(analysis.withDateChoiceReset());
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     @PostMapping("/{documentId}/rule")
-    public String chooseRule(@PathVariable String documentId, @RequestParam(required = false) String ruleId) {
+    public String chooseRule(@PathVariable String documentId, @RequestParam(required = false) String ruleId,
+                              @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         if (ruleId == null || ruleId.isBlank()) {
             analysisStore.save(analysis.withRuleChoiceReset());
-            return "redirect:/inbox/" + documentId;
+            return "redirect:/inbox/" + documentId + tabQuery(tab);
         }
         List<Type> allTypes = definitionsStore.current().types();
         List<Type> activeTypes = allTypes.stream().filter(Type::active).toList();
@@ -253,23 +260,23 @@ public class InboxController {
         boolean isFreeChoice = proposition.candidates().stream()
                 .noneMatch(candidate -> candidate.rule().id().equals(ruleId));
         analysisStore.save(analysis.withChosenRuleId(ruleId, isFreeChoice));
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     @PostMapping("/{documentId}/rule/none")
-    public String chooseNoRule(@PathVariable String documentId) {
+    public String chooseNoRule(@PathVariable String documentId, @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save(analysis.withNoRuleChosen());
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     @PostMapping("/{documentId}/rule/reset")
-    public String resetRuleChoice(@PathVariable String documentId) {
+    public String resetRuleChoice(@PathVariable String documentId, @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         analysisStore.save(analysis.withRuleChoiceReset());
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     @GetMapping("/{documentId}/content")
@@ -306,6 +313,7 @@ public class InboxController {
     @DeleteMapping("/{documentId}")
     public String delete(@PathVariable String documentId,
                           @RequestParam(defaultValue = "all") String filter,
+                          @RequestParam(defaultValue = "preview") String tab,
                           @RequestHeader(value = "HX-Target", required = false) String hxTarget,
                           HttpServletResponse response,
                           Model model) throws IOException {
@@ -319,8 +327,8 @@ public class InboxController {
 
         if (!"inbox-list".equals(hxTarget)) {
             response.setHeader("HX-Redirect", nextDocumentId != null
-                    ? "/inbox/" + nextDocumentId + filterQuery(filter)
-                    : "/inbox" + filterQuery(filter));
+                    ? "/inbox/" + nextDocumentId + redirectQuery(filter, tab)
+                    : "/inbox" + redirectQuery(filter, tab));
         }
         populateList(model, filter);
         return "inbox/documents :: list";
@@ -329,6 +337,7 @@ public class InboxController {
     @PostMapping("/{documentId}/validate")
     public String validate(@PathVariable String documentId,
                             @RequestParam(defaultValue = "all") String filter,
+                            @RequestParam(defaultValue = "preview") String tab,
                             @RequestHeader(value = "HX-Target", required = false) String hxTarget,
                             HttpServletResponse response,
                             Model model) throws IOException {
@@ -344,8 +353,8 @@ public class InboxController {
 
         if (!"inbox-list".equals(hxTarget)) {
             response.setHeader("HX-Redirect", nextDocumentId != null
-                    ? "/inbox/" + nextDocumentId + filterQuery(filter)
-                    : "/inbox" + filterQuery(filter));
+                    ? "/inbox/" + nextDocumentId + redirectQuery(filter, tab)
+                    : "/inbox" + redirectQuery(filter, tab));
         }
         populateList(model, filter);
         return "inbox/documents :: list";
@@ -359,13 +368,13 @@ public class InboxController {
     }
 
     @PostMapping("/{documentId}/reanalyze")
-    public String reanalyze(@PathVariable String documentId) {
+    public String reanalyze(@PathVariable String documentId, @RequestParam(defaultValue = "preview") String tab) {
         InboxDocument document = findOrThrow(documentId);
 
         analysisStore.delete(document.contentHash());
         extractionQueue.submit(document.contentHash(), () -> extractionTask.run(document));
 
-        return "redirect:/inbox/" + documentId;
+        return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
     private static String toDisplayPath(Path relativePath) {
@@ -653,9 +662,19 @@ public class InboxController {
         return (index >= 0 && index < ids.size() - 1) ? ids.get(index + 1) : null;
     }
 
-    private static String filterQuery(String filter) {
-        return (filter == null || filter.equals("all")) ? ""
-                : "?filter=" + URLEncoder.encode(filter, StandardCharsets.UTF_8);
+    private static String redirectQuery(String filter, String tab) {
+        List<String> params = new ArrayList<>();
+        if (filter != null && !filter.equals("all")) {
+            params.add("filter=" + URLEncoder.encode(filter, StandardCharsets.UTF_8));
+        }
+        if (tab != null && !tab.equals("preview")) {
+            params.add("tab=" + URLEncoder.encode(tab, StandardCharsets.UTF_8));
+        }
+        return params.isEmpty() ? "" : "?" + String.join("&", params);
+    }
+
+    private static String tabQuery(String tab) {
+        return redirectQuery("all", tab);
     }
 
     private void populateList(Model model, String filter) {
