@@ -108,6 +108,53 @@ class DateDetectorTest {
                 .isEqualTo(new DateCandidate(LocalDate.of(2023, 4, 17), "Echeance"));
     }
 
+    @Test
+    void highlightsCarryOneRectPerWordOfTheMatchedSpan() {
+        ExtractedText text = singlePage(
+                word("Date:", 0.10, 0.00, 0.20, 0.02),
+                word("17/04/2023", 0.25, 0.00, 0.40, 0.02));
+
+        DateProposition proposition = DateDetector.detect(text, null, TODAY);
+
+        assertThat(proposition.highlights()).containsExactly(
+                new DateHighlight(LocalDate.of(2023, 4, 17), "Date", 1, new NormalizedRect(0.25, 0.00, 0.40, 0.02)));
+    }
+
+    @Test
+    void highlightsCoverEveryWordOfAMultiTokenSpan() {
+        ExtractedText text = singlePage(
+                word("Le", 0.05, 0.00, 0.09, 0.02),
+                word("17", 0.10, 0.00, 0.14, 0.02),
+                word("avril", 0.15, 0.00, 0.25, 0.02),
+                word("2023", 0.26, 0.00, 0.34, 0.02));
+
+        DateProposition proposition = DateDetector.detect(text, null, TODAY);
+
+        assertThat(proposition.highlights()).containsExactly(
+                new DateHighlight(LocalDate.of(2023, 4, 17), "Le", 1, new NormalizedRect(0.10, 0.00, 0.14, 0.02)),
+                new DateHighlight(LocalDate.of(2023, 4, 17), "Le", 1, new NormalizedRect(0.15, 0.00, 0.25, 0.02)),
+                new DateHighlight(LocalDate.of(2023, 4, 17), "Le", 1, new NormalizedRect(0.26, 0.00, 0.34, 0.02)));
+    }
+
+    @Test
+    void identicalDateFoundOnTwoPagesHighlightsBothOccurrences() {
+        ExtractedText text = new ExtractedText(List.of(
+                new Page(1, false, List.of(
+                        word("Date:", 0.10, 0.00, 0.20, 0.02),
+                        word("17/04/2023", 0.25, 0.00, 0.40, 0.02))),
+                new Page(2, false, List.of(
+                        word("Date:", 0.10, 0.00, 0.20, 0.02),
+                        word("17/04/2023", 0.25, 0.00, 0.40, 0.02)))));
+
+        DateProposition proposition = DateDetector.detect(text, null, TODAY);
+
+        assertThat(proposition.candidates())
+                .containsExactly(new DateCandidate(LocalDate.of(2023, 4, 17), "Date"));
+        assertThat(proposition.highlights()).containsExactly(
+                new DateHighlight(LocalDate.of(2023, 4, 17), "Date", 1, new NormalizedRect(0.25, 0.00, 0.40, 0.02)),
+                new DateHighlight(LocalDate.of(2023, 4, 17), "Date", 2, new NormalizedRect(0.25, 0.00, 0.40, 0.02)));
+    }
+
     private static ExtractedText singlePage(Word... words) {
         return new ExtractedText(List.of(new Page(1, false, List.of(words))));
     }

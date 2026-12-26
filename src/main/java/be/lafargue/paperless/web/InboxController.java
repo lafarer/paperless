@@ -4,6 +4,7 @@ import be.lafargue.paperless.archive.ValidationService;
 import be.lafargue.paperless.config.PaperlessProperties;
 import be.lafargue.paperless.core.dates.DateCandidate;
 import be.lafargue.paperless.core.dates.DateDetector;
+import be.lafargue.paperless.core.dates.DateHighlight;
 import be.lafargue.paperless.core.dates.DateProposition;
 import be.lafargue.paperless.core.dates.DateResolution;
 import be.lafargue.paperless.core.definitions.Category;
@@ -23,6 +24,9 @@ import be.lafargue.paperless.core.detection.TypeDetector;
 import be.lafargue.paperless.core.detection.TypeProposition;
 import be.lafargue.paperless.core.detection.TypeResolution;
 import be.lafargue.paperless.core.document.SupportedFormat;
+import be.lafargue.paperless.core.highlight.HighlightCalculator;
+import be.lafargue.paperless.core.text.ExtractedText;
+import be.lafargue.paperless.core.text.PageRect;
 import be.lafargue.paperless.core.text.Word;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.extraction.ExtractionQueue;
@@ -52,6 +56,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.io.IOException;
@@ -249,6 +254,21 @@ public class InboxController {
                 .body(body);
     }
 
+    /**
+     * Rectangles de surlignage (tranche 9), en JSON : seul moyen pour {@code highlight-overlay.mjs}
+     * (exécuté dans l'iframe du viewer pdf.js, document séparé de {@code inbox/document.html})
+     * d'atteindre ces données. Pour la prévisualisation image, le même calcul est exposé
+     * directement au modèle Thymeleaf par {@link #populateTypeAndRuleSections}, sans passer par
+     * cet endpoint.
+     */
+    @GetMapping("/{documentId}/highlights")
+    @ResponseBody
+    public HighlightsResponse highlights(@PathVariable String documentId) {
+        InboxDocument document = findOrThrow(documentId);
+        StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
+        return computeHighlights(analysis);
+    }
+
     @DeleteMapping("/{documentId}")
     public String delete(@PathVariable String documentId,
                           @RequestHeader(value = "HX-Target", required = false) String hxTarget,
@@ -388,6 +408,90 @@ public class InboxController {
         model.addAttribute("ruleCandidates", candidateViews);
         model.addAttribute("otherRules", allRules.stream().filter(rule -> !candidateRuleIds.contains(rule.id())).toList());
         model.addAttribute("chosenRuleId", effectiveRuleId);
+
+        HighlightsResponse highlights = computeHighlights(analysis);
+        model.addAttribute("highlightRects", highlights.rects());
+        model.addAttribute("highlightLegend", highlights.legend());
+    }
+
+    private static final String TYPE_HIGHLIGHT_COLOR = "#f59e0b";
+    private static final String DATE_HIGHLIGHT_COLOR = "#3b82f6";
+
+    /**
+     * Surlignage (tranche 9) : mots-clés du type retenu, valeurs du tag retenu par catégorie
+     * (couleur de la catégorie), toutes les dates candidates (une par mot de leur empan, pas de
+     * rectangle fusionné — voir {@link DateHighlight}). Ne dépend pas de la règle retenue (la
+     * présélection de date, qui elle en dépend, n'est pas utilisée ici) : indépendant et plus
+     * simple à recalculer seul pour l'endpoint JSON (iframe pdf.js).
+     */
+    private HighlightsResponse computeHighlights(StoredAnalysis analysis) {
+        ExtractedText extractedText = analysis.extractedText();
+        List<String> words = extractedText.words().stream().map(Word::normalized).toList();
+        List<Type> activeTypes = definitionsStore.current().types().stream().filter(Type::active).toList();
+        String effectiveTypeId = TypeResolution.effectiveTypeId(words, activeTypes, analysis.chosenTypeId());
+
+        List<LegendEntryView> legend = new ArrayList<>();
+        List<HighlightRectView> rects = new ArrayList<>();
+
+        activeTypes.stream().filter(type -> type.id().equals(effectiveTypeId)).findFirst()
+                .ifPresent(type -> {
+                    List<PageRect> typeRects = HighlightCalculator.forKeywords(extractedText, type.keywords().keywords());
+                    if (!typeRects.isEmpty()) {
+                        legend.add(new LegendEntryView("type", "Type : " + type.name(), TYPE_HIGHLIGHT_COLOR));
+                        typeRects.forEach(rect -> rects.add(toView(rect, "type", TYPE_HIGHLIGHT_COLOR, null)));
+                    }
+                });
+
+        List<Category> activeCategories = definitionsStore.current().categories().stream()
+                .filter(Category::active).toList();
+        List<Tag> activeTags = definitionsStore.current().tags().stream().filter(Tag::active).toList();
+        for (CategoryTagProposition proposition : TagDetector.detectByCategory(words, activeCategories, activeTags)) {
+            Category category = proposition.category();
+            TagChoice effective = TagResolution.effectiveChoice(proposition, analysis.tagChoice(category.id()));
+            if (effective.tagId() == null) {
+                continue;
+            }
+            activeTags.stream().filter(tag -> tag.id().equals(effective.tagId())).findFirst()
+                    .ifPresent(tag -> {
+                        List<PageRect> tagRects = HighlightCalculator.forKeywords(extractedText,
+                                tag.searchValues().keywords());
+                        if (!tagRects.isEmpty()) {
+                            String colorKey = "tag:" + category.id();
+                            legend.add(new LegendEntryView(colorKey, category.name() + " : " + tag.name(),
+                                    category.color()));
+                            tagRects.forEach(rect -> rects.add(toView(rect, colorKey, category.color(), null)));
+                        }
+                    });
+        }
+
+        List<DateHighlight> dateHighlights = DateDetector.detect(extractedText, null, LocalDate.now()).highlights();
+        if (!dateHighlights.isEmpty()) {
+            legend.add(new LegendEntryView("date", "Dates", DATE_HIGHLIGHT_COLOR));
+            for (DateHighlight dateHighlight : dateHighlights) {
+                String clickValue = dateOptionView(new DateCandidate(dateHighlight.date(), dateHighlight.label()), false)
+                        .value();
+                rects.add(new HighlightRectView(dateHighlight.page(), dateHighlight.rect().x0(),
+                        dateHighlight.rect().y0(), dateHighlight.rect().x1(), dateHighlight.rect().y1(),
+                        "date", DATE_HIGHLIGHT_COLOR, clickValue));
+            }
+        }
+
+        return new HighlightsResponse(legend, rects);
+    }
+
+    private static HighlightRectView toView(PageRect rect, String colorKey, String color, String clickValue) {
+        return new HighlightRectView(rect.page(), rect.rect().x0(), rect.rect().y0(), rect.rect().x1(),
+                rect.rect().y1(), colorKey, color, clickValue);
+    }
+
+    public record HighlightsResponse(List<LegendEntryView> legend, List<HighlightRectView> rects) {
+    }
+
+    public record LegendEntryView(String colorKey, String label, String color) {
+    }
+
+    public record HighlightRectView(int page, double x0, double y0, double x1, double y1, String colorKey,
+                                     String color, String clickValue) {
     }
 
     private Set<String> resolvedCategoryIds(List<String> words, StoredAnalysis analysis) {

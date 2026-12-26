@@ -22,6 +22,7 @@ public final class DateDetector {
 
     public static DateProposition detect(ExtractedText extractedText, String preferredDateLabel, LocalDate today) {
         List<DateCandidate> candidates = new ArrayList<>();
+        List<DateHighlight> highlights = new ArrayList<>();
         for (Page page : extractedText.pages()) {
             List<List<Word>> lines = LineGrouper.groupLines(page.words());
             for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
@@ -36,10 +37,13 @@ public final class DateDetector {
                     if (!candidates.contains(candidate)) {
                         candidates.add(candidate);
                     }
+                    for (Word word : line.subList(span.startIndex(), span.endIndexExclusive())) {
+                        highlights.add(new DateHighlight(span.date(), label, page.number(), word.rect()));
+                    }
                 }
             }
         }
-        return new DateProposition(candidates, preselect(candidates, preferredDateLabel));
+        return new DateProposition(candidates, preselect(candidates, preferredDateLabel), highlights);
     }
 
     private static DateCandidate preselect(List<DateCandidate> candidates, String preferredDateLabel) {

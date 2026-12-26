@@ -130,7 +130,7 @@ public class ValidationService {
         DateProposition dateProposition = analysis.isPresent()
                 ? DateDetector.detect(analysis.get().extractedText(),
                         effectiveRule.map(Rule::preferredDateLabel).orElse(null), LocalDate.now())
-                : new DateProposition(List.of(), null);
+                : new DateProposition(List.of(), null, List.of());
         DateCandidate effectiveDate = analysis.isPresent()
                 ? DateResolution.effectiveDate(dateProposition, analysis.get().chosenDate(),
                         analysis.get().chosenDateLabel())

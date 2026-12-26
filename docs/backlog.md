@@ -161,7 +161,7 @@ Réfs : analyse §3.1, §3.4, §4.2, §4.3 · architecture §4.4.
 - La validation statique (tranche 12) vérifie qu'un token de catégorie utilisé correspond à une
   catégorie existante et, pour un type, figure dans ses catégories demandées.
 
-## 9. Surlignage et clic sur une date — statut : à faire
+## 9. Surlignage et clic sur une date — statut : fait
 
 Surlignage dans la prévisualisation, clic sur une date pour la sélectionner.
 Réfs : analyse §4.3 (positions), §5.2 (position des mots), §6.2 · architecture §4.3, §6.3.

@@ -12,7 +12,7 @@ class DateResolutionTest {
     @Test
     void noExplicitChoiceFallsBackToPreselection() {
         DateCandidate preselected = new DateCandidate(LocalDate.of(2023, 4, 17), "Date");
-        DateProposition proposition = new DateProposition(List.of(preselected), preselected);
+        DateProposition proposition = new DateProposition(List.of(preselected), preselected, List.of());
 
         DateCandidate effective = DateResolution.effectiveDate(proposition, null, null);
 
@@ -23,7 +23,7 @@ class DateResolutionTest {
     void explicitCandidateChoicePrimesOverPreselection() {
         DateCandidate preselected = new DateCandidate(LocalDate.of(2023, 4, 17), "Date");
         DateCandidate chosen = new DateCandidate(LocalDate.of(2023, 5, 1), "Echeance");
-        DateProposition proposition = new DateProposition(List.of(preselected, chosen), preselected);
+        DateProposition proposition = new DateProposition(List.of(preselected, chosen), preselected, List.of());
 
         DateCandidate effective = DateResolution.effectiveDate(proposition, chosen.date(), chosen.label());
 
@@ -32,7 +32,7 @@ class DateResolutionTest {
 
     @Test
     void manualEntryHasNoLabel() {
-        DateProposition proposition = new DateProposition(List.of(), null);
+        DateProposition proposition = new DateProposition(List.of(), null, List.of());
 
         DateCandidate effective = DateResolution.effectiveDate(proposition, LocalDate.of(2023, 6, 1), null);
 
@@ -42,7 +42,7 @@ class DateResolutionTest {
     @Test
     void choiceStillPrimesEvenIfNoLongerACandidateAfterRecalculation() {
         DateCandidate newPreselection = new DateCandidate(LocalDate.of(2023, 7, 1), "Date");
-        DateProposition proposition = new DateProposition(List.of(newPreselection), newPreselection);
+        DateProposition proposition = new DateProposition(List.of(newPreselection), newPreselection, List.of());
         LocalDate staleChoice = LocalDate.of(2023, 4, 17);
 
         DateCandidate effective = DateResolution.effectiveDate(proposition, staleChoice, "Echeance");
