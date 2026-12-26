@@ -47,6 +47,6 @@ htmx 4 uniquement. L'héritage est explicite (:inherited) ; ne recopie jamais d'
 
 ## Langue
 Documentation en français. Code (noms de classes, méthodes) en anglais.
-Interface : multilingue (fr/nl/en, sélecteur mémorisé par cookie, tranche 17), français par défaut.
-Traduction encore partielle (chrome partagé + Inbox) — voir tranche 17 du backlog pour la portée
+Interface : multilingue (fr/nl/en, sélecteur mémorisé par cookie, tranche 16), français par défaut.
+Traduction encore partielle (chrome partagé + Inbox) — voir tranche 16 du backlog pour la portée
 exacte et ce qui reste en français.

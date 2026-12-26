@@ -185,7 +185,8 @@ Réfs : analyse §6.1 (filtres).
 - Filtre « non supportés ».
 
 La validation groupée (sélection multiple, prévisualisation, confirmation) a été implémentée puis
-retirée : voir tranche 16, le design doit être repensé.
+retirée (voir son historique) : le besoin reste, mais le design doit être repensé en mode plan avant
+toute nouvelle tentative.
 
 ## 11. Pages de gestion des définitions — statut : fait
 
@@ -348,15 +349,7 @@ Réfs : analyse §10 · architecture §10.1, §10.2.
 - CI GitHub Actions : image `amd64` construite et publiée sur GHCR à chaque push sur `main`
   (`:latest`), variante `arm64` sur déclenchement manuel.
 
-## 16. Validation groupée de l'inbox (à redéfinir) — statut : à faire
-
-Réfs : analyse §6.1 (validation groupée).
-
-Une première version (sélection par case à cocher, prévisualisation des noms/chemins, confirmation)
-a été implémentée dans la tranche 10 puis retirée (voir son historique) : le besoin reste, mais pas
-la forme. À reprendre en mode plan avant d'implémenter, avec de nouveaux critères d'acceptation.
-
-## 17. Sélecteur de langue (fr/nl/en), mémorisé — statut : fait
+## 16. Sélecteur de langue (fr/nl/en), mémorisé — statut : fait
 
 Demande hors analyse-fonctionnelle.md (pas dans le découpage initial §12), ajoutée après coup.
 
