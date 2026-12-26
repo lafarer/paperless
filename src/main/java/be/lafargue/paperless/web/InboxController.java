@@ -455,6 +455,15 @@ public class InboxController {
         HighlightsResponse highlights = computeHighlights(analysis);
         model.addAttribute("highlightRects", highlights.rects());
         model.addAttribute("highlightLegend", highlights.legend());
+
+        List<ExtractedPageView> extractedTextPages = analysis.extractedText().pages().stream()
+                .map(page -> new ExtractedPageView(page.number() + 1, page.ocr(),
+                        page.words().stream().map(Word::original).collect(Collectors.joining(" "))))
+                .toList();
+        model.addAttribute("extractedTextPages", extractedTextPages);
+    }
+
+    public record ExtractedPageView(int number, boolean ocr, String text) {
     }
 
     private static final String TYPE_HIGHLIGHT_COLOR = "#f59e0b";
