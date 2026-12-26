@@ -126,6 +126,35 @@ class InboxControllerTest {
     }
 
     @Test
+    void withoutAnyLanguageChoiceThePageIsInFrenchByDefault() throws Exception {
+        when(scanner.currentDocuments()).thenReturn(List.of());
+
+        mockMvc.perform(get("/inbox"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Réinitialiser toutes les statistiques")));
+    }
+
+    @Test
+    void switchingLanguageViaQueryParamRendersThePageInThatLanguageAndSetsACookie() throws Exception {
+        when(scanner.currentDocuments()).thenReturn(List.of());
+
+        mockMvc.perform(get("/inbox").param("lang", "nl"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie()
+                        .value("paperless-lang", "nl"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Alle statistieken resetten")));
+    }
+
+    @Test
+    void aPreviouslySetLanguageCookieIsRememberedWithoutNeedingTheQueryParamAgain() throws Exception {
+        when(scanner.currentDocuments()).thenReturn(List.of());
+
+        mockMvc.perform(get("/inbox").cookie(new jakarta.servlet.http.Cookie("paperless-lang", "en")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Reset all statistics")));
+    }
+
+    @Test
     void documentsFragmentListsSupportedAndUnsupportedDocuments() throws Exception {
         InboxDocument supported = new InboxDocument(
                 Path.of("travail/facture.pdf"), new SupportedFormat(DocumentFormat.PDF), "hash-facture");

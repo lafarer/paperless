@@ -13,22 +13,23 @@
 
     <sl:alert th:if="${!tesseractStatus.available}" variant="warning" class="mb-3">
         <sl:icon name="circle-alert"/>
-        <sl:alert-title>Tesseract indisponible</sl:alert-title>
+        <sl:alert-title th:text="#{inbox.tesseractUnavailable.title}">Tesseract indisponible</sl:alert-title>
         <sl:alert-description>
             <p th:if="${!#lists.isEmpty(tesseractStatus.missingLanguages)}">
-                Langue(s) manquante(s) : <span th:text="${#strings.listJoin(tesseractStatus.missingLanguages, ', ')}">fra</span>.
+                [[#{inbox.tesseractUnavailable.missingLanguages}]] <span th:text="${#strings.listJoin(tesseractStatus.missingLanguages, ', ')}">fra</span>.
             </p>
             <p th:unless="${!#lists.isEmpty(tesseractStatus.missingLanguages)}" th:text="${tesseractStatus.errorMessage}">
                 Tesseract ne répond pas.
             </p>
             <p>
-                <a href="https://tesseract-ocr.github.io/tessdoc/Installation.html" target="_blank" rel="noopener">
+                <a href="https://tesseract-ocr.github.io/tessdoc/Installation.html" target="_blank" rel="noopener"
+                   th:text="#{inbox.tesseractUnavailable.installLink}">
                     Documentation d'installation de Tesseract
                 </a>
             </p>
             <p>
                 <sl:button hx:post="@{/inbox/tesseract-recheck(filter=${filter})}" hx-target="#inbox-list" hx-swap="outerHTML"
-                           variant="outline" size="icon-sm" aria-label="Revérifier Tesseract">
+                           variant="outline" size="icon-sm" th:aria-label="#{inbox.tesseractUnavailable.recheckAriaLabel}">
                     <sl:icon name="refresh-cw"/>
                 </sl:button>
             </p>
@@ -37,22 +38,22 @@
 
     <sl:alert th:each="entry : ${definitionsReloadErrors}" variant="warning" class="mb-3">
         <sl:icon name="circle-alert"/>
-        <sl:alert-title th:text="|Fichier de définitions invalide : ${entry.key}|">Fichier de définitions invalide</sl:alert-title>
+        <sl:alert-title th:text="#{inbox.invalidDefinitionsFile(${entry.key})}">Fichier de définitions invalide</sl:alert-title>
         <sl:alert-description>
             <p th:text="${entry.value}">erreur</p>
-            <p>La dernière version valide reste utilisée.</p>
+            <p th:text="#{inbox.invalidDefinitionsFile.fallbackNote}">La dernière version valide reste utilisée.</p>
         </sl:alert-description>
     </sl:alert>
 
     <sl:table th:if="${not #lists.isEmpty(rows)}" id="inbox-table" sticky-first-column>
         <thead>
         <tr>
-            <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
-            <th>Fichier</th>
-            <th>Statut</th>
-            <th>Règle</th>
-            <th>Destination</th>
-            <th><span class="sl-sr-only">Actions</span></th>
+            <th style="width:2.5rem;"><span class="sl-sr-only" th:text="#{inbox.table.state}">État</span></th>
+            <th th:text="#{inbox.table.file}">Fichier</th>
+            <th th:text="#{inbox.table.status}">Statut</th>
+            <th th:text="#{inbox.table.rule}">Règle</th>
+            <th th:text="#{inbox.table.destination}">Destination</th>
+            <th><span class="sl-sr-only" th:text="#{inbox.table.actions}">Actions</span></th>
         </tr>
         </thead>
         <tbody>
@@ -72,13 +73,13 @@
                     <sl:badge th:if="${!row.supported}" variant="warning" th:text="${row.unsupportedReason}">
                         non supporté
                     </sl:badge>
-                    <sl:badge th:if="${row.extractionStatus == 'en_attente'}" variant="secondary">en attente</sl:badge>
-                    <sl:badge th:if="${row.extractionStatus == 'en_cours'}" variant="info">extraction en cours</sl:badge>
-                    <sl:badge th:if="${row.extractionStatus == 'extrait'}" variant="success">extrait</sl:badge>
+                    <sl:badge th:if="${row.extractionStatus == 'en_attente'}" variant="secondary" th:text="#{status.pending}">en attente</sl:badge>
+                    <sl:badge th:if="${row.extractionStatus == 'en_cours'}" variant="info" th:text="#{status.inProgress}">extraction en cours</sl:badge>
+                    <sl:badge th:if="${row.extractionStatus == 'extrait'}" variant="success" th:text="#{status.extracted}">extrait</sl:badge>
                     <sl:badge th:if="${row.extractionStatus == 'erreur'}" variant="destructive" th:text="${row.extractionErrorMessage}">
                         erreur
                     </sl:badge>
-                    <sl:badge th:if="${row.ready}" variant="success">Prêt</sl:badge>
+                    <sl:badge th:if="${row.ready}" variant="success" th:text="#{status.ready}">Prêt</sl:badge>
                 </td>
                 <td th:text="${row.ruleLabel}">Facture Acme fictive</td>
                 <td class="font-mono text-xs text-muted-foreground">
@@ -93,11 +94,11 @@
                         <sl:dropdown-menu-content align="end">
                             <sl:dropdown-menu-item th:if="${row.supported}" as="a"
                                                     th:href="@{/inbox/{id}(id=${row.documentId})}">
-                                <sl:icon name="eye"/>Aperçu
+                                <sl:icon name="eye"/>[[#{action.preview}]]
                             </sl:dropdown-menu-item>
                             <sl:dropdown-menu-item variant="destructive"
                                                     th:attr="commandfor=|delete-${row.documentId}|" command="show-modal">
-                                <sl:icon name="trash"/>Supprimer
+                                <sl:icon name="trash"/>[[#{common.delete}]]
                             </sl:dropdown-menu-item>
                         </sl:dropdown-menu-content>
                     </sl:dropdown-menu>
@@ -109,8 +110,8 @@
                     <sl:alert-dialog-media variant="destructive">
                         <sl:icon name="trash"/>
                     </sl:alert-dialog-media>
-                    <sl:alert-dialog-title th:text="|Supprimer ${row.fileName} ?|">Supprimer ?</sl:alert-dialog-title>
-                    <sl:alert-dialog-description>
+                    <sl:alert-dialog-title th:text="#{common.deleteConfirmTitle(${row.fileName})}">Supprimer ?</sl:alert-dialog-title>
+                    <sl:alert-dialog-description th:text="#{inbox.deleteDocumentDialog.description}">
                         Le fichier sera supprimé définitivement, sans corbeille.
                     </sl:alert-dialog-description>
                 </sl:alert-dialog-header>
@@ -118,7 +119,7 @@
                     <sl:alert-dialog-cancel/>
                     <sl:button variant="destructive"
                                hx:delete="@{/inbox/{id}(id=${row.documentId},filter=${filter})}"
-                               hx-target="#inbox-list" hx-swap="outerHTML">
+                               hx-target="#inbox-list" hx-swap="outerHTML" th:text="#{common.delete}">
                         Supprimer
                     </sl:button>
                 </sl:alert-dialog-footer>
@@ -130,8 +131,8 @@
     <sl:empty th:if="${#lists.isEmpty(rows)}" border>
         <sl:empty-header>
             <sl:empty-media variant="icon"><sl:icon name="inbox"/></sl:empty-media>
-            <sl:empty-title level="3">Inbox vide</sl:empty-title>
-            <sl:empty-description>Aucun document en attente pour le moment.</sl:empty-description>
+            <sl:empty-title level="3" th:text="#{inbox.empty.title}">Inbox vide</sl:empty-title>
+            <sl:empty-description th:text="#{inbox.empty.description}">Aucun document en attente pour le moment.</sl:empty-description>
         </sl:empty-header>
     </sl:empty>
 

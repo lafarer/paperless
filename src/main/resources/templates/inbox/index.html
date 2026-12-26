@@ -12,20 +12,20 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <h1 class="text-base font-semibold">Inbox</h1>
+            <h1 class="text-base font-semibold" th:text="#{inbox.title}">Inbox</h1>
             <sl:slot name="end">
                 <div class="flex items-center gap-4 text-sm">
                     <div class="flex flex-col items-end leading-tight">
                         <strong id="stat-analysed" class="font-mono tabular-nums">&mdash;</strong>
-                        <span class="text-muted-foreground text-xs">analysés</span>
+                        <span class="text-muted-foreground text-xs" th:text="#{inbox.analysed}">analysés</span>
                     </div>
                     <div class="flex flex-col items-end leading-tight">
                         <strong id="stat-pending" class="font-mono tabular-nums">&mdash;</strong>
-                        <span class="text-muted-foreground text-xs">en attente</span>
+                        <span class="text-muted-foreground text-xs" th:text="#{inbox.pending}">en attente</span>
                     </div>
                     <div class="flex flex-col items-end leading-tight">
                         <strong id="stat-validated" class="font-mono tabular-nums" th:text="${validatedCount}">0</strong>
-                        <span class="text-muted-foreground text-xs">validés</span>
+                        <span class="text-muted-foreground text-xs" th:text="#{inbox.validated}">validés</span>
                     </div>
                 </div>
             </sl:slot>
@@ -33,18 +33,18 @@
         <main class="p-6">
             <div class="mb-4 flex items-center justify-between gap-4">
             <div class="max-w-xs">
-                <sl:select name="filter" placeholder="Filtrer"
+                <sl:select name="filter" th:placeholder="#{inbox.filter.placeholder}"
                            hx:get="@{/inbox/documents}" hx-trigger="change" hx-target="#inbox-list" hx-swap="outerHTML">
-                    <sl:select-item value="all" th:selected="${filter == 'all'}">Tous</sl:select-item>
-                    <sl:select-item value="ready" th:selected="${filter == 'ready'}">Prêts</sl:select-item>
-                    <sl:select-item value="unsupported" th:selected="${filter == 'unsupported'}">Non supportés</sl:select-item>
-                    <sl:select-group th:if="${not #lists.isEmpty(filterRuleOptions)}" label="Par règle">
+                    <sl:select-item value="all" th:selected="${filter == 'all'}" th:text="#{inbox.filter.all}">Tous</sl:select-item>
+                    <sl:select-item value="ready" th:selected="${filter == 'ready'}" th:text="#{inbox.filter.ready}">Prêts</sl:select-item>
+                    <sl:select-item value="unsupported" th:selected="${filter == 'unsupported'}" th:text="#{inbox.filter.unsupported}">Non supportés</sl:select-item>
+                    <sl:select-group th:if="${not #lists.isEmpty(filterRuleOptions)}" th:label="#{inbox.filter.byRule}">
                         <sl:select-item th:each="option : ${filterRuleOptions}" th:value="|rule:${option.id}|"
                                         th:selected="${filter == 'rule:' + option.id}">
                             [[${option.name}]]
                         </sl:select-item>
                     </sl:select-group>
-                    <sl:select-group th:if="${not #lists.isEmpty(filterTypeOptions)}" label="Par type">
+                    <sl:select-group th:if="${not #lists.isEmpty(filterTypeOptions)}" th:label="#{inbox.filter.byType}">
                         <sl:select-item th:each="option : ${filterTypeOptions}" th:value="|type:${option.id}|"
                                         th:selected="${filter == 'type:' + option.id}">
                             [[${option.name}]]
@@ -53,34 +53,35 @@
                 </sl:select>
             </div>
             <form id="inbox-reset-all-stats" method="post" th:action="@{/inbox/reset-all-stats}"></form>
-            <sl:button commandfor="reset-all-stats-dialog" command="show-modal" variant="outline" size="sm">
+            <sl:button commandfor="reset-all-stats-dialog" command="show-modal" variant="outline" size="sm"
+                       th:text="#{inbox.resetAllStats}">
                 Réinitialiser toutes les statistiques
             </sl:button>
             </div>
 
             <sl:alert-dialog id="reset-all-stats-dialog" size="sm">
                 <sl:alert-dialog-header>
-                    <sl:alert-dialog-title>Réinitialiser les statistiques ?</sl:alert-dialog-title>
-                    <sl:alert-dialog-description>
+                    <sl:alert-dialog-title th:text="#{inbox.resetAllStatsDialog.title}">Réinitialiser les statistiques ?</sl:alert-dialog-title>
+                    <sl:alert-dialog-description th:text="#{inbox.resetAllStatsDialog.description}">
                         Choisir ce qui doit être remis à zéro.
                     </sl:alert-dialog-description>
                 </sl:alert-dialog-header>
                 <div class="flex flex-col gap-2">
                     <label class="flex items-center gap-3">
                         <sl:checkbox name="usage" value="true" form="inbox-reset-all-stats" checked/>
-                        <span class="text-sm">
+                        <span class="text-sm" th:text="#{inbox.resetAllStatsDialog.usageLabel}">
                             Statistiques d'utilisation (date de dernière utilisation et nombre d'utilisations
                             des types, catégories, tags et règles)
                         </span>
                     </label>
                     <label class="flex items-center gap-3">
                         <sl:checkbox name="validated" value="true" form="inbox-reset-all-stats" checked/>
-                        <span class="text-sm">Nombre de documents validés</span>
+                        <span class="text-sm" th:text="#{inbox.resetAllStatsDialog.validatedLabel}">Nombre de documents validés</span>
                     </label>
                 </div>
                 <sl:alert-dialog-footer>
                     <sl:alert-dialog-cancel/>
-                    <sl:button type="submit" form="inbox-reset-all-stats">Réinitialiser</sl:button>
+                    <sl:button type="submit" form="inbox-reset-all-stats" th:text="#{common.resetStats}">Réinitialiser</sl:button>
                 </sl:alert-dialog-footer>
             </sl:alert-dialog>
 

@@ -28,17 +28,17 @@
                 <sl:sidebar-menu>
                     <sl:sidebar-menu-item id="nav-inbox-item">
                         <sl:sidebar-menu-button th:href="@{/inbox}" th:active="${#slNav.current('/inbox')}"
-                                                 tooltip="Inbox">
+                                                 th:tooltip="#{nav.inbox}">
                             <sl:slot name="icon-start"><sl:icon name="inbox"/></sl:slot>
-                            Inbox
+                            [[#{nav.inbox}]]
                             <sl:sidebar-menu-badge th:text="${navCounts.inbox}">0</sl:sidebar-menu-badge>
                         </sl:sidebar-menu-button>
                     </sl:sidebar-menu-item>
                     <sl:sidebar-menu-item>
                         <sl:sidebar-menu-button th:href="@{/history}" th:active="${#slNav.current('/history')}"
-                                                 tooltip="Historique">
+                                                 th:tooltip="#{nav.history}">
                             <sl:slot name="icon-start"><sl:icon name="history"/></sl:slot>
-                            Historique
+                            [[#{nav.history}]]
                         </sl:sidebar-menu-button>
                     </sl:sidebar-menu-item>
                 </sl:sidebar-menu>
@@ -46,38 +46,38 @@
         </sl:sidebar-group>
 
         <sl:sidebar-group>
-            <sl:sidebar-group-label>Définitions</sl:sidebar-group-label>
+            <sl:sidebar-group-label>[[#{nav.definitions}]]</sl:sidebar-group-label>
             <sl:sidebar-group-content>
                 <sl:sidebar-menu>
                     <sl:sidebar-menu-item>
                         <sl:sidebar-menu-button th:href="@{/types}" th:active="${#slNav.current('/types')}"
-                                                 tooltip="Types">
+                                                 th:tooltip="#{nav.types}">
                             <sl:slot name="icon-start"><sl:icon name="file-text"/></sl:slot>
-                            Types
+                            [[#{nav.types}]]
                             <sl:sidebar-menu-badge th:text="${navCounts.types}">0</sl:sidebar-menu-badge>
                         </sl:sidebar-menu-button>
                     </sl:sidebar-menu-item>
                     <sl:sidebar-menu-item>
                         <sl:sidebar-menu-button th:href="@{/categories}" th:active="${#slNav.current('/categories')}"
-                                                 tooltip="Catégories">
+                                                 th:tooltip="#{nav.categories}">
                             <sl:slot name="icon-start"><sl:icon name="shapes"/></sl:slot>
-                            Catégories
+                            [[#{nav.categories}]]
                             <sl:sidebar-menu-badge th:text="${navCounts.categories}">0</sl:sidebar-menu-badge>
                         </sl:sidebar-menu-button>
                     </sl:sidebar-menu-item>
                     <sl:sidebar-menu-item>
                         <sl:sidebar-menu-button th:href="@{/tags}" th:active="${#slNav.current('/tags')}"
-                                                 tooltip="Tags">
+                                                 th:tooltip="#{nav.tags}">
                             <sl:slot name="icon-start"><sl:icon name="tag"/></sl:slot>
-                            Tags
+                            [[#{nav.tags}]]
                             <sl:sidebar-menu-badge th:text="${navCounts.tags}">0</sl:sidebar-menu-badge>
                         </sl:sidebar-menu-button>
                     </sl:sidebar-menu-item>
                     <sl:sidebar-menu-item>
                         <sl:sidebar-menu-button th:href="@{/rules}" th:active="${#slNav.current('/rules')}"
-                                                 tooltip="Règles">
+                                                 th:tooltip="#{nav.rules}">
                             <sl:slot name="icon-start"><sl:icon name="workflow"/></sl:slot>
-                            Règles
+                            [[#{nav.rules}]]
                             <sl:sidebar-menu-badge th:text="${navCounts.rules}">0</sl:sidebar-menu-badge>
                         </sl:sidebar-menu-button>
                     </sl:sidebar-menu-item>
@@ -87,6 +87,16 @@
     </sl:sidebar-content>
 
     <sl:sidebar-footer>
+        <sl:dropdown-menu id="nav-language">
+            <sl:dropdown-menu-trigger variant="ghost" size="sm">
+                <span th:text="${#locale.language}">fr</span>
+            </sl:dropdown-menu-trigger>
+            <sl:dropdown-menu-content align="start">
+                <sl:dropdown-menu-item as="a" href="/inbox?lang=fr">Français</sl:dropdown-menu-item>
+                <sl:dropdown-menu-item as="a" href="/inbox?lang=nl">Nederlands</sl:dropdown-menu-item>
+                <sl:dropdown-menu-item as="a" href="/inbox?lang=en">English</sl:dropdown-menu-item>
+            </sl:dropdown-menu-content>
+        </sl:dropdown-menu>
         <sl:theme-toggle/>
     </sl:sidebar-footer>
 </sl:sidebar>

@@ -355,3 +355,33 @@ Réfs : analyse §6.1 (validation groupée).
 Une première version (sélection par case à cocher, prévisualisation des noms/chemins, confirmation)
 a été implémentée dans la tranche 10 puis retirée (voir son historique) : le besoin reste, mais pas
 la forme. À reprendre en mode plan avant d'implémenter, avec de nouveaux critères d'acceptation.
+
+## 17. Sélecteur de langue (fr/nl/en), mémorisé — statut : fait
+
+Demande hors analyse-fonctionnelle.md (pas dans le découpage initial §12), ajoutée après coup.
+
+**Critères d'acceptation :**
+- Un sélecteur dans la barre latérale (à côté du bouton thème clair/sombre) permet de choisir la
+  langue de l'interface parmi français, néerlandais, anglais (mêmes langues que
+  `PAPERLESS_TESSERACT_LANGUAGES`).
+- Le choix est mémorisé par navigateur (cookie `paperless-lang`, 1 an) : à la prochaine ouverture
+  sur le même navigateur, la langue reste celle choisie, sans reposter le paramètre.
+- Français reste la langue par défaut tant qu'aucun choix n'a été fait.
+
+**Écarts actés avec l'utilisateur (portée volontairement réduite pour cette première tranche) :**
+- Traduction complète : barre latérale, dialogues partagés (`fragments/usage.html` : suppression,
+  réinitialisation des statistiques, blocage de suppression cité par), et l'écran Inbox au complet
+  (liste, aperçu document, review). Le reste (écrans de définitions types/catégories/tags/règles,
+  leurs formulaires, l'historique) reste en français quelle que soit la langue choisie — pas cassé,
+  juste pas encore traduit.
+- Les messages construits dynamiquement par `StaticValidator`/`RuleLinter` (core, sans dépendance
+  Spring) restent en français : les internationaliser demanderait qu'ils retournent une clé de
+  message et des arguments plutôt qu'une phrase déjà formée, avec résolution déportée dans `web/` —
+  refactor distinct, non fait ici.
+- La phrase d'avancement SSE (« X sur Y analysés ») reste en français : une regex côté client
+  (`inbox/index.html`) est calée sur ce format précis.
+- Mécanique : `CookieLocaleResolver` + `LocaleChangeInterceptor` (Spring, `web/WebConfiguration.java`),
+  bundles `messages.properties` (défaut, sert de repli), `messages_fr.properties` (copie explicite,
+  nécessaire : sans elle, Spring retombe sur le bundle de la locale système de la machine avant le
+  bundle par défaut si celui-ci existe pour une autre langue — piège observé en testant),
+  `messages_nl.properties`, `messages_en.properties`.

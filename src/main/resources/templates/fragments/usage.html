@@ -7,7 +7,7 @@
         th:text="${stats != null ? #temporals.format(stats.createdAt, 'dd/MM/yyyy') : '—'}">01/01/2026
     </td>
     <td class="text-xs text-muted-foreground">
-        <sl:badge th:if="${stats == null or stats.usageCount == 0}" variant="secondary">jamais utilisé</sl:badge>
+        <sl:badge th:if="${stats == null or stats.usageCount == 0}" variant="secondary" th:text="#{common.neverUsed}">jamais utilisé</sl:badge>
         <span th:if="${stats != null and stats.usageCount > 0}"
               th:text="${#temporals.format(stats.lastUsedAt, 'dd/MM/yyyy')}">01/01/2026</span>
     </td>
@@ -18,7 +18,7 @@
     <sl:alert th:if="${citingRules != null and not #lists.isEmpty(citingRules)}" variant="destructive" class="mb-4">
         <sl:icon name="triangle-alert"/>
         <sl:alert-description>
-            <p>Suppression impossible, cité par :
+            <p>[[#{common.deletionBlockedCitedBy}]]
                 <th:block th:each="rule, iter : ${citingRules}">
                     <a class="underline" th:href="@{/rules/{id}/edit(id=${rule.id})}" th:text="${rule.name}">Règle</a><th:block
                             th:unless="${iter.last}">, </th:block>
@@ -28,7 +28,7 @@
                 <form th:each="rule : ${citingRules}" th:id="|citing-${rule.id}-disable|" method="post"
                       th:action="@{/rules/{id}/toggle-active(id=${rule.id})}"></form>
                 <sl:button th:each="rule : ${citingRules}" type="submit" th:attr="form=|citing-${rule.id}-disable|"
-                           variant="outline" size="sm" th:text="|Désactiver ${rule.name}|">Désactiver
+                           variant="outline" size="sm" th:text="#{common.deactivate(${rule.name})}">Désactiver
                 </sl:button>
             </div>
         </sl:alert-description>
@@ -41,14 +41,14 @@
             <sl:alert-dialog-media variant="destructive">
                 <sl:icon name="trash"/>
             </sl:alert-dialog-media>
-            <sl:alert-dialog-title th:text="|Supprimer ${name} ?|">Supprimer ?</sl:alert-dialog-title>
-            <sl:alert-dialog-description>
+            <sl:alert-dialog-title th:text="#{common.deleteConfirmTitle(${name})}">Supprimer ?</sl:alert-dialog-title>
+            <sl:alert-dialog-description th:text="#{common.deleteConfirmDescription}">
                 Cette action est définitive et supprime aussi ses statistiques d'utilisation.
             </sl:alert-dialog-description>
         </sl:alert-dialog-header>
         <sl:alert-dialog-footer>
             <sl:alert-dialog-cancel/>
-            <sl:button variant="destructive" type="submit" th:attr="form=|${kind}-${id}-delete|">
+            <sl:button variant="destructive" type="submit" th:attr="form=|${kind}-${id}-delete|" th:text="#{common.delete}">
                 Supprimer
             </sl:button>
         </sl:alert-dialog-footer>
@@ -58,16 +58,16 @@
 <th:block th:fragment="resetStatsDialog(kind, id, name)">
     <sl:alert-dialog th:id="|reset-stats-${kind}-${id}|" size="sm">
         <sl:alert-dialog-header>
-            <sl:alert-dialog-title th:text="|Réinitialiser les statistiques de ${name} ?|">
+            <sl:alert-dialog-title th:text="#{common.resetStatsConfirmTitle(${name})}">
                 Réinitialiser les statistiques ?
             </sl:alert-dialog-title>
-            <sl:alert-dialog-description>
+            <sl:alert-dialog-description th:text="#{common.resetStatsConfirmDescription}">
                 La date de dernière utilisation et le nombre d'utilisations repartent à zéro.
             </sl:alert-dialog-description>
         </sl:alert-dialog-header>
         <sl:alert-dialog-footer>
             <sl:alert-dialog-cancel/>
-            <sl:button type="submit" th:attr="form=|${kind}-${id}-reset-stats|">
+            <sl:button type="submit" th:attr="form=|${kind}-${id}-reset-stats|" th:text="#{common.resetStats}">
                 Réinitialiser
             </sl:button>
         </sl:alert-dialog-footer>
@@ -77,17 +77,17 @@
 <th:block th:fragment="resetStatsDialogCascade(kind, id, name)">
     <sl:alert-dialog th:id="|reset-stats-${kind}-${id}|" size="sm">
         <sl:alert-dialog-header>
-            <sl:alert-dialog-title th:text="|Réinitialiser les statistiques de ${name} ?|">
+            <sl:alert-dialog-title th:text="#{common.resetStatsConfirmTitle(${name})}">
                 Réinitialiser les statistiques ?
             </sl:alert-dialog-title>
-            <sl:alert-dialog-description>
+            <sl:alert-dialog-description th:text="#{common.resetStatsConfirmDescriptionCascade}">
                 La date de dernière utilisation et le nombre d'utilisations repartent à zéro, pour cette
                 catégorie et pour tous ses tags.
             </sl:alert-dialog-description>
         </sl:alert-dialog-header>
         <sl:alert-dialog-footer>
             <sl:alert-dialog-cancel/>
-            <sl:button type="submit" th:attr="form=|${kind}-${id}-reset-stats|">
+            <sl:button type="submit" th:attr="form=|${kind}-${id}-reset-stats|" th:text="#{common.resetStats}">
                 Réinitialiser
             </sl:button>
         </sl:alert-dialog-footer>
