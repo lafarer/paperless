@@ -164,4 +164,29 @@ class TagsControllerTest {
 
         verify(usageStore).reset("jean");
     }
+
+    @Test
+    void listShowsTheInvalidIconForAnActiveTagReferencingADisabledCategory() throws Exception {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Tag kia = new Tag("kia-ev6", "Kia EV6", null, "vehicule",
+                new KeywordMatch(List.of("kia ev6"), MatchMode.ANY), true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(disabled), List.of(kia), List.of()));
+
+        mockMvc.perform(get("/tags"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("référence la catégorie désactivée")));
+    }
+
+    @Test
+    void editFormShowsTheWarningBannerForAnActiveTagReferencingADisabledCategory() throws Exception {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Tag kia = new Tag("kia-ev6", "Kia EV6", null, "vehicule",
+                new KeywordMatch(List.of("kia ev6"), MatchMode.ANY), true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(disabled), List.of(kia), List.of()));
+
+        mockMvc.perform(get("/tags/{id}/edit", "kia-ev6"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("référence la catégorie désactivée")));
+    }
 }

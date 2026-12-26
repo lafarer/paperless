@@ -2,6 +2,8 @@ package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Tag;
+import be.lafargue.paperless.core.linting.RuleDiagnostic;
+import be.lafargue.paperless.core.linting.RuleLinter;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTagIdException;
 import be.lafargue.paperless.definitions.TagNotFoundException;
@@ -22,7 +24,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/tags")
@@ -46,7 +50,26 @@ public class TagsController {
         model.addAttribute("categories", definitionsStore.current().categories());
         model.addAttribute("usageStats", usageStore.all());
         model.addAttribute("sort", sort);
+        model.addAttribute("invalidMessagesByTagId", invalidityMessagesByTagId());
         return "tags/list";
+    }
+
+    /**
+     * Constats du {@link RuleLinter} qui rendent un tag actif structurellement inutilisable
+     * (catégorie désactivée ou supprimée) : signal lecture seule, purement informatif (rien
+     * n'empêche l'enregistrement).
+     */
+    private Map<String, String> invalidityMessagesByTagId() {
+        Map<String, String> messagesByTagId = new HashMap<>();
+        for (RuleDiagnostic diagnostic : RuleLinter.lint(definitionsStore.current())) {
+            if (!diagnostic.invalidatesDefinition()) {
+                continue;
+            }
+            for (String tagId : diagnostic.tagIds()) {
+                messagesByTagId.merge(tagId, diagnostic.message(), (existing, added) -> existing + " " + added);
+            }
+        }
+        return messagesByTagId;
     }
 
     @PostMapping("/{id}/delete")
@@ -91,6 +114,9 @@ public class TagsController {
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable String id, Model model) {
         model.addAttribute("form", TagForm.from(findOrThrow(id)));
+        String invalidityMessage = invalidityMessagesByTagId().get(id);
+        model.addAttribute("invalidityMessages",
+                invalidityMessage == null ? List.<String>of() : List.of(invalidityMessage));
         populateFormModel(model, "/tags/" + id);
         return "tags/form";
     }

@@ -5,6 +5,8 @@ import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.RequestedCategories;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.linting.RuleDiagnostic;
+import be.lafargue.paperless.core.linting.RuleLinter;
 import be.lafargue.paperless.core.naming.ArchiveNaming;
 import be.lafargue.paperless.core.validation.StaticValidator;
 import be.lafargue.paperless.core.validation.ValidationError;
@@ -29,6 +31,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -71,7 +74,27 @@ public class TypesController {
                         errors.stream().map(ValidationError::message).collect(Collectors.joining(" ")));
             }
         }
+        invalidatingMessagesByTypeId().forEach((typeId, message) ->
+                errorsByTypeId.merge(typeId, message, (existing, added) -> existing + " " + added));
         return errorsByTypeId;
+    }
+
+    /**
+     * Constats du {@link RuleLinter} qui rendent un type actif structurellement inutilisable
+     * (catégorie demandée désactivée, type désactivé mais toujours cité par une règle active) :
+     * signal lecture seule, distinct de {@link StaticValidator} (qui bloque aussi l'enregistrement).
+     */
+    private Map<String, String> invalidatingMessagesByTypeId() {
+        Map<String, String> messagesByTypeId = new HashMap<>();
+        for (RuleDiagnostic diagnostic : RuleLinter.lint(definitionsStore.current())) {
+            if (!diagnostic.invalidatesDefinition()) {
+                continue;
+            }
+            for (String typeId : diagnostic.typeIds()) {
+                messagesByTypeId.merge(typeId, diagnostic.message(), (existing, added) -> existing + " " + added);
+            }
+        }
+        return messagesByTypeId;
     }
 
     @PostMapping("/{id}/delete")
@@ -117,7 +140,12 @@ public class TypesController {
         Type type = findOrThrow(id);
         TypeForm form = TypeForm.from(type);
         model.addAttribute("form", form);
-        model.addAttribute("staticValidationErrors", StaticValidator.validate(type, definitionsStore.current()));
+        List<ValidationError> errors = new ArrayList<>(StaticValidator.validate(type, definitionsStore.current()));
+        String invalidatingMessage = invalidatingMessagesByTypeId().get(id);
+        if (invalidatingMessage != null) {
+            errors.add(new ValidationError("", invalidatingMessage));
+        }
+        model.addAttribute("staticValidationErrors", errors);
         populateFormModel(model, "/types/" + id, form);
         return "types/form";
     }

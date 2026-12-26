@@ -225,4 +225,29 @@ class TypesControllerTest {
                 .andExpect(content().string(containsString("n'est plus valide")))
                 .andExpect(content().string(containsString("Jeton(s) inconnu(s) : vehicule")));
     }
+
+    @Test
+    void listShowsTheInvalidIconForATypeDemandingADisabledCategory() throws Exception {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of("vehicule"), "{vehicule}", true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(disabled), List.of(), List.of()));
+
+        mockMvc.perform(get("/types"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("demande la catégorie désactivée")));
+    }
+
+    @Test
+    void editFormShowsTheWarningBannerForATypeDemandingADisabledCategory() throws Exception {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of("vehicule"), "{vehicule}", true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(disabled), List.of(), List.of()));
+
+        mockMvc.perform(get("/types/{id}/edit", "facture"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("demande la catégorie désactivée")));
+    }
 }

@@ -49,9 +49,15 @@
                 <tr class="row-clickable"
                     th:attr="data-href=@{/tags/{id}/edit(id=${tag.id})}">
                     <td>
-                        <sl:icon th:name="${tag.active ? 'circle-check' : 'circle-dashed'}"
-                                 th:style="|color:${tag.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
-                                 th:aria-label="${tag.active ? 'actif' : 'inactif'}"/>
+                        <div class="flex items-center gap-1">
+                            <sl:icon th:name="${tag.active ? 'circle-check' : 'circle-dashed'}"
+                                     th:style="|color:${tag.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
+                                     th:aria-label="${tag.active ? 'actif' : 'inactif'}"/>
+                            <span th:if="${invalidMessagesByTagId.containsKey(tag.id)}"
+                                  th:title="${invalidMessagesByTagId.get(tag.id)}">
+                                <sl:icon name="triangle-alert" style="color:var(--warning);"/>
+                            </span>
+                        </div>
                     </td>
                     <td>
                         <strong th:text="${tag.name}">Jean</strong>

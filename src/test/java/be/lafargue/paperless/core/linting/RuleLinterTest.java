@@ -38,7 +38,7 @@ class RuleLinterTest {
 
         assertThat(diagnostics).anyMatch(d -> d.message().contains("Recouvrement total")
                 && d.ruleIds().containsAll(List.of("r-a", "r-b"))
-                && !d.invalidatesRule());
+                && !d.invalidatesDefinition());
     }
 
     @Test
@@ -66,7 +66,7 @@ class RuleLinterTest {
 
         assertThat(RuleLinter.lint(definitions))
                 .anyMatch(d -> d.message().contains("type supprimé") && d.ruleIds().contains("r-a")
-                        && d.invalidatesRule());
+                        && d.invalidatesDefinition());
     }
 
     @Test
@@ -78,7 +78,7 @@ class RuleLinterTest {
 
         assertThat(RuleLinter.lint(definitions))
                 .anyMatch(d -> d.message().contains("type désactivé") && d.typeIds().contains("facture")
-                        && d.invalidatesRule());
+                        && d.invalidatesDefinition());
     }
 
     @Test
@@ -89,7 +89,7 @@ class RuleLinterTest {
 
         assertThat(RuleLinter.lint(definitions))
                 .anyMatch(d -> d.message().contains("catégorie désactivée") && d.categoryIds().contains("vehicule")
-                        && d.invalidatesRule());
+                        && d.invalidatesDefinition());
     }
 
     @Test
@@ -128,7 +128,7 @@ class RuleLinterTest {
         assertThat(RuleLinter.lint(definitions))
                 .anyMatch(d -> d.message().contains("ne l'utilise ni dans son chemin")
                         && d.categoryIds().contains("vehicule")
-                        && !d.invalidatesRule());
+                        && !d.invalidatesDefinition());
     }
 
     @Test
@@ -152,7 +152,7 @@ class RuleLinterTest {
         assertThat(diagnostics).filteredOn(d -> d.message().contains("aucun tag actif"))
                 .flatExtracting(RuleDiagnostic::ruleIds).containsExactlyInAnyOrder("r-a", "r-b");
         assertThat(diagnostics).filteredOn(d -> d.message().contains("aucun tag actif"))
-                .allMatch(RuleDiagnostic::invalidatesRule);
+                .allMatch(RuleDiagnostic::invalidatesDefinition);
     }
 
     @Test
@@ -162,7 +162,7 @@ class RuleLinterTest {
 
         assertThat(RuleLinter.lint(definitions))
                 .anyMatch(d -> d.message().contains("aucun type associé") && d.ruleIds().contains("r-a")
-                        && d.invalidatesRule());
+                        && d.invalidatesDefinition());
     }
 
     @Test
@@ -179,5 +179,107 @@ class RuleLinterTest {
         Definitions definitions = new Definitions(List.of(FACTURE), List.of(VEHICULE), List.of(KIA), List.of(rule));
 
         assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.message().contains("aucun tag actif"));
+    }
+
+    @Test
+    void categoryDemandedOnlyByATypeWithoutAnyRuleIsReportedWithoutActiveTag() {
+        Type typeDemandingVehicule = new Type("facture", "Facture", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", true);
+        Definitions definitions = new Definitions(List.of(typeDemandingVehicule), List.of(VEHICULE), List.of(), List.of());
+
+        List<RuleDiagnostic> diagnostics = RuleLinter.lint(definitions);
+
+        assertThat(diagnostics).anyMatch(d -> d.message().contains("aucun tag actif")
+                && d.categoryIds().contains("vehicule") && d.invalidatesDefinition());
+    }
+
+    @Test
+    void categoryDisabledButStillDemandedByAnActiveTypeIsReported() {
+        // le type demandeur n'apparaît pas dans typeIds() de ce constat : sinon TypesController
+        // escaladerait à tort l'icône "invalide" sur ce type alors que c'est la CATÉGORIE qui est
+        // cassée, pas lui (son propre constat existe séparément, voir typeReferencingADisabledCategory...).
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Type typeDemandingVehicule = new Type("facture", "Facture", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", true);
+        Definitions definitions = new Definitions(List.of(typeDemandingVehicule), List.of(disabled), List.of(), List.of());
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("toujours demandée") && d.categoryIds().contains("vehicule")
+                        && d.invalidatesDefinition());
+    }
+
+    @Test
+    void categoryDisabledButStillDemandedByAnActiveRuleIsReported() {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a/{vehicule}", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(disabled), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("toujours demandée") && d.categoryIds().contains("vehicule")
+                        && d.ruleIds().contains("r-a") && d.invalidatesDefinition());
+    }
+
+    @Test
+    void typeReferencingADisabledCategoryIsReported() {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of("vehicule"), "{vehicule}", true);
+        Definitions definitions = new Definitions(List.of(type), List.of(disabled), List.of(), List.of());
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("demande la catégorie désactivée") && d.typeIds().contains("facture")
+                        && d.categoryIds().contains("vehicule") && d.invalidatesDefinition());
+    }
+
+    @Test
+    void disabledTypeStillCitedByAnActiveRuleIsReportedOnTheTypeItself() {
+        Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, false);
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of(), "a", null, null, true);
+        Definitions definitions = new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("toujours cité par une règle active") && d.typeIds().contains("facture")
+                        && d.ruleIds().contains("r-a") && d.invalidatesDefinition());
+    }
+
+    @Test
+    void disabledTypeNotCitedByAnyActiveRuleIsNotReportedOnTheTypeItself() {
+        Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, false);
+        Definitions definitions = new Definitions(List.of(disabled), List.of(), List.of(), List.of());
+
+        assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.typeIds().contains("facture"));
+    }
+
+    @Test
+    void activeTagReferencingADeletedCategoryIsReported() {
+        Tag orphan = new Tag("kia-ev6", "Kia EV6", null, "inconnue",
+                new KeywordMatch(List.of("kia ev6"), MatchMode.ANY), true);
+        Definitions definitions = new Definitions(List.of(), List.of(), List.of(orphan), List.of());
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("catégorie supprimée") && d.tagIds().contains("kia-ev6")
+                        && d.invalidatesDefinition());
+    }
+
+    @Test
+    void activeTagReferencingADisabledCategoryIsReported() {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Definitions definitions = new Definitions(List.of(), List.of(disabled), List.of(KIA), List.of());
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("catégorie désactivée") && d.tagIds().contains("kia-ev6")
+                        && d.categoryIds().contains("vehicule") && d.invalidatesDefinition());
+    }
+
+    @Test
+    void inactiveTagUnderADisabledCategoryIsNotReported() {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Tag inactiveTag = new Tag("kia-ev6", "Kia EV6", null, "vehicule",
+                new KeywordMatch(List.of("kia ev6"), MatchMode.ANY), false);
+        Definitions definitions = new Definitions(List.of(), List.of(disabled), List.of(inactiveTag), List.of());
+
+        assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.tagIds().contains("kia-ev6"));
     }
 }

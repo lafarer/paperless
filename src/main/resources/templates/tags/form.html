@@ -16,6 +16,14 @@
             <h1 class="text-base font-semibold">Tag</h1>
         </sl:site-header>
         <main class="p-6">
+            <sl:alert th:if="${not #lists.isEmpty(invalidityMessages)}" variant="warning" class="mb-4">
+                <sl:icon name="triangle-alert"/>
+                <sl:alert-title>Ce tag n'est plus valide</sl:alert-title>
+                <sl:alert-description>
+                    <p th:each="message : ${invalidityMessages}" th:text="${message}">erreur</p>
+                </sl:alert-description>
+            </sl:alert>
+
             <sl:form id="tag-form" th:object="${form}" th:action="${formAction}" method="post" novalidate>
                 <input type="hidden" th:field="*{id}"/>
                 <sl:card>

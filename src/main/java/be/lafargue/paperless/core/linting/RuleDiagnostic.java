@@ -7,14 +7,15 @@ import java.util.List;
  * français, et les identifiants des définitions concernées pour que l'écran puisse construire des
  * liens vers leurs pages d'édition respectives.
  *
- * @param invalidatesRule vrai si ce constat rend une règle active structurellement inutilisable
- *                        (elle ne pourra jamais être sélectionnée, ou jamais automatiquement) —
- *                        remonté en plus comme icône/bandeau sur les règles concernées, par
- *                        opposition à un constat purement informatif (recouvrement, catégorie
- *                        demandée mais inutilisée dans le chemin/nom)
+ * @param invalidatesDefinition vrai si ce constat rend une définition active (règle, type,
+ *                              catégorie ou tag) structurellement inutilisable (elle ne pourra
+ *                              jamais être sélectionnée, ou jamais automatiquement) — remonté en
+ *                              plus comme icône/bandeau sur les définitions concernées, par
+ *                              opposition à un constat purement informatif (recouvrement,
+ *                              catégorie demandée mais inutilisée dans le chemin/nom)
  */
 public record RuleDiagnostic(String message, List<String> ruleIds, List<String> typeIds, List<String> categoryIds,
-                              boolean invalidatesRule) {
+                              List<String> tagIds, boolean invalidatesDefinition) {
 
     public RuleDiagnostic {
         if (ruleIds == null) {
@@ -25,6 +26,9 @@ public record RuleDiagnostic(String message, List<String> ruleIds, List<String> 
         }
         if (categoryIds == null) {
             categoryIds = List.of();
+        }
+        if (tagIds == null) {
+            tagIds = List.of();
         }
     }
 }

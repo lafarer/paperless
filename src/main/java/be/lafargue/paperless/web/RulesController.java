@@ -104,7 +104,7 @@ public class RulesController {
     private Map<String, String> invalidatingMessagesByRuleId() {
         Map<String, String> messagesByRuleId = new HashMap<>();
         for (RuleDiagnostic diagnostic : RuleLinter.lint(definitionsStore.current())) {
-            if (!diagnostic.invalidatesRule()) {
+            if (!diagnostic.invalidatesDefinition()) {
                 continue;
             }
             for (String ruleId : diagnostic.ruleIds()) {

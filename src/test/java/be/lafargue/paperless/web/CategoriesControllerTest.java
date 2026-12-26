@@ -2,8 +2,11 @@ package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
+import be.lafargue.paperless.core.definitions.KeywordMatch;
+import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
+import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateCategoryIdException;
 import be.lafargue.paperless.inbox.InboxScanner;
@@ -142,5 +145,30 @@ class CategoriesControllerTest {
 
         verify(usageStore).reset("personne");
         verify(usageStore).reset("jean");
+    }
+
+    @Test
+    void listShowsTheInvalidIconForACategoryDisabledButStillDemanded() throws Exception {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of("vehicule"), "{vehicule}", true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(disabled), List.of(), List.of()));
+
+        mockMvc.perform(get("/categories"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("toujours demandée")));
+    }
+
+    @Test
+    void editFormShowsTheWarningBannerForACategoryDisabledButStillDemanded() throws Exception {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of("vehicule"), "{vehicule}", true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(disabled), List.of(), List.of()));
+
+        mockMvc.perform(get("/categories/{id}/edit", "vehicule"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("toujours demandée")));
     }
 }

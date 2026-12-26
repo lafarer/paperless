@@ -35,6 +35,8 @@
                                th:href="@{/types/{id}/edit(id=${id})}" th:text="|Type : ${id}|">Type</a>
                             <a th:each="id : ${diagnostic.categoryIds}" class="underline text-xs"
                                th:href="@{/categories/{id}/edit(id=${id})}" th:text="|Catégorie : ${id}|">Catégorie</a>
+                            <a th:each="id : ${diagnostic.tagIds}" class="underline text-xs"
+                               th:href="@{/tags/{id}/edit(id=${id})}" th:text="|Tag : ${id}|">Tag</a>
                         </div>
                     </sl:alert-description>
                 </sl:alert>

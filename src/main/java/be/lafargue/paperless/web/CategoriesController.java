@@ -4,6 +4,8 @@ import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.RequestedCategories;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
+import be.lafargue.paperless.core.linting.RuleDiagnostic;
+import be.lafargue.paperless.core.linting.RuleLinter;
 import be.lafargue.paperless.definitions.CategoryNotFoundException;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateCategoryIdException;
@@ -24,6 +26,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -50,7 +53,27 @@ public class CategoriesController {
         model.addAttribute("tagNamesByCategory", tagNamesByCategory());
         model.addAttribute("usageStats", usageStore.all());
         model.addAttribute("sort", sort);
+        model.addAttribute("invalidMessagesByCategoryId", invalidityMessagesByCategoryId());
         return "categories/list";
+    }
+
+    /**
+     * Constats du {@link RuleLinter} qui rendent une catégorie active structurellement
+     * inutilisable (désactivée mais toujours demandée, demandée mais sans tag actif) : signal
+     * lecture seule, purement informatif (rien n'empêche l'enregistrement).
+     */
+    private Map<String, String> invalidityMessagesByCategoryId() {
+        Map<String, String> messagesByCategoryId = new HashMap<>();
+        for (RuleDiagnostic diagnostic : RuleLinter.lint(definitionsStore.current())) {
+            if (!diagnostic.invalidatesDefinition()) {
+                continue;
+            }
+            for (String categoryId : diagnostic.categoryIds()) {
+                messagesByCategoryId.merge(categoryId, diagnostic.message(),
+                        (existing, added) -> existing + " " + added);
+            }
+        }
+        return messagesByCategoryId;
     }
 
     @PostMapping("/{id}/delete")
@@ -104,6 +127,9 @@ public class CategoriesController {
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable String id, Model model) {
         model.addAttribute("form", CategoryForm.from(findOrThrow(id)));
+        String invalidityMessage = invalidityMessagesByCategoryId().get(id);
+        model.addAttribute("invalidityMessages",
+                invalidityMessage == null ? List.<String>of() : List.of(invalidityMessage));
         populateFormModel(model, "/categories/" + id);
         return "categories/form";
     }

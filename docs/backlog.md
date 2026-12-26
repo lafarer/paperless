@@ -304,11 +304,35 @@ inutilisable (pas juste informatifs) — type/catégorie demandée désactivé o
 demandée sans aucun tag actif, règle sans aucun type (atteignable seulement via un fichier modifié à
 la main). Ces cas remontent en plus comme l'icône "invalide" dans `/rules` et le bandeau
 d'avertissement de `/rules/{id}/edit` (même mécanisme que `StaticValidator`, tranche 12), via un
-second signal en lecture seule (`RuleDiagnostic.invalidatesRule`) distinct de `StaticValidator` —
-qui lui bloque aussi l'enregistrement : il ne doit pas empêcher de sauvegarder une règle qui cite un
-type qu'on vient de désactiver. Le recouvrement total et la catégorie demandée jamais utilisée dans
-le chemin/nom restent informatifs uniquement (ni l'un ni l'autre ne casse la résolution de la
+second signal en lecture seule (`RuleDiagnostic.invalidatesDefinition`) distinct de `StaticValidator`
+— qui lui bloque aussi l'enregistrement : il ne doit pas empêcher de sauvegarder une règle qui cite
+un type qu'on vient de désactiver. Le recouvrement total et la catégorie demandée jamais utilisée
+dans le chemin/nom restent informatifs uniquement (ni l'un ni l'autre ne casse la résolution de la
 règle).
+
+**Deuxième extension demandée après coup :** même signal, dans l'autre sens, sur les écrans types,
+catégories et tags — qu'une définition affiche sa propre icône "invalide" quand elle dépend de
+quelque chose de cassé, ou quand elle est la cause d'une règle cassée :
+- un type qui demande une catégorie désactivée (la catégorie supprimée est déjà couverte par le
+  décalage que `StaticValidator` détecte déjà entre `requestedCategoryIds` et ce que le nom de
+  fichier déduit) ;
+- un type désactivé mais toujours cité par une règle active (symétrique de ce qui existait déjà côté
+  règle, affiché en plus côté type) ;
+- une catégorie désactivée mais toujours demandée (par un type actif ou une règle active), ou
+  demandée mais sans aucun tag actif — portée élargie : un type dont le nom de fichier déduit une
+  catégorie compte déjà comme une demande, même si aucune règle ne sélectionne encore ce type ;
+- un tag **actif** référençant une catégorie désactivée ou supprimée (un tag inactif sous une
+  catégorie inactive n'est pas un problème, les deux sont déjà hors service).
+
+`/categories` et `/tags` n'avaient aucun mécanisme d'icône/bandeau avant cette extension (`Category`
+et `Tag` n'ont pas de `StaticValidator.validate`) : nouveaux attributs de modèle propres, nouveau
+rendu dans leurs templates, sur le modèle visuel de `types/form.html`.
+
+Point d'attention corrigé en cours de route : les constats sur une catégorie (sans tag actif,
+désactivée mais demandée) ne portent **pas** les identifiants des types qui la demandent dans leur
+propre `typeIds()` (seulement dans `ruleIds()`, pour l'escalade déjà voulue côté règles) — sinon
+`TypesController` aurait affiché à tort ce constat sur l'icône du type demandeur, alors que c'est la
+catégorie qui est cassée, pas lui.
 
 ## 15. Déploiement Docker derrière Traefik — statut : à faire
 

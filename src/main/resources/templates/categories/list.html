@@ -49,9 +49,15 @@
                 <tr class="row-clickable"
                     th:attr="data-href=@{/categories/{id}/edit(id=${category.id})}">
                     <td>
-                        <sl:icon th:name="${category.active ? 'circle-check' : 'circle-dashed'}"
-                                 th:style="|color:${category.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
-                                 th:aria-label="${category.active ? 'actif' : 'inactif'}"/>
+                        <div class="flex items-center gap-1">
+                            <sl:icon th:name="${category.active ? 'circle-check' : 'circle-dashed'}"
+                                     th:style="|color:${category.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
+                                     th:aria-label="${category.active ? 'actif' : 'inactif'}"/>
+                            <span th:if="${invalidMessagesByCategoryId.containsKey(category.id)}"
+                                  th:title="${invalidMessagesByCategoryId.get(category.id)}">
+                                <sl:icon name="triangle-alert" style="color:var(--warning);"/>
+                            </span>
+                        </div>
                     </td>
                     <td>
                         <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
