@@ -27,7 +27,28 @@
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
+            <div class="mb-4 max-w-xs">
+                <sl:select name="filter" placeholder="Filtrer"
+                           hx:get="@{/inbox/documents}" hx-trigger="change" hx-target="#inbox-list" hx-swap="outerHTML">
+                    <sl:select-item value="all" th:selected="${filter == 'all'}">Tous</sl:select-item>
+                    <sl:select-item value="ready" th:selected="${filter == 'ready'}">Prêts</sl:select-item>
+                    <sl:select-item value="unsupported" th:selected="${filter == 'unsupported'}">Non supportés</sl:select-item>
+                    <sl:select-group th:if="${not #lists.isEmpty(filterRuleOptions)}" label="Par règle">
+                        <sl:select-item th:each="option : ${filterRuleOptions}" th:value="|rule:${option.id}|"
+                                        th:selected="${filter == 'rule:' + option.id}">
+                            [[${option.name}]]
+                        </sl:select-item>
+                    </sl:select-group>
+                    <sl:select-group th:if="${not #lists.isEmpty(filterTypeOptions)}" label="Par type">
+                        <sl:select-item th:each="option : ${filterTypeOptions}" th:value="|type:${option.id}|"
+                                        th:selected="${filter == 'type:' + option.id}">
+                            [[${option.name}]]
+                        </sl:select-item>
+                    </sl:select-group>
+                </sl:select>
+            </div>
             <div th:replace="~{inbox/documents :: list}"></div>
+            <div id="modal-root"></div>
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>

@@ -174,7 +174,7 @@ Réfs : analyse §4.3 (positions), §5.2 (position des mots), §6.2 · architect
 - Les rectangles de surlignage sont calculés par le serveur à partir des positions normalisées
   (0 à 1), indépendamment de la résolution d'affichage.
 
-## 10. Filtres de l'inbox et validation groupée — statut : à faire
+## 10. Filtres de l'inbox et validation groupée — statut : fait
 
 Réfs : analyse §6.1 (filtres, validation groupée).
 

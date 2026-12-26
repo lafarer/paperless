@@ -31,6 +31,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -66,13 +67,40 @@ public class ValidationService {
      * qu'il soit légèrement périmé en cas de validation concurrente d'un autre document).
      */
     public Path previewRelativePath(InboxDocument document) {
-        return resolveRelativePath(document);
+        return resolve(document).relativePath();
+    }
+
+    /**
+     * Repli ou jeton sans valeur détecté à l'exécution pendant la résolution du nom/chemin — pas
+     * depuis les catégories demandées déclarées (qui peuvent être périmées, voir tranche 12, pas
+     * encore faite) : un jeton utilisé par le gabarit en vigueur mais absent de la définition
+     * concernée serait sinon silencieusement retiré (§4.2) sans que l'utilisateur le sache.
+     */
+    public record NamingWarnings(boolean usingDefaultPath, boolean usingDefaultFileNameTemplate,
+                                  List<String> missingTokenNames) {
+        public boolean isEmpty() {
+            return !usingDefaultPath && !usingDefaultFileNameTemplate && missingTokenNames.isEmpty();
+        }
+    }
+
+    /**
+     * Résumé pour la liste de l'inbox et l'aperçu de validation groupée (tranche 10) : même calcul
+     * que {@link #previewRelativePath}, sans le refaire une 3e fois.
+     */
+    public record DocumentSummary(boolean ready, String effectiveTypeId, String effectiveRuleId,
+                                   int ruleCandidateCount, NamingWarnings warnings, Path relativePath) {
+    }
+
+    public DocumentSummary summarize(InboxDocument document) {
+        Resolution resolution = resolve(document);
+        return new DocumentSummary(resolution.ready(), resolution.effectiveTypeId(), resolution.effectiveRuleId(),
+                resolution.ruleCandidateCount(), resolution.warnings(), resolution.relativePath());
     }
 
     public void validate(InboxDocument document) throws IOException {
         archivingLock.lock();
         try {
-            Path relativePath = resolveRelativePath(document);
+            Path relativePath = resolve(document).relativePath();
             Path destination = archiveFiles.prepareDestination(relativePath);
             inboxFiles.moveTo(document.relativePath(), destination);
             analysisStore.delete(document.contentHash());
@@ -81,7 +109,11 @@ public class ValidationService {
         }
     }
 
-    private Path resolveRelativePath(InboxDocument document) {
+    private record Resolution(boolean ready, String effectiveTypeId, String effectiveRuleId, int ruleCandidateCount,
+                               NamingWarnings warnings, Path relativePath) {
+    }
+
+    private Resolution resolve(InboxDocument document) {
         String fileName = document.fileName();
         int dot = fileName.lastIndexOf('.');
         String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
@@ -160,7 +192,28 @@ public class ValidationService {
         Path resolvedDirectory = path;
         String resolvedFileName = ArchiveNaming.uniqueFileName(baseName, extension,
                 candidate -> archiveFiles.exists(resolvedDirectory.resolve(candidate)));
-        return resolvedDirectory.resolve(resolvedFileName);
+
+        Set<String> usedTokenNames = new HashSet<>(ArchiveNaming.tokenNames(template));
+        effectiveRule.ifPresent(rule -> usedTokenNames.addAll(ArchiveNaming.pathTokenNames(rule.path())));
+        List<String> missingTokenNames = usedTokenNames.stream()
+                .filter(name -> !tokens.containsKey(name))
+                .sorted()
+                .toList();
+
+        boolean usingDefaultFileNameTemplate = isBlank(effectiveRule.map(Rule::fileNameTemplate).orElse(null))
+                && isBlank(typeFileNameTemplate);
+        NamingWarnings warnings = new NamingWarnings(effectiveRule.isEmpty(), usingDefaultFileNameTemplate,
+                missingTokenNames);
+
+        boolean ready = effectiveTypeId != null && effectiveDate != null && effectiveRule.isPresent()
+                && missingTokenNames.isEmpty();
+
+        return new Resolution(ready, effectiveTypeId, effectiveRuleId, ruleProposition.candidates().size(), warnings,
+                resolvedDirectory.resolve(resolvedFileName));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private static List<String> wordsOf(StoredAnalysis analysis) {

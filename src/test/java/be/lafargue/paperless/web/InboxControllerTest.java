@@ -245,7 +245,7 @@ class InboxControllerTest {
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
-        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
 
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
@@ -305,7 +305,7 @@ class InboxControllerTest {
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));
-        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
 
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
@@ -326,7 +326,7 @@ class InboxControllerTest {
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture, autre), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", "autre")));
-        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
 
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
@@ -381,7 +381,7 @@ class InboxControllerTest {
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));
-        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
 
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
@@ -454,7 +454,7 @@ class InboxControllerTest {
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysisWithDateCandidate("hash-pdf", null, null)));
-        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
 
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
@@ -535,7 +535,7 @@ class InboxControllerTest {
         when(definitionsStore.current())
                 .thenReturn(new Definitions(List.of(), List.of(personne), List.of(jean), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysisWithTagCandidate("hash-pdf", null)));
-        when(validationService.previewRelativePath(document)).thenReturn(Path.of("divers/a-classer/facture.pdf"));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
 
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
@@ -593,6 +593,11 @@ class InboxControllerTest {
                 .andExpect(status().is3xxRedirection());
 
         verify(analysisStore).save(analysis.withTagChoiceReset("personne"));
+    }
+
+    private static ValidationService.DocumentSummary summaryFor(Path relativePath) {
+        return new ValidationService.DocumentSummary(false, null, null, 0,
+                new ValidationService.NamingWarnings(false, false, List.of()), relativePath);
     }
 
     private static StoredAnalysis analysisWithTagCandidate(String hash, TagChoice chosenTagChoice) {

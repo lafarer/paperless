@@ -69,6 +69,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -103,14 +104,14 @@ public class InboxController {
     }
 
     @GetMapping
-    public String index(Model model) {
-        populateList(model);
+    public String index(@RequestParam(defaultValue = "all") String filter, Model model) {
+        populateList(model, filter);
         return "inbox/index";
     }
 
     @GetMapping("/documents")
-    public String documents(Model model) {
-        populateList(model);
+    public String documents(@RequestParam(defaultValue = "all") String filter, Model model) {
+        populateList(model, filter);
         return "inbox/documents :: list";
     }
 
@@ -119,8 +120,9 @@ public class InboxController {
         InboxDocument found = findOrThrow(documentId);
         model.addAttribute("document", InboxDocumentView.of(found, analysisStore, extractionQueue));
         if (found.format() instanceof SupportedFormat) {
-            Path preview = validationService.previewRelativePath(found);
-            model.addAttribute("proposedArchivePath", toDisplayPath(preview));
+            ValidationService.DocumentSummary summary = validationService.summarize(found);
+            model.addAttribute("proposedArchivePath", toDisplayPath(summary.relativePath()));
+            model.addAttribute("namingWarnings", summary.warnings());
             populateTypeSection(model, found);
         }
         return "inbox/document";
@@ -271,6 +273,7 @@ public class InboxController {
 
     @DeleteMapping("/{documentId}")
     public String delete(@PathVariable String documentId,
+                          @RequestParam(defaultValue = "all") String filter,
                           @RequestHeader(value = "HX-Target", required = false) String hxTarget,
                           HttpServletResponse response,
                           Model model) throws IOException {
@@ -283,12 +286,13 @@ public class InboxController {
         if (!"inbox-list".equals(hxTarget)) {
             response.setHeader("HX-Redirect", "/inbox");
         }
-        populateList(model);
+        populateList(model, filter);
         return "inbox/documents :: list";
     }
 
     @PostMapping("/{documentId}/validate")
     public String validate(@PathVariable String documentId,
+                            @RequestParam(defaultValue = "all") String filter,
                             @RequestHeader(value = "HX-Target", required = false) String hxTarget,
                             HttpServletResponse response,
                             Model model) throws IOException {
@@ -303,14 +307,52 @@ public class InboxController {
         if (!"inbox-list".equals(hxTarget)) {
             response.setHeader("HX-Redirect", "/inbox");
         }
-        populateList(model);
+        populateList(model, filter);
+        return "inbox/documents :: list";
+    }
+
+    public record SelectionPreviewRow(String documentId, String fileName, String currentPath, String proposedPath) {
+    }
+
+    @PostMapping("/validate-selection/preview")
+    public String validateSelectionPreview(@RequestParam(required = false) List<String> selected,
+                                            @RequestParam(defaultValue = "all") String filter, Model model) {
+        List<SelectionPreviewRow> rows = (selected == null ? List.<String>of() : selected).stream()
+                .map(this::findOrThrow)
+                .map(document -> new SelectionPreviewRow(DocumentId.encode(document.relativePath()),
+                        document.fileName(), toDisplayPath(document.relativePath()),
+                        toDisplayPath(validationService.summarize(document).relativePath())))
+                .toList();
+        model.addAttribute("selectionRows", rows);
+        model.addAttribute("filter", filter);
+        return "inbox/documents :: validateSelectionDialog";
+    }
+
+    @PostMapping("/validate-selection")
+    public String validateSelection(@RequestParam(required = false) List<String> confirmed,
+                                     @RequestParam(defaultValue = "all") String filter,
+                                     HttpServletResponse response, Model model) {
+        for (String documentId : confirmed == null ? List.<String>of() : confirmed) {
+            try {
+                InboxDocument document = findOrThrow(documentId);
+                if (document.format() instanceof SupportedFormat) {
+                    validationService.validate(document);
+                }
+            } catch (DocumentNotFoundException | IOException ignored) {
+                // un document déjà traité, supprimé ou en échec ne bloque pas le reste de la sélection
+                // (chaque validation est atomique et indépendante, §6.4)
+            }
+        }
+        scanner.scan();
+        response.setHeader("HX-Trigger", "sl-dialog-close");
+        populateList(model, filter);
         return "inbox/documents :: list";
     }
 
     @PostMapping("/tesseract-recheck")
-    public String recheckTesseract(Model model) {
+    public String recheckTesseract(@RequestParam(defaultValue = "all") String filter, Model model) {
         tesseractAvailabilityChecker.recheckNow();
-        populateList(model);
+        populateList(model, filter);
         return "inbox/documents :: list";
     }
 
@@ -536,14 +578,92 @@ public class InboxController {
         return scanner.find(relativePath).orElseThrow(DocumentNotFoundException::new);
     }
 
-    private void populateList(Model model) {
-        List<InboxDocumentView> documents = scanner.currentDocuments().stream()
+    public record FilterOptionView(String id, String name) {
+    }
+
+    public record InboxRowView(String documentId, String fileName, String subfolder, boolean supported,
+                                String unsupportedReason, String extractionStatus, String extractionErrorMessage,
+                                boolean ready, boolean selectable, boolean hasWarnings, String ruleLabel,
+                                String destination) {
+    }
+
+    private void populateList(Model model, String filter) {
+        List<InboxDocument> inboxDocuments = scanner.currentDocuments();
+        List<InboxDocumentView> allViews = inboxDocuments.stream()
                 .map(document -> InboxDocumentView.of(document, analysisStore, extractionQueue))
                 .toList();
-        model.addAttribute("documents", documents);
+
+        Map<String, ValidationService.DocumentSummary> summaries = new HashMap<>();
+        for (int i = 0; i < inboxDocuments.size(); i++) {
+            InboxDocumentView view = allViews.get(i);
+            if ("extrait".equals(view.extractionStatus())) {
+                summaries.put(view.documentId(), validationService.summarize(inboxDocuments.get(i)));
+            }
+        }
+
+        Set<String> typeIdsPresent = summaries.values().stream()
+                .map(ValidationService.DocumentSummary::effectiveTypeId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Set<String> ruleIdsPresent = summaries.values().stream()
+                .map(ValidationService.DocumentSummary::effectiveRuleId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        List<FilterOptionView> filterTypeOptions = definitionsStore.current().types().stream()
+                .filter(type -> typeIdsPresent.contains(type.id()))
+                .map(type -> new FilterOptionView(type.id(), type.name()))
+                .toList();
+        List<Rule> allRules = definitionsStore.current().rules();
+        List<FilterOptionView> filterRuleOptions = allRules.stream()
+                .filter(rule -> ruleIdsPresent.contains(rule.id()))
+                .map(rule -> new FilterOptionView(rule.id(), rule.name()))
+                .toList();
+
+        List<InboxRowView> rows = allViews.stream()
+                .map(view -> toRowView(view, summaries.get(view.documentId()), allRules))
+                .filter(row -> matchesFilter(row, summaries.get(row.documentId()), filter))
+                .toList();
+
+        model.addAttribute("rows", rows);
+        model.addAttribute("filter", filter);
+        model.addAttribute("filterTypeOptions", filterTypeOptions);
+        model.addAttribute("filterRuleOptions", filterRuleOptions);
         model.addAttribute("scanDelaySeconds", properties.getInboxScanDelay().toSeconds());
         model.addAttribute("tesseractStatus", tesseractAvailabilityChecker.currentStatus());
         model.addAttribute("definitionsReloadErrors", definitionsStore.lastReloadErrors());
+    }
+
+    private InboxRowView toRowView(InboxDocumentView view, ValidationService.DocumentSummary summary,
+                                    List<Rule> allRules) {
+        return new InboxRowView(view.documentId(), view.fileName(), view.subfolder(), view.supported(),
+                view.unsupportedReason(), view.extractionStatus(), view.extractionErrorMessage(),
+                summary != null && summary.ready(), "extrait".equals(view.extractionStatus()),
+                summary != null && !summary.warnings().isEmpty(), ruleLabel(summary, allRules), destination(summary));
+    }
+
+    private static String ruleLabel(ValidationService.DocumentSummary summary, List<Rule> allRules) {
+        if (summary == null) {
+            return "—";
+        }
+        if (summary.effectiveRuleId() != null) {
+            return allRules.stream().filter(rule -> rule.id().equals(summary.effectiveRuleId()))
+                    .findFirst().map(Rule::name).orElse("—");
+        }
+        return summary.ruleCandidateCount() == 0 ? "Aucune règle correspondante"
+                : summary.ruleCandidateCount() + " règles correspondantes";
+    }
+
+    private String destination(ValidationService.DocumentSummary summary) {
+        return summary == null ? "—" : toDisplayPath(summary.relativePath());
+    }
+
+    private static boolean matchesFilter(InboxRowView row, ValidationService.DocumentSummary summary,
+                                          String filter) {
+        return switch (filter == null ? "all" : filter) {
+            case "ready" -> row.ready();
+            case "unsupported" -> !row.supported();
+            case String f when f.startsWith("rule:") -> summary != null && f.substring(5).equals(summary.effectiveRuleId());
+            case String f when f.startsWith("type:") -> summary != null && f.substring(5).equals(summary.effectiveTypeId());
+            default -> true;
+        };
     }
 
     @ExceptionHandler(DocumentNotFoundException.class)

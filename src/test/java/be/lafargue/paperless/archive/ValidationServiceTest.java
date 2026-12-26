@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -165,6 +166,64 @@ class ValidationServiceTest {
         Path preview = service.previewRelativePath(document);
 
         assertThat(preview).isEqualTo(Path.of("vehicules/kia-ev6/facture.pdf"));
+    }
+
+    @Test
+    void tokenNotDeclaredAsRequestedCategoryIsReportedAsMissingAndBreaksReadiness() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        // additionalCategoryIds vide : "vehicule" n'est pas déclaré alors que le chemin l'utilise —
+        // reproduit le gabarit périmé (catégorie renommée, ou simplement jamais déclarée).
+        Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of(),
+                "vehicules/{vehicule}", null, null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
+        UserChoices choices = UserChoices.empty().withChosenTypeId("facture")
+                .withChosenDate(LocalDate.of(2023, 4, 17), null);
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture", choices)));
+
+        ValidationService.DocumentSummary summary = service.summarize(document);
+
+        assertThat(summary.warnings().missingTokenNames()).containsExactly("vehicule");
+        assertThat(summary.ready()).isFalse();
+    }
+
+    @Test
+    void noEffectiveRuleReportsBothDefaultFallbacks() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
+                UserChoices.empty().withChosenTypeId("facture"))));
+
+        ValidationService.DocumentSummary summary = service.summarize(document);
+
+        assertThat(summary.warnings().usingDefaultPath()).isTrue();
+        assertThat(summary.warnings().usingDefaultFileNameTemplate()).isTrue();
+        assertThat(summary.ready()).isFalse();
+    }
+
+    @Test
+    void fullyResolvedDocumentHasNoWarningsAndIsReady() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
+        Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
+                "vehicules/{vehicule}", "Acme_{type}", null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture), List.of(vehicule), List.of(), List.of(rule)));
+        UserChoices choices = UserChoices.empty().withChosenTypeId("facture")
+                .withTagChoice("vehicule", TagChoice.ofFreeText("Kia EV6"))
+                .withChosenDate(LocalDate.of(2023, 4, 17), null);
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture", choices)));
+
+        ValidationService.DocumentSummary summary = service.summarize(document);
+
+        assertThat(summary.warnings().isEmpty()).isTrue();
+        assertThat(summary.ready()).isTrue();
     }
 
     private static StoredAnalysis extractedAnalysis(String hash, String word, UserChoices choices) {

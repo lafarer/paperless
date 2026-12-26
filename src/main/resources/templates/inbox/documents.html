@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
 <body>
 <div id="inbox-list" th:fragment="list"
-     hx:get="@{/inbox/documents}"
+     hx:get="@{/inbox/documents(filter=${filter})}"
      hx:trigger="|every ${scanDelaySeconds}s|"
      hx-swap="outerHTML">
 
@@ -22,7 +22,7 @@
                 </a>
             </p>
             <p>
-                <sl:button hx:post="@{/inbox/tesseract-recheck}" hx-target="#inbox-list" hx-swap="outerHTML"
+                <sl:button hx:post="@{/inbox/tesseract-recheck(filter=${filter})}" hx-target="#inbox-list" hx-swap="outerHTML"
                            variant="outline" size="icon-sm" aria-label="Revérifier Tesseract">
                     <sl:icon name="refresh-cw"/>
                 </sl:button>
@@ -39,40 +39,73 @@
         </sl:alert-description>
     </sl:alert>
 
-    <sl:item-group th:if="${not #lists.isEmpty(documents)}" layout="list">
-        <th:block th:each="doc : ${documents}">
-            <sl:item variant="outline" th:id="|doc-${doc.documentId}|">
-                <sl:item-content>
-                    <sl:item-title level="4" th:text="${doc.fileName}">facture.pdf</sl:item-title>
-                    <sl:item-description th:if="${doc.subfolder}" th:text="${doc.subfolder}">sous-dossier</sl:item-description>
-                    <sl:badge th:if="${!doc.supported}" variant="warning" th:text="${doc.unsupportedReason}">
+    <form id="bulk-select-form" th:if="${not #lists.isEmpty(rows)}">
+    <sl:table id="inbox-table">
+        <thead>
+        <tr>
+            <th style="width:2.5rem;"><span class="sl-sr-only">Sélection</span></th>
+            <th>Fichier</th>
+            <th>Statut</th>
+            <th>Règle</th>
+            <th>Destination</th>
+            <th><span class="sl-sr-only">Actions</span></th>
+        </tr>
+        </thead>
+        <tbody>
+        <th:block th:each="row : ${rows}">
+            <tr th:class="${row.supported} ? 'row-clickable' : ''"
+                th:attr="data-href=${row.supported} ? @{/inbox/{id}(id=${row.documentId})} : null">
+                <td>
+                    <sl:checkbox th:if="${row.selectable}" name="selected" th:value="${row.documentId}"/>
+                </td>
+                <td>
+                    <strong th:text="${row.fileName}">facture.pdf</strong>
+                    <div th:if="${row.subfolder}" class="text-xs text-muted-foreground font-mono" th:text="${row.subfolder}">sous-dossier</div>
+                </td>
+                <td>
+                    <sl:badge th:if="${!row.supported}" variant="warning" th:text="${row.unsupportedReason}">
                         non supporté
                     </sl:badge>
-                    <sl:badge th:if="${doc.extractionStatus == 'en_attente'}" variant="secondary">en attente</sl:badge>
-                    <sl:badge th:if="${doc.extractionStatus == 'en_cours'}" variant="info">extraction en cours</sl:badge>
-                    <sl:badge th:if="${doc.extractionStatus == 'extrait'}" variant="success">extrait</sl:badge>
-                    <sl:badge th:if="${doc.extractionStatus == 'erreur'}" variant="destructive" th:text="${doc.extractionErrorMessage}">
+                    <sl:badge th:if="${row.extractionStatus == 'en_attente'}" variant="secondary">en attente</sl:badge>
+                    <sl:badge th:if="${row.extractionStatus == 'en_cours'}" variant="info">extraction en cours</sl:badge>
+                    <sl:badge th:if="${row.extractionStatus == 'extrait'}" variant="success">extrait</sl:badge>
+                    <sl:badge th:if="${row.extractionStatus == 'erreur'}" variant="destructive" th:text="${row.extractionErrorMessage}">
                         erreur
                     </sl:badge>
-                </sl:item-content>
-                <sl:item-actions>
-                    <sl:button th:if="${doc.supported}" as="a" th:href="@{/inbox/{id}(id=${doc.documentId})}"
-                               variant="outline" size="sm">
-                        Aperçu
-                    </sl:button>
-                    <sl:button th:attr="commandfor=|delete-${doc.documentId}|" command="show-modal"
-                               variant="destructive" size="sm">
-                        Supprimer
-                    </sl:button>
-                </sl:item-actions>
-            </sl:item>
+                    <sl:badge th:if="${row.ready}" variant="success">Prêt</sl:badge>
+                </td>
+                <td th:text="${row.ruleLabel}">Facture Acme fictive</td>
+                <td class="font-mono text-xs text-muted-foreground">
+                    <span th:text="${row.destination}">factures/facture.pdf</span>
+                    <sl:icon th:if="${row.hasWarnings}" name="circle-alert" style="color:var(--warning);"
+                             title="Destination incomplète : ouvrir le document pour le détail"/>
+                </td>
+                <td data-align="end">
+                    <sl:dropdown-menu th:id="|doc-${row.documentId}-actions|">
+                        <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
+                                                   th:aria-label="|Actions pour ${row.fileName}|">
+                            <sl:icon name="ellipsis"/>
+                        </sl:dropdown-menu-trigger>
+                        <sl:dropdown-menu-content align="end">
+                            <sl:dropdown-menu-item th:if="${row.supported}" as="a"
+                                                    th:href="@{/inbox/{id}(id=${row.documentId})}">
+                                <sl:icon name="eye"/>Aperçu
+                            </sl:dropdown-menu-item>
+                            <sl:dropdown-menu-item variant="destructive"
+                                                    th:attr="commandfor=|delete-${row.documentId}|" command="show-modal">
+                                <sl:icon name="trash"/>Supprimer
+                            </sl:dropdown-menu-item>
+                        </sl:dropdown-menu-content>
+                    </sl:dropdown-menu>
+                </td>
+            </tr>
 
-            <sl:alert-dialog th:id="|delete-${doc.documentId}|" size="sm">
+            <sl:alert-dialog th:id="|delete-${row.documentId}|" size="sm">
                 <sl:alert-dialog-header>
                     <sl:alert-dialog-media variant="destructive">
                         <sl:icon name="trash"/>
                     </sl:alert-dialog-media>
-                    <sl:alert-dialog-title th:text="|Supprimer ${doc.fileName} ?|">Supprimer ?</sl:alert-dialog-title>
+                    <sl:alert-dialog-title th:text="|Supprimer ${row.fileName} ?|">Supprimer ?</sl:alert-dialog-title>
                     <sl:alert-dialog-description>
                         Le fichier sera supprimé définitivement, sans corbeille.
                     </sl:alert-dialog-description>
@@ -80,22 +113,79 @@
                 <sl:alert-dialog-footer>
                     <sl:alert-dialog-cancel/>
                     <sl:button variant="destructive"
-                               hx:delete="@{/inbox/{id}(id=${doc.documentId})}"
+                               hx:delete="@{/inbox/{id}(id=${row.documentId},filter=${filter})}"
                                hx-target="#inbox-list" hx-swap="outerHTML">
                         Supprimer
                     </sl:button>
                 </sl:alert-dialog-footer>
             </sl:alert-dialog>
         </th:block>
-    </sl:item-group>
+        </tbody>
+    </sl:table>
+        <div class="mt-3">
+            <sl:button hx:post="@{/inbox/validate-selection/preview(filter=${filter})}"
+                       hx-include="#bulk-select-form" hx-target="#modal-root" hx-swap="innerHTML"
+                       variant="default" size="sm">
+                Valider la sélection
+            </sl:button>
+        </div>
+    </form>
 
-    <sl:empty th:if="${#lists.isEmpty(documents)}" border>
+    <sl:empty th:if="${#lists.isEmpty(rows)}" border>
         <sl:empty-header>
             <sl:empty-media variant="icon"><sl:icon name="inbox"/></sl:empty-media>
             <sl:empty-title level="3">Inbox vide</sl:empty-title>
             <sl:empty-description>Aucun document en attente pour le moment.</sl:empty-description>
         </sl:empty-header>
     </sl:empty>
+
+    <script>
+        if (!window.__inboxRowClickBound) {
+            window.__inboxRowClickBound = true;
+            document.addEventListener('click', function (event) {
+                var row = event.target.closest('tr[data-href]');
+                if (!row || event.target.closest('a, button, input')) {
+                    return;
+                }
+                window.location.href = row.getAttribute('data-href');
+            });
+        }
+    </script>
 </div>
+
+<sl:dialog id="validate-selection" th:fragment="validateSelectionDialog" open size="lg">
+    <sl:dialog-header>
+        <sl:dialog-title>Valider la sélection</sl:dialog-title>
+    </sl:dialog-header>
+
+    <input type="hidden" name="filter" th:value="${filter}"/>
+
+    <sl:empty th:if="${#lists.isEmpty(selectionRows)}" border>
+        <sl:empty-header>
+            <sl:empty-title level="4">Aucun document sélectionné</sl:empty-title>
+        </sl:empty-header>
+    </sl:empty>
+
+    <div th:unless="${#lists.isEmpty(selectionRows)}" class="flex flex-col gap-2" style="max-height:60vh; overflow-y:auto;">
+        <label th:each="row : ${selectionRows}" class="flex items-center gap-3 border rounded-md p-2">
+            <sl:checkbox name="confirmed" th:value="${row.documentId}" checked/>
+            <span class="flex flex-col text-sm min-w-0">
+                <span class="font-mono truncate" th:text="${row.currentPath}">facture.pdf</span>
+                <span class="text-muted-foreground">&rarr;</span>
+                <span class="font-mono truncate" th:text="${row.proposedPath}">factures/facture.pdf</span>
+            </span>
+        </label>
+    </div>
+
+    <sl:dialog-footer>
+        <sl:button commandfor="validate-selection" command="close" variant="outline">Annuler</sl:button>
+        <sl:button th:unless="${#lists.isEmpty(selectionRows)}"
+                   hx:post="@{/inbox/validate-selection}" hx-include="#validate-selection"
+                   hx-target="#inbox-list" hx-swap="outerHTML"
+                   variant="default">
+            Confirmer
+        </sl:button>
+    </sl:dialog-footer>
+</sl:dialog>
 </body>
 </html>
