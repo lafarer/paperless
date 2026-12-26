@@ -473,8 +473,7 @@ class InboxControllerTest {
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
                         "/inbox/{id}/date", documentId)
-                        .param("date", "2023-04-17")
-                        .param("label", "Date"))
+                        .param("choice", "2023-04-17~Date"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                         .redirectedUrl("/inbox/" + documentId));
@@ -493,7 +492,7 @@ class InboxControllerTest {
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
                         "/inbox/{id}/date", documentId)
-                        .param("date", "2023-06-01"))
+                        .param("choice", "2023-06-01"))
                 .andExpect(status().is3xxRedirection());
 
         verify(analysisStore).save(analysis.withChosenDate(LocalDate.of(2023, 6, 1), null));

@@ -60,9 +60,9 @@
                 <!-- Décisions -->
                 <div class="flex flex-col gap-4">
 
-                    <!-- Résultat -->
+                    <!-- Destination -->
                     <sl:card th:if="${document.supported}" class="p-4">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Résultat</h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Destination</h3>
                         <p class="font-mono text-sm bg-muted rounded-md p-3 break-all" th:text="${proposedArchivePath}">
                             divers/a-classer/facture.pdf
                         </p>
@@ -77,149 +77,139 @@
                         </div>
                     </sl:card>
 
-                    <!-- Règle -->
-                    <sl:card th:if="${ruleCandidates != null}" class="p-4">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Règle</h3>
+                    <!-- Règle, Type et Tags -->
+                    <sl:card th:if="${ruleCandidates != null or typeCandidates != null or tagCategories != null}" class="p-4">
+                        <div class="flex flex-col gap-3">
+                            <div th:if="${ruleCandidates != null}" class="flex items-center gap-3">
+                                <sl:label for="rule-combobox" style="min-width:4.5rem;">Règle</sl:label>
 
-                        <form th:if="${not #lists.isEmpty(ruleCandidates) or not #lists.isEmpty(otherRules)}"
-                              th:action="@{/inbox/{id}/rule(id=${document.documentId})}" method="post"
-                              onchange="this.requestSubmit()">
-                            <sl:combobox name="ruleId" placeholder="— aucune règle —" show-clear auto-highlight>
-                                <sl:combobox-group th:if="${not #lists.isEmpty(ruleCandidates)}" label="Candidats">
-                                    <sl:combobox-item th:each="candidate : ${ruleCandidates}" th:value="${candidate.id}"
-                                                       th:selected="${candidate.id == chosenRuleId}">
-                                        [[${candidate.name}]]
-                                    </sl:combobox-item>
-                                </sl:combobox-group>
-                                <sl:combobox-separator
-                                        th:if="${not #lists.isEmpty(ruleCandidates) and not #lists.isEmpty(otherRules)}"/>
-                                <sl:combobox-group th:if="${not #lists.isEmpty(otherRules)}" label="Autres">
-                                    <sl:combobox-item th:each="rule : ${otherRules}" th:value="${rule.id}"
-                                                       th:selected="${rule.id == chosenRuleId}">
-                                        [[${rule.name}]]<th:block th:unless="${rule.active}"> (inactif)</th:block>
-                                    </sl:combobox-item>
-                                </sl:combobox-group>
-                            </sl:combobox>
-                        </form>
-                        <p th:if="${#lists.isEmpty(ruleCandidates) and #lists.isEmpty(otherRules)}"
-                           class="text-sm text-muted-foreground">
-                            Aucune règle définie.
-                        </p>
-                    </sl:card>
-
-                    <!-- Type -->
-                    <sl:card th:if="${typeCandidates != null}" class="p-4">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Type</h3>
-
-                        <form th:if="${not #lists.isEmpty(typeCandidates) or not #lists.isEmpty(otherActiveTypes)}"
-                              th:action="@{/inbox/{id}/type(id=${document.documentId})}" method="post"
-                              onchange="this.requestSubmit()">
-                            <sl:combobox name="typeId" placeholder="— aucun type —" show-clear auto-highlight>
-                                <sl:combobox-group th:if="${not #lists.isEmpty(typeCandidates)}" label="Candidats">
-                                    <sl:combobox-item th:each="candidate : ${typeCandidates}" th:value="${candidate.type.id}"
-                                                       th:selected="${candidate.type.id == chosenTypeId}">
-                                        [[${candidate.type.name}]]
-                                    </sl:combobox-item>
-                                </sl:combobox-group>
-                                <sl:combobox-separator
-                                        th:if="${not #lists.isEmpty(typeCandidates) and not #lists.isEmpty(otherActiveTypes)}"/>
-                                <sl:combobox-group th:if="${not #lists.isEmpty(otherActiveTypes)}" label="Autres">
-                                    <sl:combobox-item th:each="type : ${otherActiveTypes}" th:value="${type.id}"
-                                                       th:selected="${type.id == chosenTypeId}">
-                                        [[${type.name}]]
-                                    </sl:combobox-item>
-                                </sl:combobox-group>
-                            </sl:combobox>
-                        </form>
-                        <p th:if="${#lists.isEmpty(typeCandidates) and #lists.isEmpty(otherActiveTypes)}"
-                           class="text-sm text-muted-foreground">
-                            Aucun type défini.
-                        </p>
-                    </sl:card>
-
-                    <!-- Tags -->
-                    <sl:card th:if="${tagCategories != null}" class="p-4">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Tags</h3>
-
-                        <div th:each="categoryView : ${tagCategories}" class="mb-4">
-                            <div class="mb-2">
-                                <th:block th:replace="~{fragments/chips :: category(${categoryView.category})}"></th:block>
+                                <form th:if="${not #lists.isEmpty(ruleCandidates) or not #lists.isEmpty(otherRules)}"
+                                      th:action="@{/inbox/{id}/rule(id=${document.documentId})}" method="post"
+                                      onchange="this.requestSubmit()" class="flex-1 min-w-0">
+                                    <sl:combobox id="rule-combobox" name="ruleId" placeholder="— aucune règle —"
+                                                 show-clear auto-highlight>
+                                        <sl:combobox-group th:if="${not #lists.isEmpty(ruleCandidates)}" label="Candidats">
+                                            <sl:combobox-item th:each="candidate : ${ruleCandidates}" th:value="${candidate.id}"
+                                                               th:selected="${candidate.id == chosenRuleId}">
+                                                [[${candidate.name}]]
+                                            </sl:combobox-item>
+                                        </sl:combobox-group>
+                                        <sl:combobox-separator
+                                                th:if="${not #lists.isEmpty(ruleCandidates) and not #lists.isEmpty(otherRules)}"/>
+                                        <sl:combobox-group th:if="${not #lists.isEmpty(otherRules)}" label="Autres">
+                                            <sl:combobox-item th:each="rule : ${otherRules}" th:value="${rule.id}"
+                                                               th:selected="${rule.id == chosenRuleId}">
+                                                [[${rule.name}]]<th:block th:unless="${rule.active}"> (inactif)</th:block>
+                                            </sl:combobox-item>
+                                        </sl:combobox-group>
+                                    </sl:combobox>
+                                </form>
+                                <p th:if="${#lists.isEmpty(ruleCandidates) and #lists.isEmpty(otherRules)}"
+                                   class="text-sm text-muted-foreground flex-1">
+                                    Aucune règle définie.
+                                </p>
                             </div>
 
-                            <ul th:if="${not #lists.isEmpty(categoryView.candidates)}" class="flex flex-wrap gap-1 mb-2">
-                                <li th:each="candidate : ${categoryView.candidates}">
-                                    <sl:badge th:if="${candidate.tag.id == categoryView.effectiveTagId}" variant="success"
-                                              th:text="${candidate.tag.name}">
-                                        Jean
-                                    </sl:badge>
-                                    <sl:badge th:unless="${candidate.tag.id == categoryView.effectiveTagId}" variant="secondary"
-                                              th:text="${candidate.tag.name}">
-                                        Jean
-                                    </sl:badge>
-                                </li>
-                            </ul>
-                            <p th:if="${#lists.isEmpty(categoryView.candidates)}" class="text-sm text-muted-foreground mb-2">
-                                Aucun tag détecté.
-                            </p>
+                            <div th:if="${typeCandidates != null}" class="flex items-center gap-3">
+                                <sl:label for="type-combobox" style="min-width:4.5rem;">Type</sl:label>
 
-                            <form th:if="${not #lists.isEmpty(categoryView.candidates) or not #lists.isEmpty(categoryView.otherTagsOfCategory)}"
-                                  th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
-                                  method="post" onchange="this.requestSubmit()">
-                                <sl:combobox name="tagId" placeholder="— aucun —" show-clear auto-highlight>
-                                    <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.candidates)}" label="Candidats">
-                                        <sl:combobox-item th:each="candidate : ${categoryView.candidates}"
-                                                           th:value="${candidate.tag.id}"
-                                                           th:selected="${candidate.tag.id == categoryView.effectiveTagId}">
-                                            [[${candidate.tag.name}]]
-                                        </sl:combobox-item>
-                                    </sl:combobox-group>
-                                    <sl:combobox-separator
-                                            th:if="${not #lists.isEmpty(categoryView.candidates) and not #lists.isEmpty(categoryView.otherTagsOfCategory)}"/>
-                                    <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.otherTagsOfCategory)}" label="Autres">
-                                        <sl:combobox-item th:each="tag : ${categoryView.otherTagsOfCategory}" th:value="${tag.id}"
-                                                           th:selected="${tag.id == categoryView.effectiveTagId}">
-                                            [[${tag.name}]]
-                                        </sl:combobox-item>
-                                    </sl:combobox-group>
-                                </sl:combobox>
-                            </form>
+                                <form th:if="${not #lists.isEmpty(typeCandidates) or not #lists.isEmpty(otherActiveTypes)}"
+                                      th:action="@{/inbox/{id}/type(id=${document.documentId})}" method="post"
+                                      onchange="this.requestSubmit()" class="flex-1 min-w-0">
+                                    <sl:combobox id="type-combobox" name="typeId" placeholder="— aucun type —"
+                                                 show-clear auto-highlight>
+                                        <sl:combobox-group th:if="${not #lists.isEmpty(typeCandidates)}" label="Candidats">
+                                            <sl:combobox-item th:each="candidate : ${typeCandidates}" th:value="${candidate.type.id}"
+                                                               th:selected="${candidate.type.id == chosenTypeId}">
+                                                [[${candidate.type.name}]]
+                                            </sl:combobox-item>
+                                        </sl:combobox-group>
+                                        <sl:combobox-separator
+                                                th:if="${not #lists.isEmpty(typeCandidates) and not #lists.isEmpty(otherActiveTypes)}"/>
+                                        <sl:combobox-group th:if="${not #lists.isEmpty(otherActiveTypes)}" label="Autres">
+                                            <sl:combobox-item th:each="type : ${otherActiveTypes}" th:value="${type.id}"
+                                                               th:selected="${type.id == chosenTypeId}">
+                                                [[${type.name}]]
+                                            </sl:combobox-item>
+                                        </sl:combobox-group>
+                                    </sl:combobox>
+                                </form>
+                                <p th:if="${#lists.isEmpty(typeCandidates) and #lists.isEmpty(otherActiveTypes)}"
+                                   class="text-sm text-muted-foreground flex-1">
+                                    Aucun type défini.
+                                </p>
+                            </div>
+
+                            <div th:each="categoryView : ${tagCategories}" class="flex items-center gap-3">
+                                <sl:label th:for="|tag-combobox-${categoryView.category.id}|" style="min-width:4.5rem;"
+                                          th:text="${categoryView.category.name}">Tag</sl:label>
+
+                                <form th:if="${not #lists.isEmpty(categoryView.candidates) or not #lists.isEmpty(categoryView.otherTagsOfCategory)}"
+                                      th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
+                                      method="post" onchange="this.requestSubmit()" class="flex-1 min-w-0">
+                                    <sl:combobox th:id="|tag-combobox-${categoryView.category.id}|" name="tagId"
+                                                 placeholder="— aucun —" show-clear auto-highlight>
+                                        <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.candidates)}" label="Candidats">
+                                            <sl:combobox-item th:each="candidate : ${categoryView.candidates}"
+                                                               th:value="${candidate.tag.id}"
+                                                               th:selected="${candidate.tag.id == categoryView.effectiveTagId}">
+                                                [[${candidate.tag.name}]]
+                                            </sl:combobox-item>
+                                        </sl:combobox-group>
+                                        <sl:combobox-separator
+                                                th:if="${not #lists.isEmpty(categoryView.candidates) and not #lists.isEmpty(categoryView.otherTagsOfCategory)}"/>
+                                        <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.otherTagsOfCategory)}" label="Autres">
+                                            <sl:combobox-item th:each="tag : ${categoryView.otherTagsOfCategory}" th:value="${tag.id}"
+                                                               th:selected="${tag.id == categoryView.effectiveTagId}">
+                                                [[${tag.name}]]
+                                            </sl:combobox-item>
+                                        </sl:combobox-group>
+                                    </sl:combobox>
+                                </form>
+                                <p th:if="${#lists.isEmpty(categoryView.candidates) and #lists.isEmpty(categoryView.otherTagsOfCategory)}"
+                                   class="text-sm text-muted-foreground flex-1">
+                                    Aucun tag défini.
+                                </p>
+                            </div>
                         </div>
                     </sl:card>
 
                     <!-- Date -->
-                    <sl:card th:if="${dateCandidates != null}" class="p-4">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Date</h3>
+                    <sl:card th:if="${dateCandidateOptions != null}" class="p-4">
+                        <div class="flex items-center gap-3">
+                            <sl:label for="date-combobox" style="min-width:4.5rem;">Date</sl:label>
 
-                        <div th:if="${not #lists.isEmpty(dateCandidates)}" class="flex flex-wrap gap-2 mb-2">
-                            <form th:each="candidate : ${dateCandidates}"
-                                  th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post">
-                                <input type="hidden" name="date" th:value="${candidate.date}"/>
-                                <input type="hidden" name="label" th:value="${candidate.label}"/>
-                                <sl:button type="submit" size="sm"
-                                           th:variant="${candidate == effectiveDate ? 'default' : 'outline'}"
-                                           class="flex flex-col items-start leading-tight">
-                                    <span th:text="${candidate.date}">2026-10-15</span>
-                                    <span class="text-xs opacity-75"
-                                          th:text="${#strings.isEmpty(candidate.label) ? '(sans libellé)' : candidate.label}">
-                                        (sans libellé)
-                                    </span>
-                                </sl:button>
+                            <form th:if="${not #lists.isEmpty(dateCandidateOptions) or manualDateOption != null}"
+                                  th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
+                                  onchange="this.requestSubmit()" class="flex-1 min-w-0">
+                                <sl:combobox id="date-combobox" name="choice" placeholder="— aucune date —"
+                                             show-clear auto-highlight>
+                                    <sl:combobox-group th:if="${not #lists.isEmpty(dateCandidateOptions)}" label="Candidats">
+                                        <sl:combobox-item th:each="option : ${dateCandidateOptions}" th:value="${option.value}"
+                                                           th:selected="${option.selected}">
+                                            [[${option.displayText}]]
+                                        </sl:combobox-item>
+                                    </sl:combobox-group>
+                                    <sl:combobox-separator
+                                            th:if="${not #lists.isEmpty(dateCandidateOptions) and manualDateOption != null}"/>
+                                    <sl:combobox-group th:if="${manualDateOption != null}" label="Autres">
+                                        <sl:combobox-item th:value="${manualDateOption.value}" th:selected="${manualDateOption.selected}">
+                                            [[${manualDateOption.displayText}]]
+                                        </sl:combobox-item>
+                                    </sl:combobox-group>
+                                </sl:combobox>
+                            </form>
+                            <p th:if="${#lists.isEmpty(dateCandidateOptions) and manualDateOption == null}"
+                               class="text-sm text-muted-foreground flex-1">
+                                Aucune date détectée.
+                            </p>
+
+                            <form th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
+                                  class="flex items-center gap-2">
+                                <sl:input type="date" name="choice" style="width:9.5rem;"/>
+                                <sl:button type="submit" variant="outline" size="sm">Ajouter</sl:button>
                             </form>
                         </div>
-                        <p th:if="${#lists.isEmpty(dateCandidates)}" class="text-sm text-muted-foreground mb-2">
-                            Aucune date détectée.
-                        </p>
-
-                        <form th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
-                              class="flex items-center gap-2 mb-2">
-                            <sl:input type="date" name="date" th:value="${effectiveDate != null ? effectiveDate.date : null}"/>
-                            <sl:button type="submit" variant="outline" size="sm">Saisir une date</sl:button>
-                        </form>
-
-                        <form th:if="${dateChosenManually}" th:action="@{/inbox/{id}/date/reset(id=${document.documentId})}"
-                              method="post">
-                            <sl:button type="submit" variant="outline" size="sm">Revenir aux propositions</sl:button>
-                        </form>
                     </sl:card>
                 </div>
             </div>

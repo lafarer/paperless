@@ -55,6 +55,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -161,14 +164,25 @@ public class InboxController {
         return "redirect:/inbox/" + documentId;
     }
 
+    /**
+     * {@code choice} encode un candidat détecté ou une saisie libre dans une seule valeur, pour
+     * rester sélectionnable dans un unique combobox (Candidats/Autres) : {@code date} seul pour
+     * une saisie libre (pas de libellé, jamais ambigu avec un candidat qui en porte toujours un,
+     * même vide), ou {@code date~libellé} (libellé encodé en URL) pour un candidat détecté, afin
+     * qu'il reste reconnaissable après ce choix (analyse §5.4).
+     */
     @PostMapping("/{documentId}/date")
-    public String chooseDate(@PathVariable String documentId, @RequestParam LocalDate date,
-                              @RequestParam(required = false) String label) {
+    public String chooseDate(@PathVariable String documentId, @RequestParam(required = false) String choice) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
-        // `label` absent (formulaire de saisie libre) -> null (saisie manuelle) ; `label` présent,
-        // même vide (candidat sans libellé détecté) -> conservé tel quel, pour que le candidat
-        // choisi reste reconnaissable après ce choix (analyse §5.4).
+        if (choice == null || choice.isBlank()) {
+            analysisStore.save(analysis.withDateChoiceReset());
+            return "redirect:/inbox/" + documentId;
+        }
+        int separator = choice.indexOf('~');
+        LocalDate date = LocalDate.parse(separator < 0 ? choice : choice.substring(0, separator));
+        String label = separator < 0 ? null
+                : URLDecoder.decode(choice.substring(separator + 1), StandardCharsets.UTF_8);
         analysisStore.save(analysis.withChosenDate(date, label));
         return "redirect:/inbox/" + documentId;
     }
@@ -358,9 +372,12 @@ public class InboxController {
                 effectiveRule.map(Rule::preferredDateLabel).orElse(null), LocalDate.now());
         DateCandidate effectiveDate = DateResolution.effectiveDate(dateProposition, analysis.chosenDate(),
                 analysis.chosenDateLabel());
-        model.addAttribute("dateCandidates", dateProposition.candidates());
-        model.addAttribute("effectiveDate", effectiveDate);
-        model.addAttribute("dateChosenManually", analysis.chosenDate() != null);
+        List<DateOptionView> dateCandidateOptions = dateProposition.candidates().stream()
+                .map(candidate -> dateOptionView(candidate, candidate.equals(effectiveDate)))
+                .toList();
+        model.addAttribute("dateCandidateOptions", dateCandidateOptions);
+        model.addAttribute("manualDateOption", effectiveDate != null && effectiveDate.label() == null
+                ? dateOptionView(effectiveDate, true) : null);
 
         List<RuleCandidateView> candidateViews = ruleProposition.candidates().stream()
                 .map(RuleCandidate::rule)
@@ -390,6 +407,24 @@ public class InboxController {
     }
 
     public record RuleCandidateView(String id, String name) {
+    }
+
+    private static final int DATE_LABEL_MAX_LENGTH = 40;
+
+    public record DateOptionView(String value, String displayText, boolean selected) {
+    }
+
+    private static DateOptionView dateOptionView(DateCandidate candidate, boolean selected) {
+        String displayText = candidate.label() == null || candidate.label().isBlank()
+                ? candidate.date().toString()
+                : candidate.date() + " - " + truncate(candidate.label(), DATE_LABEL_MAX_LENGTH);
+        String value = candidate.label() == null ? candidate.date().toString()
+                : candidate.date() + "~" + URLEncoder.encode(candidate.label(), StandardCharsets.UTF_8);
+        return new DateOptionView(value, displayText, selected);
+    }
+
+    private static String truncate(String text, int maxLength) {
+        return text.length() <= maxLength ? text : text.substring(0, maxLength - 1) + "…";
     }
 
     private InboxDocument findOrThrow(String documentId) {
