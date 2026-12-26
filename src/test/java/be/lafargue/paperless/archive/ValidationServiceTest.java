@@ -290,6 +290,17 @@ class ValidationServiceTest {
     }
 
     @Test
+    void previewRelativePathDoesNotFailOnAnErroredAnalysisWithoutExtractedText() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(new StoredAnalysis(1, "scan001.pdf", "hash-a",
+                AnalysisStatus.ERROR, null, null, "Lecture du PDF impossible", UserChoices.empty())));
+
+        Path preview = service.previewRelativePath(document);
+
+        assertThat(preview).isEqualTo(Path.of("divers/a-classer/scan001.pdf"));
+    }
+
+    @Test
     void validateRecordsAnArchivingEntryWithTheRecordedUsageIds() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
