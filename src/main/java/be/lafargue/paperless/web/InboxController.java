@@ -569,7 +569,7 @@ public class InboxController {
 
     public record InboxRowView(String documentId, String fileName, String subfolder, boolean supported,
                                 String unsupportedReason, String extractionStatus, String extractionErrorMessage,
-                                boolean ready, boolean hasWarnings, String ruleLabel, String destination) {
+                                boolean ready, String warningsMessage, String ruleLabel, String destination) {
     }
 
     private void populateList(Model model, String filter) {
@@ -621,8 +621,26 @@ public class InboxController {
                                     List<Rule> allRules) {
         return new InboxRowView(view.documentId(), view.fileName(), view.subfolder(), view.supported(),
                 view.unsupportedReason(), view.extractionStatus(), view.extractionErrorMessage(),
-                summary != null && summary.ready(), summary != null && !summary.warnings().isEmpty(),
+                summary != null && summary.ready(), warningsMessage(summary),
                 ruleLabel(summary, allRules), destination(summary));
+    }
+
+    private static String warningsMessage(ValidationService.DocumentSummary summary) {
+        if (summary == null || summary.warnings().isEmpty()) {
+            return null;
+        }
+        ValidationService.NamingWarnings warnings = summary.warnings();
+        List<String> parts = new ArrayList<>();
+        if (warnings.usingDefaultPath()) {
+            parts.add("Aucune règle ne correspond : chemin par défaut utilisé.");
+        }
+        if (warnings.usingDefaultFileNameTemplate()) {
+            parts.add("Aucun modèle de nom défini : nom par défaut utilisé.");
+        }
+        if (!warnings.missingTokenNames().isEmpty()) {
+            parts.add("Valeur manquante pour : " + String.join(", ", warnings.missingTokenNames()) + ".");
+        }
+        return String.join(" ", parts);
     }
 
     private static String ruleLabel(ValidationService.DocumentSummary summary, List<Rule> allRules) {

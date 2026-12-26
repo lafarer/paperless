@@ -9,8 +9,11 @@ import be.lafargue.paperless.core.detection.TypeResolution;
 import be.lafargue.paperless.core.document.SupportedFormat;
 import be.lafargue.paperless.core.naming.ArchiveNaming;
 import be.lafargue.paperless.core.text.Word;
+import be.lafargue.paperless.core.validation.StaticValidator;
+import be.lafargue.paperless.core.validation.ValidationError;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateRuleIdException;
+import be.lafargue.paperless.definitions.InvalidDefinitionException;
 import be.lafargue.paperless.definitions.RuleNotFoundException;
 import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxScanner;
@@ -34,10 +37,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -71,7 +74,21 @@ public class RulesController {
         model.addAttribute("effectiveCategoriesByRule", effectiveCategoriesByRule());
         model.addAttribute("usageStats", usageStore.all());
         model.addAttribute("sort", sort);
+        model.addAttribute("staticErrorsByRuleId", staticErrorsByRuleId(rules));
         return "rules/list";
+    }
+
+    private Map<String, String> staticErrorsByRuleId(List<Rule> rules) {
+        var definitions = definitionsStore.current();
+        Map<String, String> errorsByRuleId = new HashMap<>();
+        for (Rule rule : rules) {
+            List<ValidationError> errors = StaticValidator.validate(rule, definitions);
+            if (!errors.isEmpty()) {
+                errorsByRuleId.put(rule.id(),
+                        errors.stream().map(ValidationError::message).collect(Collectors.joining(" ")));
+            }
+        }
+        return errorsByRuleId;
     }
 
     @PostMapping("/{id}/delete")
@@ -115,8 +132,10 @@ public class RulesController {
 
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable String id, Model model) {
-        RuleForm form = RuleForm.from(findOrThrow(id));
+        Rule rule = findOrThrow(id);
+        RuleForm form = RuleForm.from(rule);
         model.addAttribute("form", form);
+        model.addAttribute("staticValidationErrors", StaticValidator.validate(rule, definitionsStore.current()));
         populateFormModel(model, "/rules/" + id, form);
         return "rules/form";
     }
@@ -186,16 +205,6 @@ public class RulesController {
         if (form.getPath() == null || form.getPath().isBlank()) {
             bindingResult.rejectValue("path", "required", "Le chemin est obligatoire.");
         }
-        List<String> unknownPathTokens = unknownPathTokens(form.getPath());
-        if (!unknownPathTokens.isEmpty()) {
-            bindingResult.rejectValue("path", "unknownToken",
-                    "Jeton(s) inconnu(s) : " + String.join(", ", unknownPathTokens) + ".");
-        }
-        List<String> unknownFileNameTokens = unknownFileNameTokens(form.getFileNameTemplate());
-        if (!unknownFileNameTokens.isEmpty()) {
-            bindingResult.rejectValue("fileNameTemplate", "unknownToken",
-                    "Jeton(s) inconnu(s) : " + String.join(", ", unknownFileNameTokens) + ".");
-        }
         if (bindingResult.hasErrors()) {
             populateFormModel(model, formAction, form);
             return "rules/form";
@@ -212,10 +221,20 @@ public class RulesController {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());
             populateFormModel(model, formAction, form);
             return "rules/form";
+        } catch (InvalidDefinitionException e) {
+            rejectStaticErrors(bindingResult, e.errors());
+            populateFormModel(model, formAction, form);
+            return "rules/form";
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         return "redirect:/rules";
+    }
+
+    private static void rejectStaticErrors(BindingResult bindingResult, List<ValidationError> errors) {
+        for (ValidationError error : errors) {
+            bindingResult.rejectValue(error.field(), "static", error.message());
+        }
     }
 
     @GetMapping("/deduce-categories")
@@ -238,19 +257,11 @@ public class RulesController {
     }
 
     private List<String> unknownPathTokens(String path) {
-        Set<String> knownTokens = RequestedCategories.knownTokenNames(definitionsStore.current().categories());
-        return ArchiveNaming.pathTokenNames(path).stream()
-                .filter(token -> !knownTokens.contains(token))
-                .distinct()
-                .toList();
+        return StaticValidator.unknownTokenNames(path, definitionsStore.current().categories(), true);
     }
 
     private List<String> unknownFileNameTokens(String fileNameTemplate) {
-        Set<String> knownTokens = RequestedCategories.knownTokenNames(definitionsStore.current().categories());
-        return ArchiveNaming.tokenNames(fileNameTemplate).stream()
-                .filter(token -> !knownTokens.contains(token))
-                .distinct()
-                .toList();
+        return StaticValidator.unknownTokenNames(fileNameTemplate, definitionsStore.current().categories(), false);
     }
 
     @PostMapping("/{id}/toggle-active")

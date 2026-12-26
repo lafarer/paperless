@@ -6,8 +6,10 @@ import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
+import be.lafargue.paperless.core.validation.ValidationError;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTypeIdException;
+import be.lafargue.paperless.definitions.InvalidDefinitionException;
 import be.lafargue.paperless.inbox.InboxScanner;
 import be.lafargue.paperless.storage.UsageStore;
 import org.junit.jupiter.api.BeforeEach;
@@ -194,5 +196,33 @@ class TypesControllerTest {
 
         verify(usageStore).reset("facture");
         verify(usageStore).reset("salaire");
+    }
+
+    @Test
+    void savingWithAnUnknownTokenReRendersFormWithTheStoreErrorOnTheRightField() throws Exception {
+        when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenThrow(new InvalidDefinitionException(
+                        List.of(new ValidationError("fileNameTemplate", "Jeton(s) inconnu(s) : inconnu."))));
+
+        mockMvc.perform(post("/types")
+                        .param("name", "Facture")
+                        .param("keywordsText", "facture")
+                        .param("fileNameTemplate", "{inconnu}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Jeton(s) inconnu(s) : inconnu.")));
+    }
+
+    @Test
+    void editingATypeMadeStaleByACategoryRenameShowsAWarningBanner() throws Exception {
+        Type facture = new Type("facture", "Facture", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", true);
+        // la catégorie "vehicule" a disparu (renommée ou supprimée) depuis l'enregistrement du type
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(get("/types/{id}/edit", "facture"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("Jeton(s) inconnu(s) : vehicule")));
     }
 }

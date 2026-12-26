@@ -7,6 +7,8 @@ import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.naming.Slugifier;
+import be.lafargue.paperless.core.validation.StaticValidator;
+import be.lafargue.paperless.core.validation.ValidationError;
 import be.lafargue.paperless.storage.UsageStore;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 import tools.jackson.dataformat.yaml.YAMLWriteFeature;
@@ -82,6 +84,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
                     active);
             types.set(index, saved);
         }
+        validateOrThrow(StaticValidator.validate(saved.toType(), current()));
         typesStore.write(types);
         if (id == null || id.isBlank()) {
             usageStore.recordCreated(saved.id());
@@ -118,6 +121,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
                     preferredDateLabel, active);
             rules.set(index, saved);
         }
+        validateOrThrow(StaticValidator.validate(saved, current()));
         rulesStore.write(rules);
         if (id == null || id.isBlank()) {
             usageStore.recordCreated(saved.id());
@@ -198,6 +202,12 @@ public class YamlDefinitionsStore implements DefinitionsStore {
         tags.remove(index);
         tagsStore.write(tags);
         usageStore.delete(id);
+    }
+
+    private static void validateOrThrow(List<ValidationError> errors) {
+        if (!errors.isEmpty()) {
+            throw new InvalidDefinitionException(errors);
+        }
     }
 
     private static <T> int indexOf(List<T> items, String id, Function<T, String> idOf,

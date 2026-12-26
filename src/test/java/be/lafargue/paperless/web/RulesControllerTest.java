@@ -12,8 +12,10 @@ import be.lafargue.paperless.core.text.ExtractedText;
 import be.lafargue.paperless.core.text.NormalizedRect;
 import be.lafargue.paperless.core.text.Page;
 import be.lafargue.paperless.core.text.Word;
+import be.lafargue.paperless.core.validation.ValidationError;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateRuleIdException;
+import be.lafargue.paperless.definitions.InvalidDefinitionException;
 import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxScanner;
 import be.lafargue.paperless.storage.AnalysisStatus;
@@ -175,5 +177,33 @@ class RulesControllerTest {
                 .andExpect(redirectedUrl("/rules"));
 
         verify(usageStore).reset("r-facture");
+    }
+
+    @Test
+    void savingWithAPathThatEscapesTheArchiveReRendersFormWithTheStoreError() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+        when(definitionsStore.saveRule(eq(null), any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
+                .thenThrow(new InvalidDefinitionException(
+                        List.of(new ValidationError("path", "Le chemin ne peut pas sortir de l'archive."))));
+
+        mockMvc.perform(post("/rules")
+                        .param("name", "Facture")
+                        .param("typeIds", "facture")
+                        .param("path", "divers/../../etc"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Le chemin ne peut pas sortir de l")));
+    }
+
+    @Test
+    void editingARuleMadeStaleByACategoryRenameShowsAWarningBanner() throws Exception {
+        Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
+                "vehicules/{vehicule}", null, null, true);
+        // la catégorie "vehicule" a disparu (renommée ou supprimée) depuis l'enregistrement de la règle
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of(rule)));
+
+        mockMvc.perform(get("/rules/{id}/edit", "r-facture"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("Jeton(s) inconnu(s) : vehicule")));
     }
 }

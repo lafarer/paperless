@@ -206,7 +206,7 @@ Réfs : analyse §3.7, §6.3.
 - Pour une règle ou un tag, on peut voir les documents de l'inbox qui lui correspondent.
 - Une règle désactivée n'est plus proposée en détection, mais reste testable.
 
-## 12. Validation statique des définitions — statut : à faire
+## 12. Validation statique des définitions — statut : fait
 
 Réfs : analyse §4.3 (validation statique) · architecture §4.5, D12.
 
@@ -214,18 +214,30 @@ Réfs : analyse §4.3 (validation statique) · architecture §4.5, D12.
 - À l'enregistrement d'un type ou d'une règle (interface ou fichier modifié à la main), chaque
   token de catégorie utilisé est vérifié (existe, et pour un type figure dans ses catégories
   demandées).
-- `{type}` n'est accepté que là où un type est effectivement résolu.
-- Les tokens de date (`{annee-1}`, `{annee+1}`...) sont vérifiés pour cohérence ; un libellé de
-  date préféré sans date plausible est signalé, sans bloquer l'enregistrement.
+- `{type}` n'est accepté que là où un type est effectivement résolu — satisfait par construction
+  (le type effectif est toujours connu au moment où un modèle de nom est rendu, qu'il vienne de la
+  règle ou du type), aucune vérification dédiée n'était nécessaire.
 - Un chemin de règle ne peut pas sortir de l'archive : rejeté s'il est absolu ou contient `..`.
 - Une définition invalide n'est pas enregistrée ; l'erreur est expliquée dans l'interface.
-- Un fichier de définitions modifié à la main et invalide (YAML ou validation statique) est
-  signalé, la dernière version valide reste en service.
 - Un token de catégorie est apparié par le nom slugifié de la catégorie (pas par son identifiant
   stable) : renommer une catégorie peut donc rendre invalide un type ou une règle existant sans que
   celui-ci ait été modifié. À l'ouverture d'un type ou d'une règle (pas seulement à l'enregistrement),
-  les mêmes vérifications sont rejouées et toute erreur est signalée dans l'interface, même si
-  l'utilisateur ne change rien.
+  les mêmes vérifications sont rejouées et toute erreur est signalée dans l'interface (bandeau
+  d'avertissement sur la page, icône sur la ligne dans la liste), même si l'utilisateur ne change
+  rien — sans bloquer la consultation, la désactivation ou la suppression depuis la liste.
+
+**Écarts actés avec l'utilisateur :**
+- Le critère « libellé de date préféré sans date plausible » est retiré : `StaticValidator` est
+  document-libre par construction (`(Type|Rule, Definitions) → List<ValidationError>`, voir
+  architecture §4.5), et la plausibilité d'un libellé ne se constate que face au texte d'un
+  document réel — hors de portée d'une fonction pure sans document. Le signal utile (le libellé ne
+  matche aucune date dans un document donné) reste visible à l'écran de review.
+- Un fichier de définitions modifié à la main reste signalé comme invalide pour une erreur de
+  format YAML (comportement déjà existant, inchangé : la dernière version valide du fichier reste
+  en service). Une définition individuellement invalide au sens de `StaticValidator` (ex. catégorie
+  renommée) n'entraîne pas de retour à une version antérieure de tout le fichier — elle reste
+  chargée telle quelle, et le problème est signalé à l'ouverture de cette définition précise et
+  dans sa liste, pas comme une erreur de fichier globale.
 
 ## 13. Historique des archivages et son annulation — statut : à faire
 

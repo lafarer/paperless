@@ -16,6 +16,14 @@
             <h1 class="text-base font-semibold">Règle</h1>
         </sl:site-header>
         <main class="p-6">
+            <sl:alert th:if="${not #lists.isEmpty(staticValidationErrors)}" variant="warning" class="mb-4">
+                <sl:icon name="triangle-alert"/>
+                <sl:alert-title>Cette règle n'est plus valide</sl:alert-title>
+                <sl:alert-description>
+                    <p th:each="error : ${staticValidationErrors}" th:text="${error.message}">erreur</p>
+                </sl:alert-description>
+            </sl:alert>
+
             <sl:form id="rule-form" th:object="${form}" th:action="${formAction}" method="post" novalidate>
                 <input type="hidden" th:field="*{id}"/>
                 <sl:card>

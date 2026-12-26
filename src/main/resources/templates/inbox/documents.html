@@ -47,6 +47,7 @@
     <sl:table th:if="${not #lists.isEmpty(rows)}" id="inbox-table" sticky-first-column>
         <thead>
         <tr>
+            <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
             <th>Fichier</th>
             <th>Statut</th>
             <th>Règle</th>
@@ -58,6 +59,11 @@
         <th:block th:each="row : ${rows}">
             <tr th:class="${row.supported} ? 'row-clickable' : ''"
                 th:attr="data-href=${row.supported} ? @{/inbox/{id}(id=${row.documentId})} : null">
+                <td>
+                    <span th:if="${row.warningsMessage != null}" th:title="${row.warningsMessage}">
+                        <sl:icon name="triangle-alert" style="color:var(--warning);"/>
+                    </span>
+                </td>
                 <td>
                     <strong th:text="${row.fileName}">facture.pdf</strong>
                     <div th:if="${row.subfolder}" class="text-xs text-muted-foreground font-mono" th:text="${row.subfolder}">sous-dossier</div>
@@ -77,8 +83,6 @@
                 <td th:text="${row.ruleLabel}">Facture Acme fictive</td>
                 <td class="font-mono text-xs text-muted-foreground">
                     <span th:text="${row.destination}">factures/facture.pdf</span>
-                    <sl:icon th:if="${row.hasWarnings}" name="circle-alert" style="color:var(--warning);"
-                             title="Destination incomplète : ouvrir le document pour le détail"/>
                 </td>
                 <td data-align="end">
                     <sl:dropdown-menu th:id="|doc-${row.documentId}-actions|">

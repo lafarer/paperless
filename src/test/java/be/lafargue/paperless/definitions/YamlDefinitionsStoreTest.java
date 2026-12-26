@@ -171,6 +171,7 @@ class YamlDefinitionsStoreTest {
     void typesOwnRequestedCategoriesAndFileNameTemplatePersistAndReload(@TempDir Path tempDir) throws IOException {
         Path dir = tempDir.resolve("definitions");
         YamlDefinitionsStore store = new YamlDefinitionsStore(dir, new FakeUsageStore());
+        store.saveCategory(null, "Véhicule", null, null, true);
 
         Type saved = store.saveType(null, "Facture véhicule", null, List.of("facture"), MatchMode.ANY,
                 List.of("vehicule"), "{vehicule}_{date}", true);
@@ -394,5 +395,29 @@ class YamlDefinitionsStoreTest {
 
         assertThat(store.current().tags()).isEmpty();
         assertThat(usageStore.find(created.id())).isEmpty();
+    }
+
+    @Test
+    void savingATypeWithAnUnknownCategoryTokenIsRejectedAndWritesNothing(@TempDir Path tempDir) throws IOException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir, new FakeUsageStore());
+
+        assertThatThrownBy(() -> store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY,
+                List.of(), "{inconnu}", true))
+                .isInstanceOf(InvalidDefinitionException.class);
+
+        assertThat(dir.resolve("types.yaml")).doesNotExist();
+    }
+
+    @Test
+    void savingARuleWithAParentDirectorySegmentIsRejectedAndWritesNothing(@TempDir Path tempDir) throws IOException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir, new FakeUsageStore());
+
+        assertThatThrownBy(() -> store.saveRule(null, "Facture", null, List.of("facture"), List.of(),
+                "divers/../../etc", null, null, true))
+                .isInstanceOf(InvalidDefinitionException.class);
+
+        assertThat(dir.resolve("rules.yaml")).doesNotExist();
     }
 }

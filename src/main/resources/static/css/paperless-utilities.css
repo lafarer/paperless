@@ -74,9 +74,20 @@
 /* conteneurs d'erreur toujours présents (cible fixe pour hx-swap-oob), masqués quand vides */
 .field-error:empty { display: none; }
 
-/* Inbox : colonne Actions toujours visible quand la table défile latéralement (sl:table n'offre
-   qu'un sticky-first-column, pas de variante pour la dernière colonne). */
-#inbox-table > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child {
+/* Listes (inbox, types, catégories, tags, règles) : la 2e colonne (nom) et la dernière (Actions)
+   restent visibles quand la table défile latéralement (sl:table n'offre qu'un sticky-first-column,
+   pas de 2e colonne ni de dernière colonne). La 1re colonne (icône d'état/d'alerte) est gérée par
+   sticky-first-column sur sl:table ; sa largeur fixe (2.5rem, voir les en-têtes) sert d'offset ici.
+   Toute table utilisant sticky-first-column en bénéficie automatiquement. */
+.table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):nth-child(2) {
+  position: sticky;
+  inset-inline-start: 2.5rem;
+  z-index: 1;
+  background-color: var(--background);
+  border-inline-end: 1px solid var(--border);
+}
+
+.table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child {
   position: sticky;
   inset-inline-end: 0;
   z-index: 1;
@@ -85,7 +96,8 @@
 }
 
 @media (hover: hover) {
-  #inbox-table > tbody > tr:hover > :last-child {
+  .table[data-sticky="first-column"] > tbody > tr:hover > :nth-child(2),
+  .table[data-sticky="first-column"] > tbody > tr:hover > :last-child {
     background-color: var(--muted);
   }
 }

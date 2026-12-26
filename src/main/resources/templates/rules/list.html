@@ -30,7 +30,7 @@
                 </sl:alert-description>
             </sl:alert>
 
-            <sl:table id="rules-table">
+            <sl:table id="rules-table" sticky-first-column>
                 <thead>
                 <tr>
                     <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
@@ -49,9 +49,15 @@
                 <tr class="row-clickable"
                     th:attr="data-href=@{/rules/{id}/edit(id=${rule.id})}">
                     <td>
-                        <sl:icon th:name="${rule.active ? 'circle-check' : 'circle-dashed'}"
-                                 th:style="|color:${rule.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
-                                 th:aria-label="${rule.active ? 'actif' : 'inactif'}"/>
+                        <div class="flex items-center gap-1">
+                            <sl:icon th:name="${rule.active ? 'circle-check' : 'circle-dashed'}"
+                                     th:style="|color:${rule.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
+                                     th:aria-label="${rule.active ? 'actif' : 'inactif'}"/>
+                            <span th:if="${staticErrorsByRuleId.containsKey(rule.id)}"
+                                  th:title="${staticErrorsByRuleId.get(rule.id)}">
+                                <sl:icon name="triangle-alert" style="color:var(--warning);"/>
+                            </span>
+                        </div>
                     </td>
                     <td>
                         <strong th:text="${rule.name}">Fiches de paie Acme</strong>

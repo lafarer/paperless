@@ -6,8 +6,11 @@ import be.lafargue.paperless.core.definitions.RequestedCategories;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.naming.ArchiveNaming;
+import be.lafargue.paperless.core.validation.StaticValidator;
+import be.lafargue.paperless.core.validation.ValidationError;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTypeIdException;
+import be.lafargue.paperless.definitions.InvalidDefinitionException;
 import be.lafargue.paperless.definitions.TypeNotFoundException;
 import be.lafargue.paperless.storage.UsageStore;
 import org.springframework.http.HttpStatus;
@@ -27,8 +30,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/types")
@@ -52,7 +57,21 @@ public class TypesController {
         model.addAttribute("categories", definitionsStore.current().categories());
         model.addAttribute("usageStats", usageStore.all());
         model.addAttribute("sort", sort);
+        model.addAttribute("staticErrorsByTypeId", staticErrorsByTypeId(types));
         return "types/list";
+    }
+
+    private Map<String, String> staticErrorsByTypeId(List<Type> types) {
+        var definitions = definitionsStore.current();
+        Map<String, String> errorsByTypeId = new HashMap<>();
+        for (Type type : types) {
+            List<ValidationError> errors = StaticValidator.validate(type, definitions);
+            if (!errors.isEmpty()) {
+                errorsByTypeId.put(type.id(),
+                        errors.stream().map(ValidationError::message).collect(Collectors.joining(" ")));
+            }
+        }
+        return errorsByTypeId;
     }
 
     @PostMapping("/{id}/delete")
@@ -95,8 +114,10 @@ public class TypesController {
 
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable String id, Model model) {
-        TypeForm form = TypeForm.from(findOrThrow(id));
+        Type type = findOrThrow(id);
+        TypeForm form = TypeForm.from(type);
         model.addAttribute("form", form);
+        model.addAttribute("staticValidationErrors", StaticValidator.validate(type, definitionsStore.current()));
         populateFormModel(model, "/types/" + id, form);
         return "types/form";
     }
@@ -135,11 +156,6 @@ public class TypesController {
         if (keywords.isEmpty()) {
             bindingResult.rejectValue("keywordsText", "required", "Au moins un mot-clé est requis.");
         }
-        List<String> unknownTokens = unknownTokensIn(form.getFileNameTemplate());
-        if (!unknownTokens.isEmpty()) {
-            bindingResult.rejectValue("fileNameTemplate", "unknownToken",
-                    "Jeton(s) inconnu(s) : " + String.join(", ", unknownTokens) + ".");
-        }
         if (bindingResult.hasErrors()) {
             populateFormModel(model, formAction, form);
             return "types/form";
@@ -154,10 +170,21 @@ public class TypesController {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());
             populateFormModel(model, formAction, form);
             return "types/form";
+        } catch (InvalidDefinitionException e) {
+            rejectStaticErrors(bindingResult, e.errors());
+            populateFormModel(model, formAction, form);
+            return "types/form";
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         return "redirect:/types";
+    }
+
+    private static void rejectStaticErrors(BindingResult bindingResult, List<ValidationError> errors) {
+        for (ValidationError error : errors) {
+            String field = "requestedCategoryIds".equals(error.field()) ? "fileNameTemplate" : error.field();
+            bindingResult.rejectValue(field, "static", error.message());
+        }
     }
 
     private Type findOrThrow(String id) {
@@ -177,11 +204,7 @@ public class TypesController {
     }
 
     private List<String> unknownTokensIn(String fileNameTemplate) {
-        Set<String> knownTokens = RequestedCategories.knownTokenNames(definitionsStore.current().categories());
-        return ArchiveNaming.tokenNames(fileNameTemplate).stream()
-                .filter(token -> !knownTokens.contains(token))
-                .distinct()
-                .toList();
+        return StaticValidator.unknownTokenNames(fileNameTemplate, definitionsStore.current().categories(), false);
     }
 
     private static List<String> splitKeywords(String text) {
