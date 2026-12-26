@@ -90,7 +90,28 @@ public class RulesController {
                         errors.stream().map(ValidationError::message).collect(Collectors.joining(" ")));
             }
         }
+        invalidatingMessagesByRuleId().forEach((ruleId, message) ->
+                errorsByRuleId.merge(ruleId, message, (existing, added) -> existing + " " + added));
         return errorsByRuleId;
+    }
+
+    /**
+     * Constats du {@link RuleLinter} qui rendent une règle active structurellement inutilisable
+     * (type/catégorie désactivé ou supprimé, catégorie sans tag actif, règle sans type) : signal
+     * lecture seule, distinct de {@link StaticValidator} (qui bloque aussi l'enregistrement) — voir
+     * tranche 14 (suite).
+     */
+    private Map<String, String> invalidatingMessagesByRuleId() {
+        Map<String, String> messagesByRuleId = new HashMap<>();
+        for (RuleDiagnostic diagnostic : RuleLinter.lint(definitionsStore.current())) {
+            if (!diagnostic.invalidatesRule()) {
+                continue;
+            }
+            for (String ruleId : diagnostic.ruleIds()) {
+                messagesByRuleId.merge(ruleId, diagnostic.message(), (existing, added) -> existing + " " + added);
+            }
+        }
+        return messagesByRuleId;
     }
 
     @GetMapping("/lint")
@@ -144,7 +165,12 @@ public class RulesController {
         Rule rule = findOrThrow(id);
         RuleForm form = RuleForm.from(rule);
         model.addAttribute("form", form);
-        model.addAttribute("staticValidationErrors", StaticValidator.validate(rule, definitionsStore.current()));
+        List<ValidationError> errors = new ArrayList<>(StaticValidator.validate(rule, definitionsStore.current()));
+        String invalidatingMessage = invalidatingMessagesByRuleId().get(id);
+        if (invalidatingMessage != null) {
+            errors.add(new ValidationError("", invalidatingMessage));
+        }
+        model.addAttribute("staticValidationErrors", errors);
         populateFormModel(model, "/rules/" + id, form);
         return "rules/form";
     }

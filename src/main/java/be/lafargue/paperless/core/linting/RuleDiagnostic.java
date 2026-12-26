@@ -6,8 +6,15 @@ import java.util.List;
  * Un constat du {@link RuleLinter} (analyse §6.5, architecture §4.6) : un message déjà formé en
  * français, et les identifiants des définitions concernées pour que l'écran puisse construire des
  * liens vers leurs pages d'édition respectives.
+ *
+ * @param invalidatesRule vrai si ce constat rend une règle active structurellement inutilisable
+ *                        (elle ne pourra jamais être sélectionnée, ou jamais automatiquement) —
+ *                        remonté en plus comme icône/bandeau sur les règles concernées, par
+ *                        opposition à un constat purement informatif (recouvrement, catégorie
+ *                        demandée mais inutilisée dans le chemin/nom)
  */
-public record RuleDiagnostic(String message, List<String> ruleIds, List<String> typeIds, List<String> categoryIds) {
+public record RuleDiagnostic(String message, List<String> ruleIds, List<String> typeIds, List<String> categoryIds,
+                              boolean invalidatesRule) {
 
     public RuleDiagnostic {
         if (ruleIds == null) {

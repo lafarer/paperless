@@ -299,6 +299,17 @@ Réfs : analyse §6.5 · architecture §4.6.
   partageant la catégorie.
 - Purement informatif : aucune définition n'est modifiée ou désactivée automatiquement.
 
+**Extension demandée après coup :** certains constats du lint rendent une règle active réellement
+inutilisable (pas juste informatifs) — type/catégorie demandée désactivé ou supprimé, catégorie
+demandée sans aucun tag actif, règle sans aucun type (atteignable seulement via un fichier modifié à
+la main). Ces cas remontent en plus comme l'icône "invalide" dans `/rules` et le bandeau
+d'avertissement de `/rules/{id}/edit` (même mécanisme que `StaticValidator`, tranche 12), via un
+second signal en lecture seule (`RuleDiagnostic.invalidatesRule`) distinct de `StaticValidator` —
+qui lui bloque aussi l'enregistrement : il ne doit pas empêcher de sauvegarder une règle qui cite un
+type qu'on vient de désactiver. Le recouvrement total et la catégorie demandée jamais utilisée dans
+le chemin/nom restent informatifs uniquement (ni l'un ni l'autre ne casse la résolution de la
+règle).
+
 ## 15. Déploiement Docker derrière Traefik — statut : à faire
 
 Réfs : analyse §10 · architecture §10.1, §10.2.

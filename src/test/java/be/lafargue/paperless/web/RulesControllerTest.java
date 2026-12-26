@@ -228,4 +228,29 @@ class RulesControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Recouvrement total")));
     }
+
+    @Test
+    void listShowsTheInvalidIconForARuleCitingADisabledType() throws Exception {
+        Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, false);
+        Rule rule = new Rule("r-facture", "Facture", null, List.of("facture"), List.of(), "a", null, null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule)));
+
+        mockMvc.perform(get("/rules"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("cite le type désactivé")));
+    }
+
+    @Test
+    void editFormShowsTheWarningBannerForARuleCitingADisabledType() throws Exception {
+        Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, false);
+        Rule rule = new Rule("r-facture", "Facture", null, List.of("facture"), List.of(), "a", null, null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule)));
+
+        mockMvc.perform(get("/rules/{id}/edit", "r-facture"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("cite le type désactivé")));
+    }
 }

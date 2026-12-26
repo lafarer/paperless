@@ -37,7 +37,8 @@ class RuleLinterTest {
         List<RuleDiagnostic> diagnostics = RuleLinter.lint(definitions);
 
         assertThat(diagnostics).anyMatch(d -> d.message().contains("Recouvrement total")
-                && d.ruleIds().containsAll(List.of("r-a", "r-b")));
+                && d.ruleIds().containsAll(List.of("r-a", "r-b"))
+                && !d.invalidatesRule());
     }
 
     @Test
@@ -64,7 +65,8 @@ class RuleLinterTest {
         Definitions definitions = new Definitions(List.of(), List.of(), List.of(), List.of(rule));
 
         assertThat(RuleLinter.lint(definitions))
-                .anyMatch(d -> d.message().contains("type supprimé") && d.ruleIds().contains("r-a"));
+                .anyMatch(d -> d.message().contains("type supprimé") && d.ruleIds().contains("r-a")
+                        && d.invalidatesRule());
     }
 
     @Test
@@ -75,7 +77,8 @@ class RuleLinterTest {
         Definitions definitions = new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule));
 
         assertThat(RuleLinter.lint(definitions))
-                .anyMatch(d -> d.message().contains("type désactivé") && d.typeIds().contains("facture"));
+                .anyMatch(d -> d.message().contains("type désactivé") && d.typeIds().contains("facture")
+                        && d.invalidatesRule());
     }
 
     @Test
@@ -85,7 +88,8 @@ class RuleLinterTest {
         Definitions definitions = new Definitions(List.of(FACTURE), List.of(disabled), List.of(), List.of(rule));
 
         assertThat(RuleLinter.lint(definitions))
-                .anyMatch(d -> d.message().contains("catégorie désactivée") && d.categoryIds().contains("vehicule"));
+                .anyMatch(d -> d.message().contains("catégorie désactivée") && d.categoryIds().contains("vehicule")
+                        && d.invalidatesRule());
     }
 
     @Test
@@ -123,7 +127,8 @@ class RuleLinterTest {
 
         assertThat(RuleLinter.lint(definitions))
                 .anyMatch(d -> d.message().contains("ne l'utilise ni dans son chemin")
-                        && d.categoryIds().contains("vehicule"));
+                        && d.categoryIds().contains("vehicule")
+                        && !d.invalidatesRule());
     }
 
     @Test
@@ -146,6 +151,26 @@ class RuleLinterTest {
         assertThat(diagnostics).filteredOn(d -> d.message().contains("aucun tag actif")).hasSize(1);
         assertThat(diagnostics).filteredOn(d -> d.message().contains("aucun tag actif"))
                 .flatExtracting(RuleDiagnostic::ruleIds).containsExactlyInAnyOrder("r-a", "r-b");
+        assertThat(diagnostics).filteredOn(d -> d.message().contains("aucun tag actif"))
+                .allMatch(RuleDiagnostic::invalidatesRule);
+    }
+
+    @Test
+    void activeRuleWithoutAnyTypeIsReported() {
+        Rule rule = new Rule("r-a", "Règle A", null, List.of(), List.of(), "a", null, null, true);
+        Definitions definitions = new Definitions(List.of(), List.of(), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("aucun type associé") && d.ruleIds().contains("r-a")
+                        && d.invalidatesRule());
+    }
+
+    @Test
+    void inactiveRuleWithoutAnyTypeIsNotReported() {
+        Rule rule = new Rule("r-a", "Règle A", null, List.of(), List.of(), "a", null, null, false);
+        Definitions definitions = new Definitions(List.of(), List.of(), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.ruleIds().contains("r-a"));
     }
 
     @Test
