@@ -268,7 +268,7 @@ Réfs : analyse §6.4 · architecture §6.5, D11.
   même identifiant plutôt que de réécrire la ligne d'origine (seule façon de respecter D11 tout en
   permettant qu'une entrée passe à « annulée »).
 
-## 14. Cohérence des règles (lint) — statut : à faire
+## 14. Cohérence des règles (lint) — statut : fait
 
 Réfs : analyse §6.5 · architecture §4.6.
 
@@ -282,6 +282,21 @@ Réfs : analyse §6.5 · architecture §4.6.
     tranche 12) ;
   - les catégories demandées jamais utilisées dans le chemin ou le nom d'une règle ;
   - les catégories demandées sans aucun tag actif.
+
+**Écarts actés avec l'utilisateur :**
+- Les 4 bullets liés aux règles (recouvrement, référence désactivée/supprimée, catégorie jamais
+  utilisée, catégorie sans tag actif) ne portent que sur les règles **actives** (architecture §4.6 :
+  « chaque paire de règles actives ») ; le bullet « jeton de catégorie inconnu » porte sur tous les
+  types (actif ou non, comme déjà fait dans leur propre liste, tranche 12) et sur les règles
+  actives seulement (une règle désactivée est déjà vérifiée individuellement dans sa propre liste).
+- « Catégories demandées jamais utilisées » ne porte que sur `rule.additionalCategoryIds()`, pas les
+  catégories héritées d'un type (déduites automatiquement et garanties cohérentes par la tranche 8
+  révisée côté type) : en usage normal (interface), ce champ est lui-même déjà déduit du chemin/nom
+  à l'enregistrement, ce diagnostic ne peut donc apparaître que sur des données devenues obsolètes
+  (fichier modifié à la main, catégorie renommée depuis).
+- « Catégorie sans tag actif » produit un diagnostic par catégorie concernée (pas par règle), listant
+  les règles qui la demandent, pour éviter le bruit d'un même constat répété pour chaque règle
+  partageant la catégorie.
 - Purement informatif : aucune définition n'est modifiée ou désactivée automatiquement.
 
 ## 15. Déploiement Docker derrière Traefik — statut : à faire

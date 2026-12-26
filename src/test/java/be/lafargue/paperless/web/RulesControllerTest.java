@@ -206,4 +206,26 @@ class RulesControllerTest {
                 .andExpect(content().string(containsString("n'est plus valide")))
                 .andExpect(content().string(containsString("Jeton(s) inconnu(s) : vehicule")));
     }
+
+    @Test
+    void lintRendersNoIssueMessageWhenDefinitionsAreClean() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(get("/rules/lint"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Aucune incohérence détectée")));
+    }
+
+    @Test
+    void lintRendersADetectedOverlap() throws Exception {
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Rule a = new Rule("r-a", "Règle A", null, List.of("facture"), List.of(), "a", null, null, true);
+        Rule b = new Rule("r-b", "Règle B", null, List.of("facture"), List.of(), "b", null, null, true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(a, b)));
+
+        mockMvc.perform(get("/rules/lint"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Recouvrement total")));
+    }
 }

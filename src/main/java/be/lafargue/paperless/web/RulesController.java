@@ -7,6 +7,8 @@ import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.detection.TypeResolution;
 import be.lafargue.paperless.core.document.SupportedFormat;
+import be.lafargue.paperless.core.linting.RuleDiagnostic;
+import be.lafargue.paperless.core.linting.RuleLinter;
 import be.lafargue.paperless.core.naming.ArchiveNaming;
 import be.lafargue.paperless.core.text.Word;
 import be.lafargue.paperless.core.validation.StaticValidator;
@@ -89,6 +91,13 @@ public class RulesController {
             }
         }
         return errorsByRuleId;
+    }
+
+    @GetMapping("/lint")
+    public String lint(Model model) {
+        List<RuleDiagnostic> diagnostics = RuleLinter.lint(definitionsStore.current());
+        model.addAttribute("diagnostics", diagnostics);
+        return "rules/lint";
     }
 
     @PostMapping("/{id}/delete")

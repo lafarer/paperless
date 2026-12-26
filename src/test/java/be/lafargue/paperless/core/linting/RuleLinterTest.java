@@ -1,0 +1,158 @@
+package be.lafargue.paperless.core.linting;
+
+import be.lafargue.paperless.core.definitions.Category;
+import be.lafargue.paperless.core.definitions.Definitions;
+import be.lafargue.paperless.core.definitions.KeywordMatch;
+import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Tag;
+import be.lafargue.paperless.core.definitions.Type;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class RuleLinterTest {
+
+    private static final Type FACTURE = new Type("facture", "Facture", null,
+            new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
+    private static final Category VEHICULE = new Category("vehicule", "Véhicule", null, null, true);
+    private static final Tag KIA = new Tag("kia-ev6", "Kia EV6", null, "vehicule",
+            new KeywordMatch(List.of("kia ev6"), MatchMode.ANY), true);
+
+    @Test
+    void noRulesMeansNoDiagnostics() {
+        Definitions definitions = new Definitions(List.of(), List.of(), List.of(), List.of());
+
+        assertThat(RuleLinter.lint(definitions)).isEmpty();
+    }
+
+    @Test
+    void totalOverlapBetweenTwoActiveRulesIsReported() {
+        Rule a = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a/{vehicule}", null, null, true);
+        Rule b = new Rule("r-b", "Règle B", null, List.of("facture"), List.of("vehicule"), "b/{vehicule}", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(VEHICULE), List.of(KIA), List.of(a, b));
+
+        List<RuleDiagnostic> diagnostics = RuleLinter.lint(definitions);
+
+        assertThat(diagnostics).anyMatch(d -> d.message().contains("Recouvrement total")
+                && d.ruleIds().containsAll(List.of("r-a", "r-b")));
+    }
+
+    @Test
+    void noOverlapWhenCategoriesDiffer() {
+        Rule a = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a/{vehicule}", null, null, true);
+        Rule b = new Rule("r-b", "Règle B", null, List.of("facture"), List.of(), "b", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(VEHICULE), List.of(KIA), List.of(a, b));
+
+        assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.message().contains("Recouvrement total"));
+    }
+
+    @Test
+    void overlapIsIgnoredWhenOneRuleIsInactive() {
+        Rule a = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a/{vehicule}", null, null, true);
+        Rule b = new Rule("r-b", "Règle B", null, List.of("facture"), List.of("vehicule"), "b/{vehicule}", null, null, false);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(VEHICULE), List.of(KIA), List.of(a, b));
+
+        assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.message().contains("Recouvrement total"));
+    }
+
+    @Test
+    void ruleCitingADeletedTypeIsReported() {
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("inconnu"), List.of(), "a", null, null, true);
+        Definitions definitions = new Definitions(List.of(), List.of(), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("type supprimé") && d.ruleIds().contains("r-a"));
+    }
+
+    @Test
+    void ruleCitingADisabledTypeIsReported() {
+        Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, false);
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of(), "a", null, null, true);
+        Definitions definitions = new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("type désactivé") && d.typeIds().contains("facture"));
+    }
+
+    @Test
+    void ruleCitingADisabledCategoryIsReported() {
+        Category disabled = new Category("vehicule", "Véhicule", null, null, false);
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a/{vehicule}", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(disabled), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("catégorie désactivée") && d.categoryIds().contains("vehicule"));
+    }
+
+    @Test
+    void typeWithUnknownCategoryTokenIsReported() {
+        Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), "{inconnu}_{date}", true);
+        Definitions definitions = new Definitions(List.of(type), List.of(), List.of(), List.of());
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("jeton de catégorie inconnu") && d.typeIds().contains("facture"));
+    }
+
+    @Test
+    void activeRuleWithUnknownCategoryTokenIsReported() {
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of(), "a/{inconnu}", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("jeton de catégorie inconnu") && d.ruleIds().contains("r-a"));
+    }
+
+    @Test
+    void inactiveRuleWithUnknownCategoryTokenIsNotReported() {
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of(), "a/{inconnu}", null, null, false);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.ruleIds().contains("r-a"));
+    }
+
+    @Test
+    void additionalCategoryUnusedInPathOrFileNameIsReported() {
+        // simule une donnée obsolète : additionalCategoryIds ne correspond plus au chemin/nom.
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(VEHICULE), List.of(KIA), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .anyMatch(d -> d.message().contains("ne l'utilise ni dans son chemin")
+                        && d.categoryIds().contains("vehicule"));
+    }
+
+    @Test
+    void additionalCategoryUnusedIsNotReportedWhenCategoryItselfIsDeleted() {
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(), List.of(), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions))
+                .noneMatch(d -> d.message().contains("ne l'utilise ni dans son chemin"));
+    }
+
+    @Test
+    void categoryWithoutActiveTagIsReportedOnce() {
+        Rule a = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a/{vehicule}", null, null, true);
+        Rule b = new Rule("r-b", "Règle B", null, List.of("facture"), List.of("vehicule"), "b/{vehicule}", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(VEHICULE), List.of(), List.of(a, b));
+
+        List<RuleDiagnostic> diagnostics = RuleLinter.lint(definitions);
+
+        assertThat(diagnostics).filteredOn(d -> d.message().contains("aucun tag actif")).hasSize(1);
+        assertThat(diagnostics).filteredOn(d -> d.message().contains("aucun tag actif"))
+                .flatExtracting(RuleDiagnostic::ruleIds).containsExactlyInAnyOrder("r-a", "r-b");
+    }
+
+    @Test
+    void categoryWithAnActiveTagIsNotReported() {
+        Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of("vehicule"), "a/{vehicule}", null, null, true);
+        Definitions definitions = new Definitions(List.of(FACTURE), List.of(VEHICULE), List.of(KIA), List.of(rule));
+
+        assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.message().contains("aucun tag actif"));
+    }
+}
