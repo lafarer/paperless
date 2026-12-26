@@ -86,15 +86,20 @@
         </sl:sidebar-group>
     </sl:sidebar-content>
 
-    <sl:sidebar-footer>
+    <sl:sidebar-footer class="flex-row gap-1">
         <sl:dropdown-menu id="nav-language">
-            <sl:dropdown-menu-trigger variant="ghost" size="sm">
-                <span th:text="${#locale.language}">fr</span>
+            <sl:dropdown-menu-trigger variant="outline" size="icon" th:aria-label="#{nav.language}">
+                <sl:icon name="languages"/>
             </sl:dropdown-menu-trigger>
             <sl:dropdown-menu-content align="start">
-                <sl:dropdown-menu-item as="a" href="/inbox?lang=fr">Français</sl:dropdown-menu-item>
-                <sl:dropdown-menu-item as="a" href="/inbox?lang=nl">Nederlands</sl:dropdown-menu-item>
-                <sl:dropdown-menu-item as="a" href="/inbox?lang=en">English</sl:dropdown-menu-item>
+                <sl:dropdown-menu-radio-group>
+                    <sl:dropdown-menu-radio-item as="a" href="/inbox?lang=fr"
+                                                  th:checked="${#locale.language == 'fr'}">Français</sl:dropdown-menu-radio-item>
+                    <sl:dropdown-menu-radio-item as="a" href="/inbox?lang=nl"
+                                                  th:checked="${#locale.language == 'nl'}">Nederlands</sl:dropdown-menu-radio-item>
+                    <sl:dropdown-menu-radio-item as="a" href="/inbox?lang=en"
+                                                  th:checked="${#locale.language == 'en'}">English</sl:dropdown-menu-radio-item>
+                </sl:dropdown-menu-radio-group>
             </sl:dropdown-menu-content>
         </sl:dropdown-menu>
         <sl:theme-toggle/>
