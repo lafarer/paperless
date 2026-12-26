@@ -140,9 +140,16 @@ public class InboxController {
     }
 
     @GetMapping("/{documentId}")
-    public String document(@PathVariable String documentId, Model model) {
+    public String document(@PathVariable String documentId,
+                            @RequestParam(defaultValue = "all") String filter,
+                            Model model) {
         InboxDocument found = findOrThrow(documentId);
         model.addAttribute("document", InboxDocumentView.of(found, analysisStore, extractionQueue));
+        model.addAttribute("filter", filter);
+        List<String> ids = filteredDocumentIds(buildSnapshot(), filter);
+        int index = ids.indexOf(documentId);
+        model.addAttribute("previousDocumentId", index > 0 ? ids.get(index - 1) : null);
+        model.addAttribute("nextDocumentId", index >= 0 && index < ids.size() - 1 ? ids.get(index + 1) : null);
         if (found.format() instanceof SupportedFormat) {
             ValidationService.DocumentSummary summary = validationService.summarize(found);
             model.addAttribute("proposedArchivePath", toDisplayPath(summary.relativePath()));
@@ -304,11 +311,15 @@ public class InboxController {
         Path relativePath = DocumentId.decode(documentId);
         findOrThrow(documentId);
 
+        String nextDocumentId = "inbox-list".equals(hxTarget) ? null : nextDocumentId(documentId, filter);
+
         inboxFiles.delete(relativePath);
         scanner.scan();
 
         if (!"inbox-list".equals(hxTarget)) {
-            response.setHeader("HX-Redirect", "/inbox");
+            response.setHeader("HX-Redirect", nextDocumentId != null
+                    ? "/inbox/" + nextDocumentId + filterQuery(filter)
+                    : "/inbox" + filterQuery(filter));
         }
         populateList(model, filter);
         return "inbox/documents :: list";
@@ -325,11 +336,15 @@ public class InboxController {
             throw new DocumentNotFoundException();
         }
 
+        String nextDocumentId = "inbox-list".equals(hxTarget) ? null : nextDocumentId(documentId, filter);
+
         validationService.validate(document);
         scanner.scan();
 
         if (!"inbox-list".equals(hxTarget)) {
-            response.setHeader("HX-Redirect", "/inbox");
+            response.setHeader("HX-Redirect", nextDocumentId != null
+                    ? "/inbox/" + nextDocumentId + filterQuery(filter)
+                    : "/inbox" + filterQuery(filter));
         }
         populateList(model, filter);
         return "inbox/documents :: list";
@@ -572,7 +587,12 @@ public class InboxController {
                                 boolean ready, String warningsMessage, String ruleLabel, String destination) {
     }
 
-    private void populateList(Model model, String filter) {
+    private record InboxSnapshot(List<InboxDocumentView> views,
+                                  Map<String, ValidationService.DocumentSummary> summaries,
+                                  List<Rule> allRules) {
+    }
+
+    private InboxSnapshot buildSnapshot() {
         List<InboxDocument> inboxDocuments = scanner.currentDocuments();
         List<InboxDocumentView> allViews = inboxDocuments.stream()
                 .map(document -> InboxDocumentView.of(document, analysisStore, extractionQueue))
@@ -585,6 +605,31 @@ public class InboxController {
                 summaries.put(view.documentId(), validationService.summarize(inboxDocuments.get(i)));
             }
         }
+        return new InboxSnapshot(allViews, summaries, definitionsStore.current().rules());
+    }
+
+    private List<String> filteredDocumentIds(InboxSnapshot snapshot, String filter) {
+        return snapshot.views().stream()
+                .map(view -> toRowView(view, snapshot.summaries().get(view.documentId()), snapshot.allRules()))
+                .filter(row -> matchesFilter(row, snapshot.summaries().get(row.documentId()), filter))
+                .map(InboxRowView::documentId)
+                .toList();
+    }
+
+    private String nextDocumentId(String documentId, String filter) {
+        List<String> ids = filteredDocumentIds(buildSnapshot(), filter);
+        int index = ids.indexOf(documentId);
+        return (index >= 0 && index < ids.size() - 1) ? ids.get(index + 1) : null;
+    }
+
+    private static String filterQuery(String filter) {
+        return (filter == null || filter.equals("all")) ? ""
+                : "?filter=" + URLEncoder.encode(filter, StandardCharsets.UTF_8);
+    }
+
+    private void populateList(Model model, String filter) {
+        InboxSnapshot snapshot = buildSnapshot();
+        Map<String, ValidationService.DocumentSummary> summaries = snapshot.summaries();
 
         Set<String> typeIdsPresent = summaries.values().stream()
                 .map(ValidationService.DocumentSummary::effectiveTypeId).filter(Objects::nonNull)
@@ -596,14 +641,13 @@ public class InboxController {
                 .filter(type -> typeIdsPresent.contains(type.id()))
                 .map(type -> new FilterOptionView(type.id(), type.name()))
                 .toList();
-        List<Rule> allRules = definitionsStore.current().rules();
-        List<FilterOptionView> filterRuleOptions = allRules.stream()
+        List<FilterOptionView> filterRuleOptions = snapshot.allRules().stream()
                 .filter(rule -> ruleIdsPresent.contains(rule.id()))
                 .map(rule -> new FilterOptionView(rule.id(), rule.name()))
                 .toList();
 
-        List<InboxRowView> rows = allViews.stream()
-                .map(view -> toRowView(view, summaries.get(view.documentId()), allRules))
+        List<InboxRowView> rows = snapshot.views().stream()
+                .map(view -> toRowView(view, summaries.get(view.documentId()), snapshot.allRules()))
                 .filter(row -> matchesFilter(row, summaries.get(row.documentId()), filter))
                 .toList();
 

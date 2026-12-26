@@ -12,8 +12,16 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <sl:button as="a" th:href="@{/inbox}" variant="ghost" size="sm">&larr; [[#{nav.inbox}]]</sl:button>
+            <sl:button as="a" th:href="@{/inbox(filter=${filter})}" variant="ghost" size="sm">&larr; [[#{nav.inbox}]]</sl:button>
             <h1 class="text-base font-semibold truncate" th:text="${document.fileName}">facture.pdf</h1>
+            <sl:slot name="end">
+                <sl:button as="a" th:if="${previousDocumentId != null}"
+                           th:href="@{/inbox/{id}(id=${previousDocumentId},filter=${filter})}"
+                           variant="ghost" size="sm">&larr; [[#{document.previous}]]</sl:button>
+                <sl:button as="a" th:if="${nextDocumentId != null}"
+                           th:href="@{/inbox/{id}(id=${nextDocumentId},filter=${filter})}"
+                           variant="ghost" size="sm">[[#{document.next}]] &rarr;</sl:button>
+            </sl:slot>
         </sl:site-header>
         <main class="p-6">
 
@@ -101,7 +109,7 @@
                             </sl:alert-description>
                         </sl:alert>
                         <div class="flex flex-wrap gap-2 mt-3">
-                            <sl:button hx:post="@{/inbox/{id}/validate(id=${document.documentId})}"
+                            <sl:button hx:post="@{/inbox/{id}/validate(id=${document.documentId},filter=${filter})}"
                                        variant="default" size="sm" th:text="#{document.validate}">
                                 Valider
                             </sl:button>
@@ -263,7 +271,7 @@
     </sl:alert-dialog-header>
     <sl:alert-dialog-footer>
         <sl:alert-dialog-cancel/>
-        <sl:button variant="destructive" hx:delete="@{/inbox/{id}(id=${document.documentId})}" th:text="#{common.delete}">
+        <sl:button variant="destructive" hx:delete="@{/inbox/{id}(id=${document.documentId},filter=${filter})}" th:text="#{common.delete}">
             Supprimer
         </sl:button>
     </sl:alert-dialog-footer>
