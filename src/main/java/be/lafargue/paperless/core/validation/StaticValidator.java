@@ -32,9 +32,7 @@ public final class StaticValidator {
                 .deduceFromFileNameTemplate(type.fileNameTemplate(), definitions.categories())
                 .stream().map(Category::id).collect(Collectors.toSet());
         if (!deducedIds.equals(Set.copyOf(type.requestedCategoryIds()))) {
-            errors.add(new ValidationError("requestedCategoryIds",
-                    "Les catégories demandées ne correspondent plus au nom de fichier "
-                            + "(fichier de définitions modifié à la main ?)."));
+            errors.add(new ValidationError("requestedCategoryIds", "validation.staleRequestedCategories"));
         }
         return errors;
     }
@@ -45,7 +43,7 @@ public final class StaticValidator {
         addUnknownTokensError(errors, "fileNameTemplate", rule.fileNameTemplate(), definitions.categories(), false);
 
         if (escapesArchive(rule.path())) {
-            errors.add(new ValidationError("path", "Le chemin ne peut pas sortir de l'archive."));
+            errors.add(new ValidationError("path", "validation.pathEscapesArchive"));
         }
         return errors;
     }
@@ -61,7 +59,7 @@ public final class StaticValidator {
                                                List<Category> categories, boolean isPath) {
         List<String> unknown = unknownTokenNames(template, categories, isPath);
         if (!unknown.isEmpty()) {
-            errors.add(new ValidationError(field, "Jeton(s) inconnu(s) : " + String.join(", ", unknown) + "."));
+            errors.add(new ValidationError(field, "validation.unknownTokens", List.of(String.join(", ", unknown))));
         }
     }
 

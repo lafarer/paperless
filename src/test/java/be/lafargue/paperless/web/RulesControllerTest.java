@@ -184,7 +184,7 @@ class RulesControllerTest {
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
         when(definitionsStore.saveRule(eq(null), any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
                 .thenThrow(new InvalidDefinitionException(
-                        List.of(new ValidationError("path", "Le chemin ne peut pas sortir de l'archive."))));
+                        List.of(new ValidationError("path", "validation.pathEscapesArchive"))));
 
         mockMvc.perform(post("/rules")
                         .param("name", "Facture")

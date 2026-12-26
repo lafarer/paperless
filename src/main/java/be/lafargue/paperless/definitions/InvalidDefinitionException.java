@@ -9,7 +9,8 @@ public class InvalidDefinitionException extends RuntimeException {
     private final List<ValidationError> errors;
 
     public InvalidDefinitionException(List<ValidationError> errors) {
-        super(errors.stream().map(ValidationError::message).reduce((a, b) -> a + " " + b).orElse(""));
+        super(errors.stream().map(e -> e.messageKey() + e.messageArgs())
+                .reduce((a, b) -> a + " " + b).orElse(""));
         this.errors = errors;
     }
 

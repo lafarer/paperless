@@ -3,8 +3,9 @@ package be.lafargue.paperless.core.linting;
 import java.util.List;
 
 /**
- * Un constat du {@link RuleLinter} (analyse §6.5, architecture §4.6) : un message déjà formé en
- * français, et les identifiants des définitions concernées pour que l'écran puisse construire des
+ * Un constat du {@link RuleLinter} (analyse §6.5, architecture §4.6) : une clé de message (bundle
+ * {@code messages*.properties}, résolue côté web — le cœur ne dépend pas de Spring) + ses
+ * arguments, et les identifiants des définitions concernées pour que l'écran puisse construire des
  * liens vers leurs pages d'édition respectives.
  *
  * @param invalidatesDefinition vrai si ce constat rend une définition active (règle, type,
@@ -14,10 +15,13 @@ import java.util.List;
  *                              opposition à un constat purement informatif (recouvrement,
  *                              catégorie demandée mais inutilisée dans le chemin/nom)
  */
-public record RuleDiagnostic(String message, List<String> ruleIds, List<String> typeIds, List<String> categoryIds,
-                              List<String> tagIds, boolean invalidatesDefinition) {
+public record RuleDiagnostic(String messageKey, List<Object> messageArgs, List<String> ruleIds, List<String> typeIds,
+                              List<String> categoryIds, List<String> tagIds, boolean invalidatesDefinition) {
 
     public RuleDiagnostic {
+        if (messageArgs == null) {
+            messageArgs = List.of();
+        }
         if (ruleIds == null) {
             ruleIds = List.of();
         }

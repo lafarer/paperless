@@ -373,22 +373,25 @@ réinitialisation des statistiques, blocage de suppression cité par), Inbox (li
 review), et tous les écrans de définitions (types, catégories, tags, règles — listes, formulaires,
 écran de cohérence des règles) et l'historique.
 
+Les messages construits dynamiquement par `StaticValidator`/`RuleLinter` (core, sans dépendance
+Spring — bannières d'invalidité types/règles/catégories/tags, écran `/rules/lint`) sont traduits
+aussi : le cœur retourne une clé de message et des arguments (`ValidationError`, `RuleDiagnostic`)
+plutôt qu'une phrase déjà formée, et `web/Messages.java` (utilitaire statique, pas un bean) les
+résout via le `MessageSource` dans les contrôleurs. Point d'attention vérifié en bootRun :
+`MessageSource.getMessage` ne passe par `MessageFormat` (et donc ne dédouble `''` → `'`) que si des
+arguments sont fournis — les clés sans argument (ex. `history.cancel.notFound`) doivent donc garder
+une apostrophe simple dans les bundles, pas doublée.
+
 **Écarts actés avec l'utilisateur (ce qui reste en français quelle que soit la langue choisie)** :
-- Les messages construits dynamiquement par `StaticValidator`/`RuleLinter` (core, sans dépendance
-  Spring) : les internationaliser demanderait qu'ils retournent une clé de message et des arguments
-  plutôt qu'une phrase déjà formée, avec résolution déportée dans `web/` — refactor distinct, non
-  fait ici. Concrètement : le contenu des bannières d'invalidité (types/règles/catégories/tags) et
-  les messages de l'écran `/rules/lint`.
 - La phrase d'avancement SSE (« X sur Y analysés ») : une regex côté client (`inbox/index.html`) est
   calée sur ce format précis.
 - Mécanique : `CookieLocaleResolver` + `LocaleChangeInterceptor` (Spring, `web/WebConfiguration.java`),
-  bundles `messages.properties` (anglais, sert aussi de repli — racine du mécanisme de
-  `ResourceBundle`, jamais vraiment atteinte en pratique puisque les 3 langues ont chacune leur
-  bundle dédié), `messages_fr.properties`, `messages_nl.properties`, `messages_en.properties`.
-  Point d'attention retenu en testant : sans bundle dédié pour une langue donnée (`messages_xx
-  .properties` absent), `ResourceBundle` peut retomber sur le bundle de la locale **système** de la
-  machine avant le bundle par défaut — d'où un bundle explicite pour chacune des 3 langues plutôt
-  que de compter sur le repli implicite.
+  bundles `messages.properties` (anglais, sert aussi de racine/repli du mécanisme de
+  `ResourceBundle`), `messages_fr.properties`, `messages_nl.properties`. Point d'attention retenu en
+  testant : sans bundle dédié pour une langue donnée (`messages_xx.properties` absent),
+  `ResourceBundle` peut retomber sur le bundle de la locale **système** de la machine avant le bundle
+  par défaut — d'où un bundle explicite pour chacune des 3 langues plutôt que de compter sur le
+  repli implicite.
 - Politique de traduction des placeholders de formulaire : seuls les placeholders **instructionnels**
   sont traduits (« Choisir une catégorie », « Ajouter un type »). Les placeholders qui sont des
   **valeurs d'exemple** (`Facture`, `Personne`, `Jean`, `échéance`...) restent tels quels.

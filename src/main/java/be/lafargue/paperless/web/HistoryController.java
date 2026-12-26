@@ -2,6 +2,7 @@ package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.archive.ValidationService;
 import be.lafargue.paperless.storage.ArchivingHistoryStore;
+import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 
 @Controller
 @RequestMapping("/history")
@@ -19,10 +21,13 @@ public class HistoryController {
 
     private final ArchivingHistoryStore historyStore;
     private final ValidationService validationService;
+    private final MessageSource messageSource;
 
-    public HistoryController(ArchivingHistoryStore historyStore, ValidationService validationService) {
+    public HistoryController(ArchivingHistoryStore historyStore, ValidationService validationService,
+                              MessageSource messageSource) {
         this.historyStore = historyStore;
         this.validationService = validationService;
+        this.messageSource = messageSource;
     }
 
     @GetMapping
@@ -39,13 +44,14 @@ public class HistoryController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        String error = switch (result) {
+        String messageKey = switch (result) {
             case CANCELLED -> null;
-            case NOT_FOUND -> "Entrée d'historique introuvable.";
-            case ALREADY_CANCELLED -> "Cet archivage a déjà été annulé.";
-            case FILE_MISSING -> "Annulation impossible : le fichier archivé n'est plus présent.";
-            case HASH_CHANGED -> "Annulation impossible : le fichier archivé a été modifié depuis.";
+            case NOT_FOUND -> "history.cancel.notFound";
+            case ALREADY_CANCELLED -> "history.cancel.alreadyCancelled";
+            case FILE_MISSING -> "history.cancel.fileMissing";
+            case HASH_CHANGED -> "history.cancel.hashChanged";
         };
+        String error = messageKey == null ? null : Messages.resolve(messageSource, messageKey, List.of());
         if (error != null) {
             redirectAttributes.addFlashAttribute("cancelError", error);
         }

@@ -20,7 +20,7 @@
                 <sl:icon name="triangle-alert"/>
                 <sl:alert-title th:text="#{type.invalidBanner.title}">Ce type n'est plus valide</sl:alert-title>
                 <sl:alert-description>
-                    <p th:each="error : ${staticValidationErrors}" th:text="${error.message}">erreur</p>
+                    <p th:each="message : ${staticValidationErrors}" th:text="${message}">erreur</p>
                 </sl:alert-description>
             </sl:alert>
 

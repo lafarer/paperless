@@ -22,6 +22,7 @@ import be.lafargue.paperless.inbox.InboxScanner;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.UsageStore;
+import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -55,14 +56,16 @@ public class RulesController {
     private final AnalysisStore analysisStore;
     private final ValidationService validationService;
     private final UsageStore usageStore;
+    private final MessageSource messageSource;
 
     public RulesController(DefinitionsStore definitionsStore, InboxScanner scanner, AnalysisStore analysisStore,
-                            ValidationService validationService, UsageStore usageStore) {
+                            ValidationService validationService, UsageStore usageStore, MessageSource messageSource) {
         this.definitionsStore = definitionsStore;
         this.scanner = scanner;
         this.analysisStore = analysisStore;
         this.validationService = validationService;
         this.usageStore = usageStore;
+        this.messageSource = messageSource;
     }
 
     @GetMapping
@@ -87,7 +90,8 @@ public class RulesController {
             List<ValidationError> errors = StaticValidator.validate(rule, definitions);
             if (!errors.isEmpty()) {
                 errorsByRuleId.put(rule.id(),
-                        errors.stream().map(ValidationError::message).collect(Collectors.joining(" ")));
+                        errors.stream().map(error -> Messages.resolve(messageSource, error))
+                                .collect(Collectors.joining(" ")));
             }
         }
         invalidatingMessagesByRuleId().forEach((ruleId, message) ->
@@ -108,7 +112,8 @@ public class RulesController {
                 continue;
             }
             for (String ruleId : diagnostic.ruleIds()) {
-                messagesByRuleId.merge(ruleId, diagnostic.message(), (existing, added) -> existing + " " + added);
+                messagesByRuleId.merge(ruleId, Messages.resolve(messageSource, diagnostic),
+                        (existing, added) -> existing + " " + added);
             }
         }
         return messagesByRuleId;
@@ -116,9 +121,17 @@ public class RulesController {
 
     @GetMapping("/lint")
     public String lint(Model model) {
-        List<RuleDiagnostic> diagnostics = RuleLinter.lint(definitionsStore.current());
+        List<ResolvedDiagnostic> diagnostics = RuleLinter.lint(definitionsStore.current()).stream()
+                .map(d -> new ResolvedDiagnostic(Messages.resolve(messageSource, d), d.ruleIds(), d.typeIds(),
+                        d.categoryIds(), d.tagIds()))
+                .toList();
         model.addAttribute("diagnostics", diagnostics);
         return "rules/lint";
+    }
+
+    /** Diagnostic déjà résolu dans la langue courante, pour l'écran {@code rules/lint.html}. */
+    private record ResolvedDiagnostic(String message, List<String> ruleIds, List<String> typeIds,
+                                       List<String> categoryIds, List<String> tagIds) {
     }
 
     @PostMapping("/{id}/delete")
@@ -165,12 +178,14 @@ public class RulesController {
         Rule rule = findOrThrow(id);
         RuleForm form = RuleForm.from(rule);
         model.addAttribute("form", form);
-        List<ValidationError> errors = new ArrayList<>(StaticValidator.validate(rule, definitionsStore.current()));
+        List<String> messages = new ArrayList<>(StaticValidator.validate(rule, definitionsStore.current()).stream()
+                .map(error -> Messages.resolve(messageSource, error))
+                .toList());
         String invalidatingMessage = invalidatingMessagesByRuleId().get(id);
         if (invalidatingMessage != null) {
-            errors.add(new ValidationError("", invalidatingMessage));
+            messages.add(invalidatingMessage);
         }
-        model.addAttribute("staticValidationErrors", errors);
+        model.addAttribute("staticValidationErrors", messages);
         populateFormModel(model, "/rules/" + id, form);
         return "rules/form";
     }
@@ -257,7 +272,7 @@ public class RulesController {
             populateFormModel(model, formAction, form);
             return "rules/form";
         } catch (InvalidDefinitionException e) {
-            rejectStaticErrors(bindingResult, e.errors());
+            rejectStaticErrors(bindingResult, e.errors(), messageSource);
             populateFormModel(model, formAction, form);
             return "rules/form";
         } catch (IOException e) {
@@ -266,9 +281,10 @@ public class RulesController {
         return "redirect:/rules";
     }
 
-    private static void rejectStaticErrors(BindingResult bindingResult, List<ValidationError> errors) {
+    private static void rejectStaticErrors(BindingResult bindingResult, List<ValidationError> errors,
+                                            MessageSource messageSource) {
         for (ValidationError error : errors) {
-            bindingResult.rejectValue(error.field(), "static", error.message());
+            bindingResult.rejectValue(error.field(), "static", Messages.resolve(messageSource, error));
         }
     }
 
@@ -284,10 +300,10 @@ public class RulesController {
 
         List<String> unknownPathTokens = unknownPathTokens(path);
         model.addAttribute("pathError", unknownPathTokens.isEmpty() ? null
-                : "Jeton(s) inconnu(s) : " + String.join(", ", unknownPathTokens) + ".");
+                : Messages.resolve(messageSource, "validation.unknownTokens", List.of(String.join(", ", unknownPathTokens))));
         List<String> unknownFileNameTokens = unknownFileNameTokens(fileNameTemplate);
         model.addAttribute("fileNameTemplateError", unknownFileNameTokens.isEmpty() ? null
-                : "Jeton(s) inconnu(s) : " + String.join(", ", unknownFileNameTokens) + ".");
+                : Messages.resolve(messageSource, "validation.unknownTokens", List.of(String.join(", ", unknownFileNameTokens))));
         return "rules/form :: deducedCategoriesContent";
     }
 

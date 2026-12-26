@@ -72,9 +72,7 @@ public final class RuleLinter {
                 if (typesA.equals(Set.copyOf(b.typeIds()))
                         && categoriesA.equals(Set.copyOf(RequestedCategories.effectiveFor(b, types)))) {
                     diagnostics.add(new RuleDiagnostic(
-                            "Recouvrement total entre « " + a.name() + " » et « " + b.name()
-                                    + " » : mêmes types, mêmes catégories demandées — elles seront toujours "
-                                    + "proposées ensemble, jamais départagées automatiquement.",
+                            "lint.overlap", List.of(a.name(), b.name()),
                             List.of(a.id(), b.id()), List.of(), List.of(), List.of(), false));
                 }
             }
@@ -90,11 +88,11 @@ public final class RuleLinter {
                 Optional<Type> type = types.stream().filter(t -> t.id().equals(typeId)).findFirst();
                 if (type.isEmpty()) {
                     diagnostics.add(new RuleDiagnostic(
-                            "La règle « " + rule.name() + " » cite un type supprimé (" + typeId + ").",
+                            "lint.ruleDeletedType", List.of(rule.name(), typeId),
                             List.of(rule.id()), List.of(), List.of(), List.of(), true));
                 } else if (!type.get().active()) {
                     diagnostics.add(new RuleDiagnostic(
-                            "La règle « " + rule.name() + " » cite le type désactivé « " + type.get().name() + " ».",
+                            "lint.ruleDisabledType", List.of(rule.name(), type.get().name()),
                             List.of(rule.id()), List.of(type.get().id()), List.of(), List.of(), true));
                 }
             }
@@ -102,12 +100,11 @@ public final class RuleLinter {
                 Optional<Category> category = categories.stream().filter(c -> c.id().equals(categoryId)).findFirst();
                 if (category.isEmpty()) {
                     diagnostics.add(new RuleDiagnostic(
-                            "La règle « " + rule.name() + " » demande une catégorie supprimée (" + categoryId + ").",
+                            "lint.ruleDeletedCategory", List.of(rule.name(), categoryId),
                             List.of(rule.id()), List.of(), List.of(), List.of(), true));
                 } else if (!category.get().active()) {
                     diagnostics.add(new RuleDiagnostic(
-                            "La règle « " + rule.name() + " » demande la catégorie désactivée « "
-                                    + category.get().name() + " ».",
+                            "lint.ruleDisabledCategory", List.of(rule.name(), category.get().name()),
                             List.of(rule.id()), List.of(), List.of(category.get().id()), List.of(), true));
                 }
             }
@@ -123,8 +120,7 @@ public final class RuleLinter {
             List<String> unknown = StaticValidator.unknownTokenNames(type.fileNameTemplate(), categories, false);
             if (!unknown.isEmpty()) {
                 diagnostics.add(new RuleDiagnostic(
-                        "Le type « " + type.name() + " » utilise un jeton de catégorie inconnu dans son nom de "
-                                + "fichier : " + String.join(", ", unknown) + ".",
+                        "lint.typeUnknownToken", List.of(type.name(), String.join(", ", unknown)),
                         List.of(), List.of(type.id()), List.of(), List.of(), false));
             }
         }
@@ -133,8 +129,7 @@ public final class RuleLinter {
             unknown.addAll(StaticValidator.unknownTokenNames(rule.fileNameTemplate(), categories, false));
             if (!unknown.isEmpty()) {
                 diagnostics.add(new RuleDiagnostic(
-                        "La règle « " + rule.name() + " » utilise un jeton de catégorie inconnu : "
-                                + String.join(", ", unknown) + ".",
+                        "lint.ruleUnknownToken", List.of(rule.name(), String.join(", ", unknown)),
                         List.of(rule.id()), List.of(), List.of(), List.of(), false));
             }
         }
@@ -161,8 +156,7 @@ public final class RuleLinter {
                     continue; // catégorie supprimée : déjà signalé par disabledOrDeletedReferences
                 }
                 diagnostics.add(new RuleDiagnostic(
-                        "La règle « " + rule.name() + " » demande la catégorie « " + category.get().name()
-                                + " » mais ne l'utilise ni dans son chemin ni dans son nom de fichier.",
+                        "lint.ruleUnusedCategory", List.of(rule.name(), category.get().name()),
                         List.of(rule.id()), List.of(), List.of(category.get().id()), List.of(), false));
             }
         }
@@ -219,8 +213,7 @@ public final class RuleLinter {
             boolean hasActiveTag = tags.stream().anyMatch(tag -> tag.categoryId().equals(categoryId) && tag.active());
             if (!hasActiveTag) {
                 diagnostics.add(new RuleDiagnostic(
-                        "La catégorie « " + category.get().name() + " » n'a aucun tag actif : la condition ne "
-                                + "pourra jamais se résoudre automatiquement, toujours une saisie manuelle en review.",
+                        "lint.categoryNoActiveTag", List.of(category.get().name()),
                         List.copyOf(ruleIdsByCategoryId.getOrDefault(categoryId, List.of())),
                         List.of(), List.of(category.get().id()), List.of(), true));
             }
@@ -239,7 +232,7 @@ public final class RuleLinter {
                 continue;
             }
             diagnostics.add(new RuleDiagnostic(
-                    "La catégorie « " + category.get().name() + " » est désactivée mais toujours demandée.",
+                    "lint.categoryDisabledButDemanded", List.of(category.get().name()),
                     List.copyOf(ruleIdsByCategoryId.getOrDefault(categoryId, List.of())),
                     List.of(), List.of(category.get().id()), List.of(), true));
         }
@@ -251,8 +244,7 @@ public final class RuleLinter {
         return activeRules.stream()
                 .filter(rule -> rule.typeIds().isEmpty())
                 .map(rule -> new RuleDiagnostic(
-                        "La règle « " + rule.name() + " » n'a aucun type associé : elle ne pourra jamais "
-                                + "s'appliquer à un document.",
+                        "lint.ruleNoType", List.of(rule.name()),
                         List.of(rule.id()), List.of(), List.of(), List.of(), true))
                 .toList();
     }
@@ -265,8 +257,7 @@ public final class RuleLinter {
                 Optional<Category> category = categories.stream().filter(c -> c.id().equals(categoryId)).findFirst();
                 if (category.isPresent() && !category.get().active()) {
                     diagnostics.add(new RuleDiagnostic(
-                            "Le type « " + type.name() + " » demande la catégorie désactivée « "
-                                    + category.get().name() + " ».",
+                            "lint.typeDisabledCategory", List.of(type.name(), category.get().name()),
                             List.of(), List.of(type.id()), List.of(category.get().id()), List.of(), true));
                 }
             }
@@ -287,7 +278,7 @@ public final class RuleLinter {
                     .toList();
             if (!citingRuleIds.isEmpty()) {
                 diagnostics.add(new RuleDiagnostic(
-                        "Le type « " + type.name() + " » est désactivé mais toujours cité par une règle active.",
+                        "lint.typeDisabledButCited", List.of(type.name()),
                         citingRuleIds, List.of(type.id()), List.of(), List.of(), true));
             }
         }
@@ -308,12 +299,11 @@ public final class RuleLinter {
             Optional<Category> category = categories.stream().filter(c -> c.id().equals(tag.categoryId())).findFirst();
             if (category.isEmpty()) {
                 diagnostics.add(new RuleDiagnostic(
-                        "Le tag « " + tag.name() + " » référence une catégorie supprimée.",
+                        "lint.tagDeletedCategory", List.of(tag.name()),
                         List.of(), List.of(), List.of(), List.of(tag.id()), true));
             } else if (!category.get().active()) {
                 diagnostics.add(new RuleDiagnostic(
-                        "Le tag « " + tag.name() + " » référence la catégorie désactivée « "
-                                + category.get().name() + " ».",
+                        "lint.tagDisabledCategory", List.of(tag.name(), category.get().name()),
                         List.of(), List.of(), List.of(category.get().id()), List.of(tag.id()), true));
             }
         }

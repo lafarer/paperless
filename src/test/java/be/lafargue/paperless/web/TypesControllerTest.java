@@ -203,7 +203,7 @@ class TypesControllerTest {
         when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean()))
                 .thenThrow(new InvalidDefinitionException(
-                        List.of(new ValidationError("fileNameTemplate", "Jeton(s) inconnu(s) : inconnu."))));
+                        List.of(new ValidationError("fileNameTemplate", "validation.unknownTokens", List.of("inconnu")))));
 
         mockMvc.perform(post("/types")
                         .param("name", "Facture")

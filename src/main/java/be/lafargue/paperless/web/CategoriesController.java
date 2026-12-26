@@ -10,6 +10,7 @@ import be.lafargue.paperless.definitions.CategoryNotFoundException;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateCategoryIdException;
 import be.lafargue.paperless.storage.UsageStore;
+import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -37,10 +38,12 @@ public class CategoriesController {
 
     private final DefinitionsStore definitionsStore;
     private final UsageStore usageStore;
+    private final MessageSource messageSource;
 
-    public CategoriesController(DefinitionsStore definitionsStore, UsageStore usageStore) {
+    public CategoriesController(DefinitionsStore definitionsStore, UsageStore usageStore, MessageSource messageSource) {
         this.definitionsStore = definitionsStore;
         this.usageStore = usageStore;
+        this.messageSource = messageSource;
     }
 
     @GetMapping
@@ -69,7 +72,7 @@ public class CategoriesController {
                 continue;
             }
             for (String categoryId : diagnostic.categoryIds()) {
-                messagesByCategoryId.merge(categoryId, diagnostic.message(),
+                messagesByCategoryId.merge(categoryId, Messages.resolve(messageSource, diagnostic),
                         (existing, added) -> existing + " " + added);
             }
         }

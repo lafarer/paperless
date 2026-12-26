@@ -34,7 +34,7 @@ class StaticValidatorTest {
         List<ValidationError> errors = StaticValidator.validate(type, definitions);
 
         assertThat(errors).extracting(ValidationError::field).contains("fileNameTemplate");
-        assertThat(errors).extracting(ValidationError::message).anyMatch(m -> m.contains("inconnu"));
+        assertThat(errors).extracting(ValidationError::messageKey).contains("validation.unknownTokens");
     }
 
     @Test
@@ -90,8 +90,8 @@ class StaticValidatorTest {
         List<ValidationError> errors = StaticValidator.validate(rule, definitions);
 
         assertThat(errors).extracting(ValidationError::field).contains("path");
-        assertThat(errors).extracting(ValidationError::message)
-                .anyMatch(m -> m.contains("sortir de l'archive"));
+        assertThat(errors).extracting(ValidationError::messageKey)
+                .contains("validation.pathEscapesArchive");
     }
 
     @Test
@@ -101,6 +101,6 @@ class StaticValidatorTest {
         Definitions definitions = new Definitions(List.of(), List.of(), List.of(), List.of(rule));
 
         assertThat(StaticValidator.validate(rule, definitions))
-                .extracting(ValidationError::message).anyMatch(m -> m.contains("sortir de l'archive"));
+                .extracting(ValidationError::messageKey).contains("validation.pathEscapesArchive");
     }
 }

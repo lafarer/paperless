@@ -15,6 +15,7 @@ import be.lafargue.paperless.definitions.DuplicateTypeIdException;
 import be.lafargue.paperless.definitions.InvalidDefinitionException;
 import be.lafargue.paperless.definitions.TypeNotFoundException;
 import be.lafargue.paperless.storage.UsageStore;
+import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -44,10 +45,12 @@ public class TypesController {
 
     private final DefinitionsStore definitionsStore;
     private final UsageStore usageStore;
+    private final MessageSource messageSource;
 
-    public TypesController(DefinitionsStore definitionsStore, UsageStore usageStore) {
+    public TypesController(DefinitionsStore definitionsStore, UsageStore usageStore, MessageSource messageSource) {
         this.definitionsStore = definitionsStore;
         this.usageStore = usageStore;
+        this.messageSource = messageSource;
     }
 
     @GetMapping
@@ -71,7 +74,8 @@ public class TypesController {
             List<ValidationError> errors = StaticValidator.validate(type, definitions);
             if (!errors.isEmpty()) {
                 errorsByTypeId.put(type.id(),
-                        errors.stream().map(ValidationError::message).collect(Collectors.joining(" ")));
+                        errors.stream().map(error -> Messages.resolve(messageSource, error))
+                                .collect(Collectors.joining(" ")));
             }
         }
         invalidatingMessagesByTypeId().forEach((typeId, message) ->
@@ -91,7 +95,8 @@ public class TypesController {
                 continue;
             }
             for (String typeId : diagnostic.typeIds()) {
-                messagesByTypeId.merge(typeId, diagnostic.message(), (existing, added) -> existing + " " + added);
+                messagesByTypeId.merge(typeId, Messages.resolve(messageSource, diagnostic),
+                        (existing, added) -> existing + " " + added);
             }
         }
         return messagesByTypeId;
@@ -140,12 +145,14 @@ public class TypesController {
         Type type = findOrThrow(id);
         TypeForm form = TypeForm.from(type);
         model.addAttribute("form", form);
-        List<ValidationError> errors = new ArrayList<>(StaticValidator.validate(type, definitionsStore.current()));
+        List<String> messages = new ArrayList<>(StaticValidator.validate(type, definitionsStore.current()).stream()
+                .map(error -> Messages.resolve(messageSource, error))
+                .toList());
         String invalidatingMessage = invalidatingMessagesByTypeId().get(id);
         if (invalidatingMessage != null) {
-            errors.add(new ValidationError("", invalidatingMessage));
+            messages.add(invalidatingMessage);
         }
-        model.addAttribute("staticValidationErrors", errors);
+        model.addAttribute("staticValidationErrors", messages);
         populateFormModel(model, "/types/" + id, form);
         return "types/form";
     }
@@ -171,7 +178,7 @@ public class TypesController {
                 RequestedCategories.deduceFromFileNameTemplate(fileNameTemplate, definitionsStore.current().categories()));
         List<String> unknownTokens = unknownTokensIn(fileNameTemplate);
         model.addAttribute("tokenError", unknownTokens.isEmpty() ? null
-                : "Jeton(s) inconnu(s) : " + String.join(", ", unknownTokens) + ".");
+                : Messages.resolve(messageSource, "validation.unknownTokens", List.of(String.join(", ", unknownTokens))));
         return "types/form :: deducedCategoriesContent";
     }
 
@@ -199,7 +206,7 @@ public class TypesController {
             populateFormModel(model, formAction, form);
             return "types/form";
         } catch (InvalidDefinitionException e) {
-            rejectStaticErrors(bindingResult, e.errors());
+            rejectStaticErrors(bindingResult, e.errors(), messageSource);
             populateFormModel(model, formAction, form);
             return "types/form";
         } catch (IOException e) {
@@ -208,10 +215,11 @@ public class TypesController {
         return "redirect:/types";
     }
 
-    private static void rejectStaticErrors(BindingResult bindingResult, List<ValidationError> errors) {
+    private static void rejectStaticErrors(BindingResult bindingResult, List<ValidationError> errors,
+                                            MessageSource messageSource) {
         for (ValidationError error : errors) {
             String field = "requestedCategoryIds".equals(error.field()) ? "fileNameTemplate" : error.field();
-            bindingResult.rejectValue(field, "static", error.message());
+            bindingResult.rejectValue(field, "static", Messages.resolve(messageSource, error));
         }
     }
 

@@ -8,6 +8,7 @@ import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTagIdException;
 import be.lafargue.paperless.definitions.TagNotFoundException;
 import be.lafargue.paperless.storage.UsageStore;
+import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -34,10 +35,12 @@ public class TagsController {
 
     private final DefinitionsStore definitionsStore;
     private final UsageStore usageStore;
+    private final MessageSource messageSource;
 
-    public TagsController(DefinitionsStore definitionsStore, UsageStore usageStore) {
+    public TagsController(DefinitionsStore definitionsStore, UsageStore usageStore, MessageSource messageSource) {
         this.definitionsStore = definitionsStore;
         this.usageStore = usageStore;
+        this.messageSource = messageSource;
     }
 
     @GetMapping
@@ -66,7 +69,8 @@ public class TagsController {
                 continue;
             }
             for (String tagId : diagnostic.tagIds()) {
-                messagesByTagId.merge(tagId, diagnostic.message(), (existing, added) -> existing + " " + added);
+                messagesByTagId.merge(tagId, Messages.resolve(messageSource, diagnostic),
+                        (existing, added) -> existing + " " + added);
             }
         }
         return messagesByTagId;
