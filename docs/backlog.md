@@ -174,18 +174,18 @@ Réfs : analyse §4.3 (positions), §5.2 (position des mots), §6.2 · architect
 - Les rectangles de surlignage sont calculés par le serveur à partir des positions normalisées
   (0 à 1), indépendamment de la résolution d'affichage.
 
-## 10. Filtres de l'inbox et validation groupée — statut : fait
+## 10. Filtres de l'inbox — statut : fait
 
-Réfs : analyse §6.1 (filtres, validation groupée).
+Réfs : analyse §6.1 (filtres).
 
 **Critères d'acceptation :**
 - Filtre « prêts » : documents avec une seule règle valide, toutes les valeurs présentes, un seul
   type, une date présélectionnée.
 - Filtres par règle et par type, pour traiter à la suite les documents d'une même sorte.
 - Filtre « non supportés ».
-- Une sélection de documents (partielle ou totale) peut être validée en une fois ; avant de
-  confirmer, la liste des noms et chemins à créer est affichée, et chaque document peut être
-  décoché.
+
+La validation groupée (sélection multiple, prévisualisation, confirmation) a été implémentée puis
+retirée : voir tranche 16, le design doit être repensé.
 
 ## 11. Pages de gestion des définitions — statut : fait
 
@@ -271,3 +271,11 @@ Réfs : analyse §10 · architecture §10.1, §10.2.
   répond, avec un message clair sinon.
 - CI GitHub Actions : image `amd64` construite et publiée sur GHCR à chaque push sur `main`
   (`:latest`), variante `arm64` sur déclenchement manuel.
+
+## 16. Validation groupée de l'inbox (à redéfinir) — statut : à faire
+
+Réfs : analyse §6.1 (validation groupée).
+
+Une première version (sélection par case à cocher, prévisualisation des noms/chemins, confirmation)
+a été implémentée dans la tranche 10 puis retirée (voir son historique) : le besoin reste, mais pas
+la forme. À reprendre en mode plan avant d'implémenter, avec de nouveaux critères d'acceptation.
