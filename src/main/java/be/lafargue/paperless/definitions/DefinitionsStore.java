@@ -36,6 +36,18 @@ public interface DefinitionsStore {
     Tag saveTag(String id, String name, String description, String categoryId, List<String> searchValues,
                 MatchMode mode, boolean active) throws IOException;
 
+    /** Supprime un type (et ses statistiques d'utilisation). Erreur si l'id n'existe pas. */
+    void deleteType(String id) throws IOException;
+
+    /** Supprime une règle (et ses statistiques d'utilisation). Erreur si l'id n'existe pas. */
+    void deleteRule(String id) throws IOException;
+
+    /** Supprime une catégorie (et ses statistiques d'utilisation). Erreur si l'id n'existe pas. */
+    void deleteCategory(String id) throws IOException;
+
+    /** Supprime un tag (et ses statistiques d'utilisation). Erreur si l'id n'existe pas. */
+    void deleteTag(String id) throws IOException;
+
     /**
      * Dernière erreur de rechargement d'un fichier de définitions modifié à la main, par fichier
      * (ex. {@code "types.yaml"}) — chaque fichier reste indépendant, un fichier cassé n'en cache

@@ -1,10 +1,13 @@
 package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.core.definitions.Category;
+import be.lafargue.paperless.core.definitions.RequestedCategories;
+import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.definitions.CategoryNotFoundException;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateCategoryIdException;
+import be.lafargue.paperless.storage.UsageStore;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,9 +20,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -28,16 +33,60 @@ import java.util.stream.Collectors;
 public class CategoriesController {
 
     private final DefinitionsStore definitionsStore;
+    private final UsageStore usageStore;
 
-    public CategoriesController(DefinitionsStore definitionsStore) {
+    public CategoriesController(DefinitionsStore definitionsStore, UsageStore usageStore) {
         this.definitionsStore = definitionsStore;
+        this.usageStore = usageStore;
     }
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("categories", definitionsStore.current().categories());
+    public String list(@RequestParam(defaultValue = "default") String sort, Model model) {
+        List<Category> categories = definitionsStore.current().categories();
+        if ("lastUsed".equals(sort)) {
+            categories = usageStore.sortByLastUsed(categories, Category::id);
+        }
+        model.addAttribute("categories", categories);
         model.addAttribute("tagNamesByCategory", tagNamesByCategory());
+        model.addAttribute("usageStats", usageStore.all());
+        model.addAttribute("sort", sort);
         return "categories/list";
+    }
+
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable String id, RedirectAttributes redirectAttributes) throws IOException {
+        List<Rule> citingRules = definitionsStore.current().rules().stream()
+                .filter(rule -> RequestedCategories.effectiveFor(rule, definitionsStore.current().types())
+                        .contains(id))
+                .toList();
+        if (!citingRules.isEmpty()) {
+            redirectAttributes.addFlashAttribute("citingRules", citingRules);
+            return "redirect:/categories";
+        }
+        definitionsStore.deleteCategory(id);
+        return "redirect:/categories";
+    }
+
+    @PostMapping("/{id}/reset-stats")
+    public String resetStats(@PathVariable String id) {
+        usageStore.reset(id);
+        tagsOf(id).forEach(tag -> usageStore.reset(tag.id()));
+        return "redirect:/categories";
+    }
+
+    @PostMapping("/reset-stats")
+    public String resetAllStats() {
+        definitionsStore.current().categories().forEach(category -> {
+            usageStore.reset(category.id());
+            tagsOf(category.id()).forEach(tag -> usageStore.reset(tag.id()));
+        });
+        return "redirect:/categories";
+    }
+
+    private List<Tag> tagsOf(String categoryId) {
+        return definitionsStore.current().tags().stream()
+                .filter(tag -> tag.categoryId().equals(categoryId))
+                .toList();
     }
 
     @GetMapping("/new")

@@ -8,6 +8,7 @@ import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTagIdException;
 import be.lafargue.paperless.inbox.InboxScanner;
+import be.lafargue.paperless.storage.UsageStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +41,9 @@ class TagsControllerTest {
 
     @MockitoBean
     private InboxScanner scanner;
+
+    @MockitoBean
+    private UsageStore usageStore;
 
     @BeforeEach
     void noDefinitionsByDefault() {
@@ -141,5 +145,23 @@ class TagsControllerTest {
 
         verify(definitionsStore).saveTag(eq("jean"), eq("Jean (renommé)"), any(), eq("personne"), eq(List.of("jean")),
                 eq(MatchMode.ANY), anyBoolean());
+    }
+
+    @Test
+    void deletingATagDeletesItDirectly() throws Exception {
+        mockMvc.perform(post("/tags/{id}/delete", "jean"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/tags"));
+
+        verify(definitionsStore).deleteTag("jean");
+    }
+
+    @Test
+    void resetStatsResetsASingleTag() throws Exception {
+        mockMvc.perform(post("/tags/{id}/reset-stats", "jean"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/tags"));
+
+        verify(usageStore).reset("jean");
     }
 }

@@ -23,11 +23,16 @@
                         <strong id="stat-pending" class="font-mono tabular-nums">&mdash;</strong>
                         <span class="text-muted-foreground text-xs">en attente</span>
                     </div>
+                    <div class="flex flex-col items-end leading-tight">
+                        <strong id="stat-validated" class="font-mono tabular-nums" th:text="${validatedCount}">0</strong>
+                        <span class="text-muted-foreground text-xs">validés</span>
+                    </div>
                 </div>
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
-            <div class="mb-4 max-w-xs">
+            <div class="mb-4 flex items-center justify-between gap-4">
+            <div class="max-w-xs">
                 <sl:select name="filter" placeholder="Filtrer"
                            hx:get="@{/inbox/documents}" hx-trigger="change" hx-target="#inbox-list" hx-swap="outerHTML">
                     <sl:select-item value="all" th:selected="${filter == 'all'}">Tous</sl:select-item>
@@ -47,8 +52,39 @@
                     </sl:select-group>
                 </sl:select>
             </div>
+            <form id="inbox-reset-all-stats" method="post" th:action="@{/inbox/reset-all-stats}"></form>
+            <sl:button commandfor="reset-all-stats-dialog" command="show-modal" variant="outline" size="sm">
+                Réinitialiser toutes les statistiques
+            </sl:button>
+            </div>
+
+            <sl:alert-dialog id="reset-all-stats-dialog" size="sm">
+                <sl:alert-dialog-header>
+                    <sl:alert-dialog-title>Réinitialiser les statistiques ?</sl:alert-dialog-title>
+                    <sl:alert-dialog-description>
+                        Choisir ce qui doit être remis à zéro.
+                    </sl:alert-dialog-description>
+                </sl:alert-dialog-header>
+                <div class="flex flex-col gap-2">
+                    <label class="flex items-center gap-3">
+                        <sl:checkbox name="usage" value="true" form="inbox-reset-all-stats" checked/>
+                        <span class="text-sm">
+                            Statistiques d'utilisation (date de dernière utilisation et nombre d'utilisations
+                            des types, catégories, tags et règles)
+                        </span>
+                    </label>
+                    <label class="flex items-center gap-3">
+                        <sl:checkbox name="validated" value="true" form="inbox-reset-all-stats" checked/>
+                        <span class="text-sm">Nombre de documents validés</span>
+                    </label>
+                </div>
+                <sl:alert-dialog-footer>
+                    <sl:alert-dialog-cancel/>
+                    <sl:button type="submit" form="inbox-reset-all-stats">Réinitialiser</sl:button>
+                </sl:alert-dialog-footer>
+            </sl:alert-dialog>
+
             <div th:replace="~{inbox/documents :: list}"></div>
-            <div id="modal-root"></div>
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>

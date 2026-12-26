@@ -5,6 +5,7 @@ import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTagIdException;
 import be.lafargue.paperless.definitions.TagNotFoundException;
+import be.lafargue.paperless.storage.UsageStore;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,16 +29,42 @@ import java.util.List;
 public class TagsController {
 
     private final DefinitionsStore definitionsStore;
+    private final UsageStore usageStore;
 
-    public TagsController(DefinitionsStore definitionsStore) {
+    public TagsController(DefinitionsStore definitionsStore, UsageStore usageStore) {
         this.definitionsStore = definitionsStore;
+        this.usageStore = usageStore;
     }
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("tags", definitionsStore.current().tags());
+    public String list(@RequestParam(defaultValue = "default") String sort, Model model) {
+        List<Tag> tags = definitionsStore.current().tags();
+        if ("lastUsed".equals(sort)) {
+            tags = usageStore.sortByLastUsed(tags, Tag::id);
+        }
+        model.addAttribute("tags", tags);
         model.addAttribute("categories", definitionsStore.current().categories());
+        model.addAttribute("usageStats", usageStore.all());
+        model.addAttribute("sort", sort);
         return "tags/list";
+    }
+
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable String id) throws IOException {
+        definitionsStore.deleteTag(id);
+        return "redirect:/tags";
+    }
+
+    @PostMapping("/{id}/reset-stats")
+    public String resetStats(@PathVariable String id) {
+        usageStore.reset(id);
+        return "redirect:/tags";
+    }
+
+    @PostMapping("/reset-stats")
+    public String resetAllStats() {
+        definitionsStore.current().tags().forEach(tag -> usageStore.reset(tag.id()));
+        return "redirect:/tags";
     }
 
     @GetMapping("/new")

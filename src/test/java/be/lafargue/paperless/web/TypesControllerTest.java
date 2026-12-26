@@ -4,10 +4,12 @@ import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateTypeIdException;
 import be.lafargue.paperless.inbox.InboxScanner;
+import be.lafargue.paperless.storage.UsageStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +22,13 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -39,6 +43,9 @@ class TypesControllerTest {
 
     @MockitoBean
     private InboxScanner scanner;
+
+    @MockitoBean
+    private UsageStore usageStore;
 
     @BeforeEach
     void noDefinitionsByDefault() {
@@ -137,5 +144,55 @@ class TypesControllerTest {
 
         verify(definitionsStore).saveType(eq("facture"), eq("Facture (renommée)"), any(), eq(List.of("facture")),
                 eq(MatchMode.ANY), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void deletingATypeCitedByARuleIsBlocked() throws Exception {
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), List.of(), "divers", null,
+                null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of(rule)));
+
+        mockMvc.perform(post("/types/{id}/delete", "facture"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"))
+                .andExpect(flash().attribute("citingRules", List.of(rule)));
+
+        verify(definitionsStore, never()).deleteType(any());
+    }
+
+    @Test
+    void deletingATypeNotCitedByAnyRuleDeletesIt() throws Exception {
+        mockMvc.perform(post("/types/{id}/delete", "facture"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"));
+
+        verify(definitionsStore).deleteType("facture");
+    }
+
+    @Test
+    void resetStatsResetsASingleType() throws Exception {
+        mockMvc.perform(post("/types/{id}/reset-stats", "facture"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"));
+
+        verify(usageStore).reset("facture");
+    }
+
+    @Test
+    void resetStatsResetsAllTypes() throws Exception {
+        Type facture = new Type("facture", "Facture", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
+        Type salaire = new Type("salaire", "Salaire", null,
+                new KeywordMatch(List.of("salaire"), MatchMode.ANY), List.of(), null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture, salaire), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(post("/types/reset-stats"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"));
+
+        verify(usageStore).reset("facture");
+        verify(usageStore).reset("salaire");
     }
 }

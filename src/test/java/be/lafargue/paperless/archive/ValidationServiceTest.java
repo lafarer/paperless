@@ -19,7 +19,9 @@ import be.lafargue.paperless.inbox.InboxFiles;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UsageStore;
 import be.lafargue.paperless.storage.UserChoices;
+import be.lafargue.paperless.storage.ValidatedCountStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -45,8 +47,10 @@ class ValidationServiceTest {
     private final ArchiveFiles archiveFiles = mock(ArchiveFiles.class);
     private final AnalysisStore analysisStore = mock(AnalysisStore.class);
     private final DefinitionsStore definitionsStore = mock(DefinitionsStore.class);
+    private final UsageStore usageStore = mock(UsageStore.class);
+    private final ValidatedCountStore validatedCountStore = mock(ValidatedCountStore.class);
     private final ValidationService service = new ValidationService(inboxFiles, archiveFiles, analysisStore,
-            definitionsStore);
+            definitionsStore, usageStore, validatedCountStore);
 
     @BeforeEach
     void noDefinitionsByDefault() {
@@ -224,6 +228,58 @@ class ValidationServiceTest {
 
         assertThat(summary.warnings().isEmpty()).isTrue();
         assertThat(summary.ready()).isTrue();
+    }
+
+    @Test
+    void validateRecordsUsageOfTypeRuleCategoryAndTag() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
+        Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
+                "vehicules/{vehicule}", "Acme_{type}", null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture), List.of(vehicule), List.of(), List.of(rule)));
+        UserChoices choices = UserChoices.empty().withChosenTypeId("facture")
+                .withTagChoice("vehicule", TagChoice.ofTag("kia-ev6"))
+                .withChosenDate(LocalDate.of(2023, 4, 17), null);
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture", choices)));
+
+        service.validate(document);
+
+        verify(usageStore).recordUsed("facture");
+        verify(usageStore).recordUsed("r-facture");
+        verify(usageStore).recordUsed("vehicule");
+        verify(usageStore).recordUsed("kia-ev6");
+    }
+
+    @Test
+    void validateRecordsCategoryUsageButNotTagWhenFreeTextIsChosen() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
+        Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
+                "vehicules/{vehicule}", null, null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture), List.of(vehicule), List.of(), List.of(rule)));
+        UserChoices choices = UserChoices.empty().withChosenTypeId("facture")
+                .withTagChoice("vehicule", TagChoice.ofFreeText("Kia EV6"));
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture", choices)));
+
+        service.validate(document);
+
+        verify(usageStore).recordUsed("vehicule");
+        verify(usageStore, never()).recordUsed("kia-ev6");
+    }
+
+    @Test
+    void validateIncrementsTheValidatedCount() throws IOException {
+        InboxDocument document = supported("facture.pdf", "hash-a");
+
+        service.validate(document);
+
+        verify(validatedCountStore).increment();
     }
 
     private static StoredAnalysis extractedAnalysis(String hash, String word, UserChoices choices) {

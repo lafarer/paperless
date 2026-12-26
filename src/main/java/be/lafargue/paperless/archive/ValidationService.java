@@ -25,6 +25,8 @@ import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxFiles;
 import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UsageStore;
+import be.lafargue.paperless.storage.ValidatedCountStore;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -52,14 +54,19 @@ public class ValidationService {
     private final ArchiveFiles archiveFiles;
     private final AnalysisStore analysisStore;
     private final DefinitionsStore definitionsStore;
+    private final UsageStore usageStore;
+    private final ValidatedCountStore validatedCountStore;
     private final ReentrantLock archivingLock = new ReentrantLock();
 
     public ValidationService(InboxFiles inboxFiles, ArchiveFiles archiveFiles, AnalysisStore analysisStore,
-                              DefinitionsStore definitionsStore) {
+                              DefinitionsStore definitionsStore, UsageStore usageStore,
+                              ValidatedCountStore validatedCountStore) {
         this.inboxFiles = inboxFiles;
         this.archiveFiles = archiveFiles;
         this.analysisStore = analysisStore;
         this.definitionsStore = definitionsStore;
+        this.usageStore = usageStore;
+        this.validatedCountStore = validatedCountStore;
     }
 
     /**
@@ -88,29 +95,50 @@ public class ValidationService {
      * que {@link #previewRelativePath}, sans le refaire une 3e fois.
      */
     public record DocumentSummary(boolean ready, String effectiveTypeId, String effectiveRuleId,
-                                   int ruleCandidateCount, NamingWarnings warnings, Path relativePath) {
+                                   int ruleCandidateCount, NamingWarnings warnings, Path relativePath,
+                                   Map<String, TagChoice> effectiveTagChoices) {
     }
 
     public DocumentSummary summarize(InboxDocument document) {
         Resolution resolution = resolve(document);
         return new DocumentSummary(resolution.ready(), resolution.effectiveTypeId(), resolution.effectiveRuleId(),
-                resolution.ruleCandidateCount(), resolution.warnings(), resolution.relativePath());
+                resolution.ruleCandidateCount(), resolution.warnings(), resolution.relativePath(),
+                resolution.effectiveTagChoices());
     }
 
     public void validate(InboxDocument document) throws IOException {
         archivingLock.lock();
         try {
-            Path relativePath = resolve(document).relativePath();
-            Path destination = archiveFiles.prepareDestination(relativePath);
+            Resolution resolution = resolve(document);
+            Path destination = archiveFiles.prepareDestination(resolution.relativePath());
             inboxFiles.moveTo(document.relativePath(), destination);
             analysisStore.delete(document.contentHash());
+            recordUsage(resolution);
+            validatedCountStore.increment();
         } finally {
             archivingLock.unlock();
         }
     }
 
+    private void recordUsage(Resolution resolution) {
+        if (resolution.effectiveTypeId() != null) {
+            usageStore.recordUsed(resolution.effectiveTypeId());
+        }
+        if (resolution.effectiveRuleId() != null) {
+            usageStore.recordUsed(resolution.effectiveRuleId());
+        }
+        resolution.effectiveTagChoices().forEach((categoryId, choice) -> {
+            if (choice.isPresent()) {
+                usageStore.recordUsed(categoryId);
+            }
+            if (choice.tagId() != null) {
+                usageStore.recordUsed(choice.tagId());
+            }
+        });
+    }
+
     private record Resolution(boolean ready, String effectiveTypeId, String effectiveRuleId, int ruleCandidateCount,
-                               NamingWarnings warnings, Path relativePath) {
+                               NamingWarnings warnings, Path relativePath, Map<String, TagChoice> effectiveTagChoices) {
     }
 
     private Resolution resolve(InboxDocument document) {
@@ -209,7 +237,7 @@ public class ValidationService {
                 && missingTokenNames.isEmpty();
 
         return new Resolution(ready, effectiveTypeId, effectiveRuleId, ruleProposition.candidates().size(), warnings,
-                resolvedDirectory.resolve(resolvedFileName));
+                resolvedDirectory.resolve(resolvedFileName), effectiveTagChoices);
     }
 
     private static boolean isBlank(String value) {

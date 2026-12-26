@@ -28,6 +28,8 @@ import be.lafargue.paperless.inbox.PathEscapesInboxException;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UsageStore;
+import be.lafargue.paperless.storage.ValidatedCountStore;
 import be.lafargue.paperless.storage.UserChoices;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +48,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.eq;
@@ -54,7 +57,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(InboxController.class)
@@ -86,6 +91,12 @@ class InboxControllerTest {
 
     @MockitoBean
     private DefinitionsStore definitionsStore;
+
+    @MockitoBean
+    private UsageStore usageStore;
+
+    @MockitoBean
+    private ValidatedCountStore validatedCountStore;
 
     @BeforeEach
     void stubTesseractAsAvailable() {
@@ -597,7 +608,7 @@ class InboxControllerTest {
 
     private static ValidationService.DocumentSummary summaryFor(Path relativePath) {
         return new ValidationService.DocumentSummary(false, null, null, 0,
-                new ValidationService.NamingWarnings(false, false, List.of()), relativePath);
+                new ValidationService.NamingWarnings(false, false, List.of()), relativePath, Map.of());
     }
 
     private static StoredAnalysis analysisWithTagCandidate(String hash, TagChoice chosenTagChoice) {
@@ -621,5 +632,51 @@ class InboxControllerTest {
                 .andExpect(status().isOk());
 
         verify(tesseractAvailabilityChecker).recheckNow();
+    }
+
+    @Test
+    void indexDisplaysTheValidatedCount() throws Exception {
+        when(scanner.currentDocuments()).thenReturn(List.of());
+        when(validatedCountStore.count()).thenReturn(42);
+
+        mockMvc.perform(get("/inbox"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("42")));
+    }
+
+    @Test
+    void resettingOnlyUsageStatsLeavesTheValidatedCountAlone() throws Exception {
+        mockMvc.perform(post("/inbox/reset-all-stats").param("usage", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inbox"));
+
+        verify(validatedCountStore, never()).reset();
+    }
+
+    @Test
+    void resettingOnlyTheValidatedCountLeavesUsageStatsAlone() throws Exception {
+        mockMvc.perform(post("/inbox/reset-all-stats").param("validated", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inbox"));
+
+        verify(validatedCountStore).reset();
+        verify(usageStore, never()).reset(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void resettingBothResetsUsageStatsAndTheValidatedCount() throws Exception {
+        Type facture = new Type("facture", "Facture", null,
+                new be.lafargue.paperless.core.definitions.KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        when(definitionsStore.current())
+                .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(),
+                        List.of(), List.of()));
+
+        mockMvc.perform(post("/inbox/reset-all-stats").param("usage", "true").param("validated", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/inbox"));
+
+        verify(usageStore).reset("facture");
+        verify(validatedCountStore).reset();
     }
 }

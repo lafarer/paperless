@@ -2,9 +2,12 @@ package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
+import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.definitions.DuplicateCategoryIdException;
 import be.lafargue.paperless.inbox.InboxScanner;
+import be.lafargue.paperless.storage.UsageStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,11 +21,13 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,6 +42,9 @@ class CategoriesControllerTest {
 
     @MockitoBean
     private InboxScanner scanner;
+
+    @MockitoBean
+    private UsageStore usageStore;
 
     @BeforeEach
     void noDefinitionsByDefault() {
@@ -94,5 +102,45 @@ class CategoriesControllerTest {
                 .andExpect(redirectedUrl("/categories"));
 
         verify(definitionsStore).saveCategory(eq("personne"), eq("Personne (renommée)"), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void deletingACategoryCitedByARuleIsBlocked() throws Exception {
+        Rule rule = new Rule("r-vehicule", "Facture véhicule", null, List.of(), List.of("vehicule"), "divers", null,
+                null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of(rule)));
+
+        mockMvc.perform(post("/categories/{id}/delete", "vehicule"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/categories"))
+                .andExpect(flash().attribute("citingRules", List.of(rule)));
+
+        verify(definitionsStore, never()).deleteCategory(any());
+    }
+
+    @Test
+    void deletingACategoryNotCitedByAnyRuleDeletesIt() throws Exception {
+        mockMvc.perform(post("/categories/{id}/delete", "vehicule"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/categories"));
+
+        verify(definitionsStore).deleteCategory("vehicule");
+    }
+
+    @Test
+    void resetStatsOfACategoryAlsoResetsItsTags() throws Exception {
+        Category personne = new Category("personne", "Personne", null, null, true);
+        Tag jean = new Tag("jean", "Jean", null, "personne", new be.lafargue.paperless.core.definitions.KeywordMatch(
+                List.of("jean"), be.lafargue.paperless.core.definitions.MatchMode.ANY), true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(), List.of(personne), List.of(jean), List.of()));
+
+        mockMvc.perform(post("/categories/{id}/reset-stats", "personne"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/categories"));
+
+        verify(usageStore).reset("personne");
+        verify(usageStore).reset("jean");
     }
 }

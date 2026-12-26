@@ -14,6 +14,10 @@
             <sl:sidebar-trigger/>
             <h1 class="text-base font-semibold">Types</h1>
             <sl:slot name="end">
+                <form id="types-reset-all-stats" method="post" th:action="@{/types/reset-stats}"></form>
+                <sl:button type="submit" form="types-reset-all-stats" variant="outline" size="sm">
+                    Réinitialiser toutes les statistiques
+                </sl:button>
                 <sl:button as="a" th:href="@{/types/new}" variant="default" size="sm">Nouveau type</sl:button>
             </sl:slot>
         </sl:site-header>
@@ -25,6 +29,8 @@
                 </sl:alert-description>
             </sl:alert>
 
+            <th:block th:replace="~{fragments/usage :: citingRulesAlert(${citingRules})}"></th:block>
+
             <sl:table id="types-table">
                 <thead>
                 <tr>
@@ -34,11 +40,15 @@
                     <th>Mode</th>
                     <th>Mots-clés</th>
                     <th>Catégories</th>
+                    <th>Créé le</th>
+                    <th><a th:href="@{/types(sort='lastUsed')}">Dernière utilisation</a></th>
+                    <th>Utilisations</th>
                     <th><span class="sl-sr-only">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="type : ${types}" class="row-clickable"
+                <th:block th:each="type : ${types}">
+                <tr class="row-clickable"
                     th:attr="data-href=@{/types/{id}/edit(id=${type.id})}">
                     <td>
                         <sl:icon th:name="${type.active ? 'circle-check' : 'circle-dashed'}"
@@ -63,9 +73,14 @@
                             </th:block>
                         </div>
                     </td>
+                    <th:block th:replace="~{fragments/usage :: statsCells(${usageStats.get(type.id)})}"></th:block>
                     <td data-align="end">
                         <form th:id="|type-${type.id}-toggle-active|" method="post"
                               th:action="@{/types/{id}/toggle-active(id=${type.id})}"></form>
+                        <form th:id="|type-${type.id}-delete|" method="post"
+                              th:action="@{/types/{id}/delete(id=${type.id})}"></form>
+                        <form th:id="|type-${type.id}-reset-stats|" method="post"
+                              th:action="@{/types/{id}/reset-stats(id=${type.id})}"></form>
                         <sl:dropdown-menu th:id="|type-${type.id}-actions|">
                             <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
                                                        th:aria-label="|Actions pour ${type.name}|">
@@ -79,11 +94,21 @@
                                     <sl:icon th:name="${type.active ? 'circle-dashed' : 'circle-check'}"/>
                                     <span th:text="${type.active} ? 'Désactiver' : 'Activer'">Désactiver</span>
                                 </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item th:attr="commandfor=|reset-stats-type-${type.id}|" command="show-modal">
+                                    <sl:icon name="rotate-ccw"/>Réinitialiser les statistiques
+                                </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item variant="destructive"
+                                                        th:attr="commandfor=|delete-type-${type.id}|" command="show-modal">
+                                    <sl:icon name="trash"/>Supprimer
+                                </sl:dropdown-menu-item>
                             </sl:dropdown-menu-content>
                         </sl:dropdown-menu>
                     </td>
                 </tr>
-                <sl:table-empty colspan="7" th:if="${#lists.isEmpty(types)}"/>
+                <th:block th:replace="~{fragments/usage :: deleteDialog('type', ${type.id}, ${type.name})}"></th:block>
+                <th:block th:replace="~{fragments/usage :: resetStatsDialog('type', ${type.id}, ${type.name})}"></th:block>
+                </th:block>
+                <sl:table-empty colspan="10" th:if="${#lists.isEmpty(types)}"/>
                 </tbody>
             </sl:table>
         </main>

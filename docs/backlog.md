@@ -187,7 +187,7 @@ Réfs : analyse §6.1 (filtres, validation groupée).
   confirmer, la liste des noms et chemins à créer est affichée, et chaque document peut être
   décoché.
 
-## 11. Pages de gestion des définitions — statut : à faire
+## 11. Pages de gestion des définitions — statut : fait
 
 Désactivation, suppression avec avertissement, statistiques d'utilisation.
 Réfs : analyse §3.7, §6.3.

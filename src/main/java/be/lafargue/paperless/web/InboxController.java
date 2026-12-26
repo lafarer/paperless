@@ -8,6 +8,7 @@ import be.lafargue.paperless.core.dates.DateHighlight;
 import be.lafargue.paperless.core.dates.DateProposition;
 import be.lafargue.paperless.core.dates.DateResolution;
 import be.lafargue.paperless.core.definitions.Category;
+import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
@@ -39,6 +40,8 @@ import be.lafargue.paperless.inbox.PathEscapesInboxException;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UsageStore;
+import be.lafargue.paperless.storage.ValidatedCountStore;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ContentDisposition;
@@ -87,11 +90,14 @@ public class InboxController {
     private final TesseractAvailabilityChecker tesseractAvailabilityChecker;
     private final ValidationService validationService;
     private final DefinitionsStore definitionsStore;
+    private final UsageStore usageStore;
+    private final ValidatedCountStore validatedCountStore;
 
     public InboxController(InboxScanner scanner, InboxFiles inboxFiles, PaperlessProperties properties,
                             AnalysisStore analysisStore, ExtractionQueue extractionQueue,
                             ExtractionTask extractionTask, TesseractAvailabilityChecker tesseractAvailabilityChecker,
-                            ValidationService validationService, DefinitionsStore definitionsStore) {
+                            ValidationService validationService, DefinitionsStore definitionsStore,
+                            UsageStore usageStore, ValidatedCountStore validatedCountStore) {
         this.scanner = scanner;
         this.inboxFiles = inboxFiles;
         this.properties = properties;
@@ -101,6 +107,24 @@ public class InboxController {
         this.tesseractAvailabilityChecker = tesseractAvailabilityChecker;
         this.validationService = validationService;
         this.definitionsStore = definitionsStore;
+        this.usageStore = usageStore;
+        this.validatedCountStore = validatedCountStore;
+    }
+
+    @PostMapping("/reset-all-stats")
+    public String resetAllStats(@RequestParam(defaultValue = "false") boolean usage,
+                                 @RequestParam(defaultValue = "false") boolean validated) {
+        if (usage) {
+            Definitions definitions = definitionsStore.current();
+            definitions.types().forEach(type -> usageStore.reset(type.id()));
+            definitions.categories().forEach(category -> usageStore.reset(category.id()));
+            definitions.tags().forEach(tag -> usageStore.reset(tag.id()));
+            definitions.rules().forEach(rule -> usageStore.reset(rule.id()));
+        }
+        if (validated) {
+            validatedCountStore.reset();
+        }
+        return "redirect:/inbox";
     }
 
     @GetMapping
@@ -307,44 +331,6 @@ public class InboxController {
         if (!"inbox-list".equals(hxTarget)) {
             response.setHeader("HX-Redirect", "/inbox");
         }
-        populateList(model, filter);
-        return "inbox/documents :: list";
-    }
-
-    public record SelectionPreviewRow(String documentId, String fileName, String currentPath, String proposedPath) {
-    }
-
-    @PostMapping("/validate-selection/preview")
-    public String validateSelectionPreview(@RequestParam(required = false) List<String> selected,
-                                            @RequestParam(defaultValue = "all") String filter, Model model) {
-        List<SelectionPreviewRow> rows = (selected == null ? List.<String>of() : selected).stream()
-                .map(this::findOrThrow)
-                .map(document -> new SelectionPreviewRow(DocumentId.encode(document.relativePath()),
-                        document.fileName(), toDisplayPath(document.relativePath()),
-                        toDisplayPath(validationService.summarize(document).relativePath())))
-                .toList();
-        model.addAttribute("selectionRows", rows);
-        model.addAttribute("filter", filter);
-        return "inbox/documents :: validateSelectionDialog";
-    }
-
-    @PostMapping("/validate-selection")
-    public String validateSelection(@RequestParam(required = false) List<String> confirmed,
-                                     @RequestParam(defaultValue = "all") String filter,
-                                     HttpServletResponse response, Model model) {
-        for (String documentId : confirmed == null ? List.<String>of() : confirmed) {
-            try {
-                InboxDocument document = findOrThrow(documentId);
-                if (document.format() instanceof SupportedFormat) {
-                    validationService.validate(document);
-                }
-            } catch (DocumentNotFoundException | IOException ignored) {
-                // un document déjà traité, supprimé ou en échec ne bloque pas le reste de la sélection
-                // (chaque validation est atomique et indépendante, §6.4)
-            }
-        }
-        scanner.scan();
-        response.setHeader("HX-Trigger", "sl-dialog-close");
         populateList(model, filter);
         return "inbox/documents :: list";
     }
@@ -583,8 +569,7 @@ public class InboxController {
 
     public record InboxRowView(String documentId, String fileName, String subfolder, boolean supported,
                                 String unsupportedReason, String extractionStatus, String extractionErrorMessage,
-                                boolean ready, boolean selectable, boolean hasWarnings, String ruleLabel,
-                                String destination) {
+                                boolean ready, boolean hasWarnings, String ruleLabel, String destination) {
     }
 
     private void populateList(Model model, String filter) {
@@ -629,14 +614,15 @@ public class InboxController {
         model.addAttribute("scanDelaySeconds", properties.getInboxScanDelay().toSeconds());
         model.addAttribute("tesseractStatus", tesseractAvailabilityChecker.currentStatus());
         model.addAttribute("definitionsReloadErrors", definitionsStore.lastReloadErrors());
+        model.addAttribute("validatedCount", validatedCountStore.count());
     }
 
     private InboxRowView toRowView(InboxDocumentView view, ValidationService.DocumentSummary summary,
                                     List<Rule> allRules) {
         return new InboxRowView(view.documentId(), view.fileName(), view.subfolder(), view.supported(),
                 view.unsupportedReason(), view.extractionStatus(), view.extractionErrorMessage(),
-                summary != null && summary.ready(), "extrait".equals(view.extractionStatus()),
-                summary != null && !summary.warnings().isEmpty(), ruleLabel(summary, allRules), destination(summary));
+                summary != null && summary.ready(), summary != null && !summary.warnings().isEmpty(),
+                ruleLabel(summary, allRules), destination(summary));
     }
 
     private static String ruleLabel(ValidationService.DocumentSummary summary, List<Rule> allRules) {
@@ -662,6 +648,8 @@ public class InboxController {
             case "unsupported" -> !row.supported();
             case String f when f.startsWith("rule:") -> summary != null && f.substring(5).equals(summary.effectiveRuleId());
             case String f when f.startsWith("type:") -> summary != null && f.substring(5).equals(summary.effectiveTypeId());
+            case String f when f.startsWith("tag:") -> summary != null && summary.effectiveTagChoices().values()
+                    .stream().anyMatch(choice -> f.substring(4).equals(choice.tagId()));
             default -> true;
         };
     }

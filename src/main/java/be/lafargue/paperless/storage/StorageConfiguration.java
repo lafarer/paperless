@@ -13,4 +13,14 @@ public class StorageConfiguration {
     AnalysisStore analysisStore(PaperlessProperties properties) throws IOException {
         return new JsonAnalysisStore(properties.dataPath().resolve("analyses"));
     }
+
+    @Bean
+    UsageStore usageStore(PaperlessProperties properties) throws IOException {
+        return new JsonUsageStore(properties.dataPath().resolve("usage.json"));
+    }
+
+    @Bean
+    ValidatedCountStore validatedCountStore(PaperlessProperties properties) throws IOException {
+        return new JsonValidatedCountStore(properties.dataPath().resolve("validated-count.json"));
+    }
 }

@@ -73,3 +73,19 @@
 
 /* conteneurs d'erreur toujours présents (cible fixe pour hx-swap-oob), masqués quand vides */
 .field-error:empty { display: none; }
+
+/* Inbox : colonne Actions toujours visible quand la table défile latéralement (sl:table n'offre
+   qu'un sticky-first-column, pas de variante pour la dernière colonne). */
+#inbox-table > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  background-color: var(--background);
+  border-inline-start: 1px solid var(--border);
+}
+
+@media (hover: hover) {
+  #inbox-table > tbody > tr:hover > :last-child {
+    background-color: var(--muted);
+  }
+}

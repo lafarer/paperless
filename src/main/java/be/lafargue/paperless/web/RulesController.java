@@ -16,6 +16,7 @@ import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxScanner;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
+import be.lafargue.paperless.storage.UsageStore;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -48,21 +49,47 @@ public class RulesController {
     private final InboxScanner scanner;
     private final AnalysisStore analysisStore;
     private final ValidationService validationService;
+    private final UsageStore usageStore;
 
     public RulesController(DefinitionsStore definitionsStore, InboxScanner scanner, AnalysisStore analysisStore,
-                            ValidationService validationService) {
+                            ValidationService validationService, UsageStore usageStore) {
         this.definitionsStore = definitionsStore;
         this.scanner = scanner;
         this.analysisStore = analysisStore;
         this.validationService = validationService;
+        this.usageStore = usageStore;
     }
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("rules", definitionsStore.current().rules());
+    public String list(@RequestParam(defaultValue = "default") String sort, Model model) {
+        List<Rule> rules = definitionsStore.current().rules();
+        if ("lastUsed".equals(sort)) {
+            rules = usageStore.sortByLastUsed(rules, Rule::id);
+        }
+        model.addAttribute("rules", rules);
         model.addAttribute("typeNamesByRule", typeNamesByRule());
         model.addAttribute("effectiveCategoriesByRule", effectiveCategoriesByRule());
+        model.addAttribute("usageStats", usageStore.all());
+        model.addAttribute("sort", sort);
         return "rules/list";
+    }
+
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable String id) throws IOException {
+        definitionsStore.deleteRule(id);
+        return "redirect:/rules";
+    }
+
+    @PostMapping("/{id}/reset-stats")
+    public String resetStats(@PathVariable String id) {
+        usageStore.reset(id);
+        return "redirect:/rules";
+    }
+
+    @PostMapping("/reset-stats")
+    public String resetAllStats() {
+        definitionsStore.current().rules().forEach(rule -> usageStore.reset(rule.id()));
+        return "redirect:/rules";
     }
 
     @GetMapping("/new")

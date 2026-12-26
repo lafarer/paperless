@@ -7,6 +7,7 @@ import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.naming.Slugifier;
+import be.lafargue.paperless.storage.UsageStore;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 
@@ -30,8 +31,10 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     private final YamlFileStore<Category> categoriesStore;
     private final YamlFileStore<TagRecord> tagsStore;
     private final YamlFileStore<Rule> rulesStore;
+    private final UsageStore usageStore;
 
-    public YamlDefinitionsStore(Path definitionsDir) throws IOException {
+    public YamlDefinitionsStore(Path definitionsDir, UsageStore usageStore) throws IOException {
+        this.usageStore = usageStore;
         YAMLMapper mapper = YAMLMapper.builder()
                 .disable(YAMLWriteFeature.MINIMIZE_QUOTES)
                 .build();
@@ -80,7 +83,19 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             types.set(index, saved);
         }
         typesStore.write(types);
+        if (id == null || id.isBlank()) {
+            usageStore.recordCreated(saved.id());
+        }
         return saved.toType();
+    }
+
+    @Override
+    public synchronized void deleteType(String id) throws IOException {
+        List<TypeRecord> types = new ArrayList<>(typesStore.current());
+        int index = indexOf(types, id, TypeRecord::id, TypeNotFoundException::new);
+        types.remove(index);
+        typesStore.write(types);
+        usageStore.delete(id);
     }
 
     @Override
@@ -104,7 +119,19 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             rules.set(index, saved);
         }
         rulesStore.write(rules);
+        if (id == null || id.isBlank()) {
+            usageStore.recordCreated(saved.id());
+        }
         return saved;
+    }
+
+    @Override
+    public synchronized void deleteRule(String id) throws IOException {
+        List<Rule> rules = new ArrayList<>(rulesStore.current());
+        int index = indexOf(rules, id, Rule::id, RuleNotFoundException::new);
+        rules.remove(index);
+        rulesStore.write(rules);
+        usageStore.delete(id);
     }
 
     @Override
@@ -125,7 +152,19 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             categories.set(index, saved);
         }
         categoriesStore.write(categories);
+        if (id == null || id.isBlank()) {
+            usageStore.recordCreated(saved.id());
+        }
         return saved;
+    }
+
+    @Override
+    public synchronized void deleteCategory(String id) throws IOException {
+        List<Category> categories = new ArrayList<>(categoriesStore.current());
+        int index = indexOf(categories, id, Category::id, CategoryNotFoundException::new);
+        categories.remove(index);
+        categoriesStore.write(categories);
+        usageStore.delete(id);
     }
 
     @Override
@@ -146,7 +185,19 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             tags.set(index, saved);
         }
         tagsStore.write(tags);
+        if (id == null || id.isBlank()) {
+            usageStore.recordCreated(saved.id());
+        }
         return saved.toTag();
+    }
+
+    @Override
+    public synchronized void deleteTag(String id) throws IOException {
+        List<TagRecord> tags = new ArrayList<>(tagsStore.current());
+        int index = indexOf(tags, id, TagRecord::id, TagNotFoundException::new);
+        tags.remove(index);
+        tagsStore.write(tags);
+        usageStore.delete(id);
     }
 
     private static <T> int indexOf(List<T> items, String id, Function<T, String> idOf,

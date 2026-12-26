@@ -19,6 +19,7 @@ import be.lafargue.paperless.inbox.InboxScanner;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
+import be.lafargue.paperless.storage.UsageStore;
 import be.lafargue.paperless.storage.UserChoices;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +61,9 @@ class RulesControllerTest {
 
     @MockitoBean
     private ValidationService validationService;
+
+    @MockitoBean
+    private UsageStore usageStore;
 
     @Test
     void listRendersExistingRules() throws Exception {
@@ -149,5 +153,27 @@ class RulesControllerTest {
 
         verify(definitionsStore).saveRule(eq("r-facture"), eq("Facture Engie (renommée)"), any(),
                 eq(List.of("facture")), any(), eq("divers/engie"), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void deletingARuleDeletesItDirectly() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(post("/rules/{id}/delete", "r-facture"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rules"));
+
+        verify(definitionsStore).deleteRule("r-facture");
+    }
+
+    @Test
+    void resetStatsResetsASingleRule() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(post("/rules/{id}/reset-stats", "r-facture"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rules"));
+
+        verify(usageStore).reset("r-facture");
     }
 }
