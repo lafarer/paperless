@@ -24,7 +24,6 @@ export function initHighlightOverlay(app) {
         .then(response => response.json())
         .then(data => {
             highlightData = data;
-            buildLegend(data.legend, hiddenColorKeys, () => redrawAllRenderedPages(highlightData, hiddenColorKeys));
             redrawAllRenderedPages(highlightData, hiddenColorKeys);
         });
 
@@ -40,6 +39,23 @@ export function initHighlightOverlay(app) {
             return;
         }
         selectDate(documentId, clickedRect.getAttribute("data-click-value"));
+    });
+
+    // Pilotage externe (eye/eye-off côté parent, document.html) : même sessionStorage que ce
+    // fichier, voir son script inline.
+    window.addEventListener("message", event => {
+        if (event.origin !== window.location.origin) {
+            return;
+        }
+        if (event.data?.type !== "paperless-highlight-set-hidden") {
+            return;
+        }
+        const {colorKey, hidden} = event.data;
+        hidden ? hiddenColorKeys.add(colorKey) : hiddenColorKeys.delete(colorKey);
+        writeHiddenColorKeys(hiddenColorKeys);
+        if (highlightData) {
+            redrawAllRenderedPages(highlightData, hiddenColorKeys);
+        }
     });
 }
 
@@ -90,44 +106,6 @@ function buildRectElement(rect) {
         element.title = "Sélectionner cette date";
     }
     return element;
-}
-
-function buildLegend(legend, hiddenColorKeys, onToggle) {
-    if (legend.length === 0) {
-        return;
-    }
-    const bar = document.createElement("div");
-    bar.className = "paperless-highlight-legend";
-    bar.style.cssText = "position:fixed; top:34px; left:8px; z-index:10000; display:flex; gap:10px; "
-        + "flex-wrap:wrap; background:var(--toolbar-bg-color, #fff); padding:4px 8px; border-radius:6px; "
-        + "font-size:12px; box-shadow:0 1px 4px rgba(0,0,0,.2);";
-
-    for (const entry of legend) {
-        const label = document.createElement("label");
-        label.style.cssText = "display:flex; align-items:center; gap:4px; cursor:pointer;";
-
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = !hiddenColorKeys.has(entry.colorKey);
-        checkbox.addEventListener("change", () => {
-            if (checkbox.checked) {
-                hiddenColorKeys.delete(entry.colorKey);
-            } else {
-                hiddenColorKeys.add(entry.colorKey);
-            }
-            writeHiddenColorKeys(hiddenColorKeys);
-            onToggle();
-        });
-
-        const swatch = document.createElement("span");
-        swatch.style.cssText = `display:inline-block; width:10px; height:10px; border-radius:2px; `
-            + `background:${entry.color};`;
-
-        label.append(checkbox, swatch, document.createTextNode(entry.label));
-        bar.appendChild(label);
-    }
-
-    document.body.appendChild(bar);
 }
 
 function readHiddenColorKeys() {

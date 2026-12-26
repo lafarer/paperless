@@ -27,6 +27,7 @@ import be.lafargue.paperless.core.detection.TypeResolution;
 import be.lafargue.paperless.core.document.SupportedFormat;
 import be.lafargue.paperless.core.highlight.HighlightCalculator;
 import be.lafargue.paperless.core.text.ExtractedText;
+import be.lafargue.paperless.core.text.NormalizedRect;
 import be.lafargue.paperless.core.text.PageRect;
 import be.lafargue.paperless.core.text.Word;
 import be.lafargue.paperless.definitions.DefinitionsStore;
@@ -454,16 +455,37 @@ public class InboxController {
 
         HighlightsResponse highlights = computeHighlights(analysis);
         model.addAttribute("highlightRects", highlights.rects());
-        model.addAttribute("highlightLegend", highlights.legend());
+        model.addAttribute("highlightedColorKeys",
+                highlights.legend().stream().map(LegendEntryView::colorKey).collect(Collectors.toSet()));
+
+        Map<Integer, Map<NormalizedRect, HighlightRectView>> rectsByPage = highlights.rects().stream()
+                .collect(Collectors.groupingBy(HighlightRectView::page,
+                        Collectors.toMap(rect -> new NormalizedRect(rect.x0(), rect.y0(), rect.x1(), rect.y1()),
+                                rect -> rect, (first, second) -> first)));
 
         List<ExtractedPageView> extractedTextPages = analysis.extractedText().pages().stream()
-                .map(page -> new ExtractedPageView(page.number() + 1, page.ocr(),
-                        page.words().stream().map(Word::original).collect(Collectors.joining(" "))))
+                .map(page -> {
+                    Map<NormalizedRect, HighlightRectView> pageRects =
+                            rectsByPage.getOrDefault(page.number(), Map.of());
+                    List<ExtractedWordView> wordViews = page.words().stream()
+                            .map(word -> {
+                                HighlightRectView match = pageRects.get(word.rect());
+                                return match == null
+                                        ? new ExtractedWordView(word.original(), null, null, null)
+                                        : new ExtractedWordView(word.original(), match.colorKey(),
+                                                match.color(), match.clickValue());
+                            })
+                            .toList();
+                    return new ExtractedPageView(page.number() + 1, page.ocr(), wordViews);
+                })
                 .toList();
         model.addAttribute("extractedTextPages", extractedTextPages);
     }
 
-    public record ExtractedPageView(int number, boolean ocr, String text) {
+    public record ExtractedPageView(int number, boolean ocr, List<ExtractedWordView> words) {
+    }
+
+    public record ExtractedWordView(String text, String colorKey, String color, String clickValue) {
     }
 
     private static final String TYPE_HIGHLIGHT_COLOR = "#f59e0b";

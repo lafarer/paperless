@@ -59,7 +59,7 @@
                             <sl:tabs-trigger tab="text" th:text="#{document.tab.extractedText}">Texte extrait</sl:tabs-trigger>
                         </sl:tabs-list>
                         <sl:tabs-content tab="preview">
-                            <iframe th:if="${document.pdf}"
+                            <iframe th:if="${document.pdf}" id="pdf-preview-frame"
                                     th:with="contentUrl=@{/inbox/{id}/content(id=${document.documentId})}"
                                     th:src="@{/pdfjs-viewer/web/viewer.html(file=${contentUrl},doc=${document.documentId})}"
                                     style="width:100%; height:78vh; border:none; display:block;"
@@ -71,6 +71,7 @@
                                      th:alt="${document.fileName}"
                                      style="max-width:100%; max-height:78vh; display:block;"/>
                                 <div th:each="rect : ${highlightRects}" th:if="${rect.page == 0}"
+                                     th:attr="data-color-key=${rect.colorKey}"
                                      th:style="|position:absolute; left:${rect.x0*100}%; top:${rect.y0*100}%; width:${(rect.x1-rect.x0)*100}%; height:${(rect.y1-rect.y0)*100}%; background:${rect.color}; opacity:0.35; border-radius:2px;|">
                                     <form th:if="${rect.clickValue != null}"
                                           th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
@@ -80,14 +81,6 @@
                                                 style="width:100%; height:100%; background:none; border:none; cursor:pointer; padding:0;"></button>
                                     </form>
                                 </div>
-                                <sl:card th:if="${not #lists.isEmpty(highlightLegend)}" class="p-2"
-                                          style="position:absolute; top:4px; left:4px; display:flex; gap:10px; flex-wrap:wrap; font-size:0.75rem;">
-                                    <label th:each="entry : ${highlightLegend}" style="display:flex; align-items:center; gap:4px;">
-                                        <span style="display:inline-block; width:10px; height:10px; border-radius:2px;"
-                                              th:style="|background:${entry.color};|"></span>
-                                        [[${entry.label}]]
-                                    </label>
-                                </sl:card>
                             </div>
                         </sl:tabs-content>
                         <sl:tabs-content tab="text">
@@ -101,7 +94,25 @@
                                         <span th:text="#{document.extractedText.page(${page.number})}">Page 1</span>
                                         <sl:badge th:if="${page.ocr}" variant="secondary" th:text="#{document.extractedText.ocrBadge}">OCR</sl:badge>
                                     </div>
-                                    <pre class="font-mono text-xs" style="white-space:pre-wrap; word-break:break-word;" th:text="${page.text}"></pre>
+                                    <!-- Conteneur en white-space:pre-wrap : aucun espace/retour à la ligne du
+                                         gabarit ne doit se glisser entre les mots, d'où l'enchaînement "><" sans
+                                         espace ci-dessous (sinon il serait reproduit tel quel dans le texte). -->
+                                    <pre class="font-mono text-xs" style="white-space:pre-wrap; word-break:break-word;"
+                                    ><th:block th:each="word, wordStat : ${page.words}"
+                                    ><th:block th:unless="${wordStat.first}"> </th:block
+                                    ><th:block th:if="${word.clickValue != null}"
+                                    ><form th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post" style="display:inline;"
+                                    ><input type="hidden" name="choice" th:value="${word.clickValue}"/><button type="submit" class="text-highlight"
+                                            th:attr="data-color-key=${word.colorKey},data-highlight-color=${word.color}"
+                                            th:style="|background-color:${word.color}; opacity:0.35; border-radius:2px; border:none; padding:0; margin:0; font:inherit; cursor:pointer;|"
+                                            th:text="${word.text}" th:title="#{document.selectThisDate}"></button></form
+                                    ></th:block
+                                    ><th:block th:if="${word.clickValue == null and word.colorKey != null}"
+                                    ><span class="text-highlight" th:attr="data-color-key=${word.colorKey},data-highlight-color=${word.color}"
+                                           th:style="|background-color:${word.color}; opacity:0.35; border-radius:2px;|" th:text="${word.text}"></span
+                                    ></th:block
+                                    ><th:block th:if="${word.colorKey == null}">[[${word.text}]]</th:block
+                                    ></th:block></pre>
                                 </div>
                             </div>
                         </sl:tabs-content>
@@ -180,9 +191,9 @@
 
                                 <form th:if="${not #lists.isEmpty(typeCandidates) or not #lists.isEmpty(otherActiveTypes)}"
                                       th:action="@{/inbox/{id}/type(id=${document.documentId})}" method="post"
-                                      onchange="this.requestSubmit()" class="flex-1 min-w-0">
+                                      onchange="this.requestSubmit()" style="display:contents;">
                                     <sl:combobox id="type-combobox" name="typeId" th:placeholder="#{document.type.placeholder}"
-                                                 show-clear auto-highlight>
+                                                 class="flex-1 min-w-0" show-clear auto-highlight>
                                         <sl:combobox-group th:if="${not #lists.isEmpty(typeCandidates)}" th:label="#{document.combobox.candidates}">
                                             <sl:combobox-item th:each="candidate : ${typeCandidates}" th:value="${candidate.type.id}"
                                                                th:selected="${candidate.type.id == chosenTypeId}">
@@ -203,6 +214,11 @@
                                    class="text-sm text-muted-foreground flex-1" th:text="#{document.noTypesDefined}">
                                     Aucun type défini.
                                 </p>
+                                <sl:toggle th:if="${highlightedColorKeys.contains('type')}" variant="outline" size="sm"
+                                           th:attr="data-highlight-toggle='type'" th:aria-label="#{document.highlight.toggle}" checked>
+                                    <sl:icon name="eye" class="eye-on-icon"/>
+                                    <sl:icon name="eye-off" class="eye-off-icon"/>
+                                </sl:toggle>
                             </div>
 
                             <div th:each="categoryView : ${tagCategories}" class="flex items-center gap-3">
@@ -211,8 +227,9 @@
 
                                 <form th:if="${not #lists.isEmpty(categoryView.candidates) or not #lists.isEmpty(categoryView.otherTagsOfCategory)}"
                                       th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id})}"
-                                      method="post" onchange="this.requestSubmit()" class="flex-1 min-w-0">
+                                      method="post" onchange="this.requestSubmit()" style="display:contents;">
                                     <sl:combobox th:id="|tag-combobox-${categoryView.category.id}|" name="tagId"
+                                                 class="flex-1 min-w-0"
                                                  th:placeholder="#{document.tag.placeholder}" show-clear auto-highlight>
                                         <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.candidates)}" th:label="#{document.combobox.candidates}">
                                             <sl:combobox-item th:each="candidate : ${categoryView.candidates}"
@@ -235,6 +252,13 @@
                                    class="text-sm text-muted-foreground flex-1" th:text="#{document.noTagsDefined}">
                                     Aucun tag défini.
                                 </p>
+                                <sl:toggle th:if="${highlightedColorKeys.contains('tag:' + categoryView.category.id)}"
+                                           variant="outline" size="sm"
+                                           th:attr="data-highlight-toggle=|tag:${categoryView.category.id}|"
+                                           th:aria-label="#{document.highlight.toggle}" checked>
+                                    <sl:icon name="eye" class="eye-on-icon"/>
+                                    <sl:icon name="eye-off" class="eye-off-icon"/>
+                                </sl:toggle>
                             </div>
                         </div>
                     </sl:card>
@@ -246,9 +270,9 @@
 
                             <form th:if="${not #lists.isEmpty(dateCandidateOptions) or manualDateOption != null}"
                                   th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
-                                  onchange="this.requestSubmit()" class="flex-1 min-w-0">
-                                <sl:combobox id="date-combobox" name="choice" th:placeholder="#{document.date.placeholder}"
-                                             show-clear auto-highlight>
+                                  onchange="this.requestSubmit()" style="display:contents;">
+                                <sl:combobox id="date-combobox" name="choice" class="flex-1 min-w-0"
+                                             th:placeholder="#{document.date.placeholder}" show-clear auto-highlight>
                                     <sl:combobox-group th:if="${not #lists.isEmpty(dateCandidateOptions)}" th:label="#{document.combobox.candidates}">
                                         <sl:combobox-item th:each="option : ${dateCandidateOptions}" th:value="${option.value}"
                                                            th:selected="${option.selected}">
@@ -268,6 +292,11 @@
                                class="text-sm text-muted-foreground flex-1" th:text="#{document.noDateDetected}">
                                 Aucune date détectée.
                             </p>
+                            <sl:toggle th:if="${highlightedColorKeys.contains('date')}" variant="outline" size="sm"
+                                       th:attr="data-highlight-toggle='date'" th:aria-label="#{document.highlight.toggle}" checked>
+                                <sl:icon name="eye" class="eye-on-icon"/>
+                                <sl:icon name="eye-off" class="eye-off-icon"/>
+                            </sl:toggle>
 
                             <form th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
                                   class="flex items-center gap-2">
@@ -281,6 +310,71 @@
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>
+
+<style>
+    /* Bascule eye / eye-off déclarative, sans JS : suit directement l'état coché du toggle,
+       comme le fait déjà le style pressé/relâché natif de .toggle (voir shadleaf-vega.css). */
+    .toggle-input:checked ~ .eye-off-icon {
+        display: none;
+    }
+    .toggle-input:not(:checked) ~ .eye-on-icon {
+        display: none;
+    }
+</style>
+
+<script>
+    // Clé partagée avec pdfjs-viewer/highlight-overlay.mjs (voir ce fichier) : les deux scripts
+    // lisent/écrivent le même sessionStorage, interactivité en moins pour l'un, en plus pour l'autre.
+    (function () {
+        const STORAGE_KEY = "paperless-highlight-hidden-colors";
+
+        function readHidden() {
+            try {
+                return new Set(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "[]"));
+            } catch {
+                return new Set();
+            }
+        }
+
+        function writeHidden(hidden) {
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...hidden]));
+        }
+
+        const hidden = readHidden();
+        for (const toggle of document.querySelectorAll("[data-highlight-toggle]")) {
+            toggle.checked = !hidden.has(toggle.getAttribute("data-highlight-toggle"));
+        }
+
+        document.addEventListener("change", event => {
+            const toggle = event.target.closest("[data-highlight-toggle]");
+            if (!toggle) {
+                return;
+            }
+            const colorKey = toggle.getAttribute("data-highlight-toggle");
+            const isHidden = !toggle.checked;
+            const current = readHidden();
+            isHidden ? current.add(colorKey) : current.delete(colorKey);
+            writeHidden(current);
+
+            const frame = document.getElementById("pdf-preview-frame");
+            if (frame) {
+                frame.contentWindow.postMessage(
+                        {type: "paperless-highlight-set-hidden", colorKey: colorKey, hidden: isHidden},
+                        window.location.origin);
+            }
+            for (const el of document.querySelectorAll(`[data-color-key="${colorKey}"]`)) {
+                if (el.classList.contains("text-highlight")) {
+                    // Un mot du texte extrait : "cacher" la surbrillance ne doit pas faire
+                    // disparaître le mot lui-même (contrairement aux rectangles PDF/image, qui ne
+                    // sont que des calques superposés à un contenu qui reste lisible dessous).
+                    el.style.backgroundColor = isHidden ? "transparent" : el.dataset.highlightColor;
+                } else {
+                    el.style.display = isHidden ? "none" : "";
+                }
+            }
+        });
+    })();
+</script>
 
 <sl:alert-dialog id="delete-document" size="sm">
     <sl:alert-dialog-header>

@@ -169,10 +169,29 @@ Réfs : analyse §4.3 (positions), §5.2 (position des mots), §6.2 · architect
 **Critères d'acceptation :**
 - La prévisualisation surligne les mots-clés du type détecté, les tags trouvés (couleur de leur
   catégorie), et les dates trouvées.
-- Une légende permet d'afficher ou de masquer chaque couleur.
 - Un clic sur une date surlignée la sélectionne comme date retenue dans la review.
 - Les rectangles de surlignage sont calculés par le serveur à partir des positions normalisées
   (0 à 1), indépendamment de la résolution d'affichage.
+
+**Extension demandée après coup :** la légende à cases à cocher (une dans le PDF, construite en
+JS dans l'iframe pdf.js ; une statique, sans interactivité, dans l'aperçu image) est retirée et
+remplacée par un bouton (icône `eye`) à côté du type, de chaque catégorie de tag et de la date,
+dans le panneau de droite — un seul mécanisme pour le PDF et l'image, piloté depuis `document.html`
+(script inline) et relayé à l'iframe par `postMessage` (`highlight-overlay.mjs` garde la
+persistance `sessionStorage` existante, globale à l'onglet navigateur, inchangée).
+
+**Deuxième extension demandée après coup :** un onglet "Texte extrait", à côté de l'aperçu
+(PDF/image), affiche le texte lu par l'extraction, page par page, avec un badge "OCR" sur les
+pages repassées par Tesseract (`GarbledTextDetector`, D10). Même surlignage que l'aperçu (fond
+coloré par mot, même `colorKey`), piloté par les mêmes boutons eye : un mot est corrélé à son
+rectangle de surlignage par égalité de `NormalizedRect` (un mot occupe un rectangle unique sur sa
+page, aucun changement dans `core` — `HighlightCalculator`/`DateDetector` restent géométriques).
+Une date surlignée dans le texte est cliquable, comme dans l'aperçu. Masquer une couleur dans le
+texte repasse son fond en transparent (le mot reste lisible), à la différence du PDF/image où
+masquer retire le rectangle superposé — sémantique différente, même mécanisme de bascule.
+Limite acceptée : un mot matché par deux couleurs à la fois ne montre que la première trouvée
+(pas de superposition possible sur un seul fond, contrairement aux rectangles superposables du
+PDF/image) — aucun cas réel rencontré à ce jour.
 
 ## 10. Filtres de l'inbox — statut : fait
 

@@ -406,8 +406,11 @@ décocher ce qui ne va pas.
 **Prévisualisation** du document avec surlignage :
 - mots-clés du type ;
 - tags trouvés, dans la couleur de leur catégorie ;
-- dates trouvées ;
-- une légende pour afficher ou masquer chaque couleur.
+- dates trouvées.
+
+À côté du type, de chaque catégorie de tag et de la date, dans les choix de droite, un bouton
+affiche ou masque le surlignage correspondant (plutôt qu'une légende séparée dans la
+prévisualisation).
 
 Un clic sur une date surlignée la sélectionne.
 
