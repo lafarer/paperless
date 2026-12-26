@@ -186,7 +186,7 @@ class TagsControllerTest {
 
         mockMvc.perform(get("/tags/{id}/edit", "kia-ev6"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("n&#39;est plus valide")))
                 .andExpect(content().string(containsString("référence la catégorie désactivée")));
     }
 }

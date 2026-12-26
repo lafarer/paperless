@@ -222,7 +222,7 @@ class TypesControllerTest {
 
         mockMvc.perform(get("/types/{id}/edit", "facture"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("n&#39;est plus valide")))
                 .andExpect(content().string(containsString("Jeton(s) inconnu(s) : vehicule")));
     }
 
@@ -247,7 +247,7 @@ class TypesControllerTest {
 
         mockMvc.perform(get("/types/{id}/edit", "facture"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("n&#39;est plus valide")))
                 .andExpect(content().string(containsString("demande la catégorie désactivée")));
     }
 }

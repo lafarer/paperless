@@ -12,13 +12,13 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <sl:button as="a" th:href="@{/categories}" variant="ghost" size="sm">&larr; Catégories</sl:button>
-            <h1 class="text-base font-semibold">Catégorie</h1>
+            <sl:button as="a" th:href="@{/categories}" variant="ghost" size="sm">&larr; [[#{nav.categories}]]</sl:button>
+            <h1 class="text-base font-semibold" th:text="#{category.singular}">Catégorie</h1>
         </sl:site-header>
         <main class="p-6">
             <sl:alert th:if="${not #lists.isEmpty(invalidityMessages)}" variant="warning" class="mb-4">
                 <sl:icon name="triangle-alert"/>
-                <sl:alert-title>Cette catégorie n'est plus valide</sl:alert-title>
+                <sl:alert-title th:text="#{category.invalidBanner.title}">Cette catégorie n'est plus valide</sl:alert-title>
                 <sl:alert-description>
                     <p th:each="message : ${invalidityMessages}" th:text="${message}">erreur</p>
                 </sl:alert-description>
@@ -30,12 +30,12 @@
                     <sl:card-content>
                         <sl:field-group>
                             <sl:field th:field="*{name}">
-                                <sl:field-label>Nom</sl:field-label>
+                                <sl:field-label th:text="#{common.name}">Nom</sl:field-label>
                                 <sl:input placeholder="Personne" hx:get="@{/categories/slug-preview}"
                                           hx-trigger="keyup changed delay:300ms, change" hx-target="#name-token"
                                           hx-swap="outerHTML"/>
                                 <sl:field-description>
-                                    Utilisable dans les chemins et noms de fichier sous la forme
+                                    [[#{category.nameTokenDescription}]]
                                     <code id="name-token" th:fragment="nameTokenContent"
                                           th:text="|{${#strings.isEmpty(form.name) ? 'xxx' : T(be.lafargue.paperless.core.naming.Slugifier).slugify(form.name)}}|">{xxx}</code>.
                                 </sl:field-description>
@@ -43,26 +43,26 @@
                             </sl:field>
 
                             <sl:field th:field="*{description}">
-                                <sl:field-label>Description (facultatif)</sl:field-label>
+                                <sl:field-label th:text="#{common.descriptionOptional}">Description (facultatif)</sl:field-label>
                                 <sl:textarea/>
                             </sl:field>
 
                             <sl:field th:field="*{color}">
-                                <sl:field-label>Couleur de surlignage</sl:field-label>
+                                <sl:field-label th:text="#{category.colorLabel}">Couleur de surlignage</sl:field-label>
                                 <input type="color" th:field="*{color}" class="h-9 w-16 rounded-md border p-1"/>
                             </sl:field>
 
                             <sl:field orientation="horizontal">
-                                <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+                                <sl:label><sl:switch th:field="*{active}"/>[[#{common.activeLabel}]]</sl:label>
                             </sl:field>
                         </sl:field-group>
                     </sl:card-content>
                     <sl:card-footer border class="flex items-center gap-2">
                         <sl:button as="a" th:href="@{/categories}" variant="outline" aria-keyshortcuts="Escape">
-                            Annuler <sl:kbd aria-hidden="true">Esc</sl:kbd>
+                            [[#{common.cancel}]] <sl:kbd aria-hidden="true">Esc</sl:kbd>
                         </sl:button>
                         <sl:button type="submit" aria-keyshortcuts="Enter">
-                            Enregistrer <sl:kbd aria-hidden="true">Enter</sl:kbd>
+                            [[#{common.save}]] <sl:kbd aria-hidden="true">Enter</sl:kbd>
                         </sl:button>
                     </sl:card-footer>
                 </sl:card>

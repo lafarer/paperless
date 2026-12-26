@@ -12,7 +12,7 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <h1 class="text-base font-semibold">Historique</h1>
+            <h1 class="text-base font-semibold" th:text="#{nav.history}">Historique</h1>
         </sl:site-header>
         <main class="p-6">
             <sl:alert variant="destructive" class="mb-4" th:if="${cancelError != null}">
@@ -23,11 +23,11 @@
             <sl:table id="history-table" sticky-first-column>
                 <thead>
                 <tr>
-                    <th>Origine</th>
-                    <th>Destination</th>
-                    <th>Date</th>
-                    <th>Statut</th>
-                    <th><span class="sl-sr-only">Actions</span></th>
+                    <th th:text="#{history.origin}">Origine</th>
+                    <th th:text="#{common.destination}">Destination</th>
+                    <th th:text="#{common.date}">Date</th>
+                    <th th:text="#{common.table.status}">Statut</th>
+                    <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -38,28 +38,30 @@
                         th:text="${#temporals.format(entry.archivedAt, 'dd/MM/yyyy')}">01/01/2026
                     </td>
                     <td>
-                        <sl:badge th:if="${entry.cancelled}" variant="secondary">Annulé</sl:badge>
-                        <sl:badge th:unless="${entry.cancelled}" variant="default">Archivé</sl:badge>
+                        <sl:badge th:if="${entry.cancelled}" variant="secondary" th:text="#{history.cancelled}">Annulé</sl:badge>
+                        <sl:badge th:unless="${entry.cancelled}" variant="default" th:text="#{history.archived}">Archivé</sl:badge>
                     </td>
                     <td data-align="end">
                         <th:block th:unless="${entry.cancelled}">
                             <form th:id="|history-${entry.id}-cancel|" method="post"
                                   th:action="@{/history/{id}/cancel(id=${entry.id})}"></form>
                             <sl:button variant="outline" size="sm"
-                                       th:attr="commandfor=|cancel-${entry.id}|" command="show-modal">
+                                       th:attr="commandfor=|cancel-${entry.id}|" command="show-modal"
+                                       th:text="#{history.cancelButton}">
                                 Annuler
                             </sl:button>
                             <sl:alert-dialog th:id="|cancel-${entry.id}|" size="sm">
                                 <sl:alert-dialog-header>
-                                    <sl:alert-dialog-title>Annuler cet archivage ?</sl:alert-dialog-title>
-                                    <sl:alert-dialog-description>
+                                    <sl:alert-dialog-title th:text="#{history.cancelDialog.title}">Annuler cet archivage ?</sl:alert-dialog-title>
+                                    <sl:alert-dialog-description th:text="#{history.cancelDialog.description}">
                                         Le fichier redevient à analyser dans l'inbox, à son emplacement
                                         d'origine.
                                     </sl:alert-dialog-description>
                                 </sl:alert-dialog-header>
                                 <sl:alert-dialog-footer>
                                     <sl:alert-dialog-cancel/>
-                                    <sl:button type="submit" th:attr="form=|history-${entry.id}-cancel|">
+                                    <sl:button type="submit" th:attr="form=|history-${entry.id}-cancel|"
+                                               th:text="#{history.cancelDialog.confirm}">
                                         Annuler l'archivage
                                     </sl:button>
                                 </sl:alert-dialog-footer>

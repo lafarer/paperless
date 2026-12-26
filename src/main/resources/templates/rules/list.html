@@ -12,20 +12,20 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <h1 class="text-base font-semibold">Règles</h1>
+            <h1 class="text-base font-semibold" th:text="#{nav.rules}">Règles</h1>
             <sl:slot name="end">
                 <form id="rules-reset-all-stats" method="post" th:action="@{/rules/reset-stats}"></form>
-                <sl:button type="submit" form="rules-reset-all-stats" variant="outline" size="sm">
+                <sl:button type="submit" form="rules-reset-all-stats" variant="outline" size="sm" th:text="#{common.resetAllStats}">
                     Réinitialiser toutes les statistiques
                 </sl:button>
-                <sl:button as="a" th:href="@{/rules/lint}" variant="outline" size="sm">Cohérence des règles</sl:button>
-                <sl:button as="a" th:href="@{/rules/new}" variant="default" size="sm">Nouvelle règle</sl:button>
+                <sl:button as="a" th:href="@{/rules/lint}" variant="outline" size="sm" th:text="#{lint.title}">Cohérence des règles</sl:button>
+                <sl:button as="a" th:href="@{/rules/new}" variant="default" size="sm" th:text="#{rule.new}">Nouvelle règle</sl:button>
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
             <sl:alert variant="info" class="mb-4">
                 <sl:icon name="info"/>
-                <sl:alert-description>
+                <sl:alert-description th:text="#{rule.info}">
                     Où ranger un document selon son type et les catégories détectées : chemin et nom
                     de fichier.
                 </sl:alert-description>
@@ -34,15 +34,15 @@
             <sl:table id="rules-table" sticky-first-column>
                 <thead>
                 <tr>
-                    <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
-                    <th>Règle</th>
-                    <th>Types</th>
-                    <th>Chemin</th>
-                    <th>Catégories</th>
-                    <th>Créé le</th>
-                    <th><a th:href="@{/rules(sort='lastUsed')}">Dernière utilisation</a></th>
-                    <th>Utilisations</th>
-                    <th><span class="sl-sr-only">Actions</span></th>
+                    <th style="width:2.5rem;"><span class="sl-sr-only" th:text="#{common.table.state}">État</span></th>
+                    <th th:text="#{rule.columnHeader}">Règle</th>
+                    <th th:text="#{nav.types}">Types</th>
+                    <th th:text="#{rule.pathLabel}">Chemin</th>
+                    <th th:text="#{nav.categories}">Catégories</th>
+                    <th th:text="#{common.createdAt}">Créé le</th>
+                    <th><a th:href="@{/rules(sort='lastUsed')}" th:text="#{common.lastUsed}">Dernière utilisation</a></th>
+                    <th th:text="#{common.usageCount}">Utilisations</th>
+                    <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -53,7 +53,7 @@
                         <div class="flex items-center gap-1">
                             <sl:icon th:name="${rule.active ? 'circle-check' : 'circle-dashed'}"
                                      th:style="|color:${rule.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
-                                     th:aria-label="${rule.active ? 'actif' : 'inactif'}"/>
+                                     th:aria-label="${rule.active} ? #{common.active} : #{common.inactive}"/>
                             <span th:if="${staticErrorsByRuleId.containsKey(rule.id)}"
                                   th:title="${staticErrorsByRuleId.get(rule.id)}">
                                 <sl:icon name="triangle-alert" style="color:var(--warning);"/>
@@ -82,26 +82,26 @@
                               th:action="@{/rules/{id}/reset-stats(id=${rule.id})}"></form>
                         <sl:dropdown-menu th:id="|rule-${rule.id}-actions|">
                             <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
-                                                       th:aria-label="|Actions pour ${rule.name}|">
+                                                       th:aria-label="#{common.actionsFor(${rule.name})}">
                                 <sl:icon name="ellipsis"/>
                             </sl:dropdown-menu-trigger>
                             <sl:dropdown-menu-content align="end">
                                 <sl:dropdown-menu-item as="a" th:href="@{/rules/{id}/edit(id=${rule.id})}">
-                                    <sl:icon name="pencil"/>Modifier
+                                    <sl:icon name="pencil"/>[[#{common.edit}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item as="a" th:href="@{/inbox(filter=${'rule:' + rule.id})}">
-                                    <sl:icon name="eye"/>Voir les documents
+                                    <sl:icon name="eye"/>[[#{common.viewDocuments}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item type="submit" th:attr="form=|rule-${rule.id}-toggle-active|">
                                     <sl:icon th:name="${rule.active ? 'circle-dashed' : 'circle-check'}"/>
-                                    <span th:text="${rule.active ? 'Désactiver' : 'Activer'}">Désactiver</span>
+                                    <span th:text="${rule.active} ? #{common.deactivateAction} : #{common.activateAction}">Désactiver</span>
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item th:attr="commandfor=|reset-stats-rule-${rule.id}|" command="show-modal">
-                                    <sl:icon name="rotate-ccw"/>Réinitialiser les statistiques
+                                    <sl:icon name="rotate-ccw"/>[[#{common.resetStats}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item variant="destructive"
                                                         th:attr="commandfor=|delete-rule-${rule.id}|" command="show-modal">
-                                    <sl:icon name="trash"/>Supprimer
+                                    <sl:icon name="trash"/>[[#{common.delete}]]
                                 </sl:dropdown-menu-item>
                             </sl:dropdown-menu-content>
                         </sl:dropdown-menu>

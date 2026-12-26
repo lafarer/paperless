@@ -12,15 +12,15 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <h1 class="text-base font-semibold">Cohérence des règles</h1>
+            <h1 class="text-base font-semibold" th:text="#{lint.title}">Cohérence des règles</h1>
             <sl:slot name="end">
-                <sl:button as="a" th:href="@{/rules}" variant="outline" size="sm">Retour aux règles</sl:button>
+                <sl:button as="a" th:href="@{/rules}" variant="outline" size="sm" th:text="#{lint.backToRules}">Retour aux règles</sl:button>
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
             <sl:alert variant="info" class="mb-4" th:if="${#lists.isEmpty(diagnostics)}">
                 <sl:icon name="info"/>
-                <sl:alert-description>Aucune incohérence détectée.</sl:alert-description>
+                <sl:alert-description th:text="#{lint.noIssues}">Aucune incohérence détectée.</sl:alert-description>
             </sl:alert>
 
             <div class="flex flex-col gap-3">
@@ -30,13 +30,13 @@
                         <p th:text="${diagnostic.message}">Message</p>
                         <div class="flex flex-wrap gap-3 mt-2">
                             <a th:each="id : ${diagnostic.ruleIds}" class="underline text-xs"
-                               th:href="@{/rules/{id}/edit(id=${id})}" th:text="|Règle : ${id}|">Règle</a>
+                               th:href="@{/rules/{id}/edit(id=${id})}" th:text="#{lint.ruleLink(${id})}">Règle</a>
                             <a th:each="id : ${diagnostic.typeIds}" class="underline text-xs"
-                               th:href="@{/types/{id}/edit(id=${id})}" th:text="|Type : ${id}|">Type</a>
+                               th:href="@{/types/{id}/edit(id=${id})}" th:text="#{lint.typeLink(${id})}">Type</a>
                             <a th:each="id : ${diagnostic.categoryIds}" class="underline text-xs"
-                               th:href="@{/categories/{id}/edit(id=${id})}" th:text="|Catégorie : ${id}|">Catégorie</a>
+                               th:href="@{/categories/{id}/edit(id=${id})}" th:text="#{lint.categoryLink(${id})}">Catégorie</a>
                             <a th:each="id : ${diagnostic.tagIds}" class="underline text-xs"
-                               th:href="@{/tags/{id}/edit(id=${id})}" th:text="|Tag : ${id}|">Tag</a>
+                               th:href="@{/tags/{id}/edit(id=${id})}" th:text="#{lint.tagLink(${id})}">Tag</a>
                         </div>
                     </sl:alert-description>
                 </sl:alert>

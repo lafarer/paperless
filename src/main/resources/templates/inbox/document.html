@@ -54,7 +54,7 @@
                                   th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"
                                   style="width:100%; height:100%; margin:0;">
                                 <input type="hidden" name="choice" th:value="${rect.clickValue}"/>
-                                <button type="submit" title="Sélectionner cette date"
+                                <button type="submit" th:title="#{document.selectThisDate}"
                                         style="width:100%; height:100%; background:none; border:none; cursor:pointer; padding:0;"></button>
                             </form>
                         </div>
@@ -82,7 +82,7 @@
 
                     <!-- Destination -->
                     <sl:card th:if="${document.supported}" class="p-4">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2" th:text="#{document.destination}">Destination</h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2" th:text="#{common.destination}">Destination</h3>
                         <p class="font-mono text-sm bg-muted rounded-md p-3 break-all" th:text="${proposedArchivePath}">
                             divers/a-classer/facture.pdf
                         </p>
@@ -211,7 +211,7 @@
                     <!-- Date -->
                     <sl:card th:if="${dateCandidateOptions != null}" class="p-4">
                         <div class="flex items-center gap-3">
-                            <sl:label for="date-combobox" style="min-width:4.5rem;" th:text="#{document.date.label}">Date</sl:label>
+                            <sl:label for="date-combobox" style="min-width:4.5rem;" th:text="#{common.date}">Date</sl:label>
 
                             <form th:if="${not #lists.isEmpty(dateCandidateOptions) or manualDateOption != null}"
                                   th:action="@{/inbox/{id}/date(id=${document.documentId})}" method="post"

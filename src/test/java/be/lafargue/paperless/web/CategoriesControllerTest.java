@@ -168,7 +168,7 @@ class CategoriesControllerTest {
 
         mockMvc.perform(get("/categories/{id}/edit", "vehicule"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("n&#39;est plus valide")))
                 .andExpect(content().string(containsString("toujours demandée")));
     }
 }

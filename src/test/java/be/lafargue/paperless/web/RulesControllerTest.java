@@ -203,7 +203,7 @@ class RulesControllerTest {
 
         mockMvc.perform(get("/rules/{id}/edit", "r-facture"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("n&#39;est plus valide")))
                 .andExpect(content().string(containsString("Jeton(s) inconnu(s) : vehicule")));
     }
 
@@ -250,7 +250,7 @@ class RulesControllerTest {
 
         mockMvc.perform(get("/rules/{id}/edit", "r-facture"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("n'est plus valide")))
+                .andExpect(content().string(containsString("n&#39;est plus valide")))
                 .andExpect(content().string(containsString("cite le type désactivé")));
     }
 }

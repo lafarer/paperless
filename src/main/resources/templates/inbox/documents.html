@@ -48,12 +48,12 @@
     <sl:table th:if="${not #lists.isEmpty(rows)}" id="inbox-table" sticky-first-column>
         <thead>
         <tr>
-            <th style="width:2.5rem;"><span class="sl-sr-only" th:text="#{inbox.table.state}">État</span></th>
+            <th style="width:2.5rem;"><span class="sl-sr-only" th:text="#{common.table.state}">État</span></th>
             <th th:text="#{inbox.table.file}">Fichier</th>
-            <th th:text="#{inbox.table.status}">Statut</th>
+            <th th:text="#{common.table.status}">Statut</th>
             <th th:text="#{inbox.table.rule}">Règle</th>
             <th th:text="#{inbox.table.destination}">Destination</th>
-            <th><span class="sl-sr-only" th:text="#{inbox.table.actions}">Actions</span></th>
+            <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
         </tr>
         </thead>
         <tbody>
@@ -88,7 +88,7 @@
                 <td data-align="end">
                     <sl:dropdown-menu th:id="|doc-${row.documentId}-actions|">
                         <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
-                                                   th:aria-label="|Actions pour ${row.fileName}|">
+                                                   th:aria-label="#{common.actionsFor(${row.fileName})}">
                             <sl:icon name="ellipsis"/>
                         </sl:dropdown-menu-trigger>
                         <sl:dropdown-menu-content align="end">

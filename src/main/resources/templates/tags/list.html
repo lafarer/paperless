@@ -12,19 +12,19 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <h1 class="text-base font-semibold">Tags</h1>
+            <h1 class="text-base font-semibold" th:text="#{nav.tags}">Tags</h1>
             <sl:slot name="end">
                 <form id="tags-reset-all-stats" method="post" th:action="@{/tags/reset-stats}"></form>
-                <sl:button type="submit" form="tags-reset-all-stats" variant="outline" size="sm">
+                <sl:button type="submit" form="tags-reset-all-stats" variant="outline" size="sm" th:text="#{common.resetAllStats}">
                     Réinitialiser toutes les statistiques
                 </sl:button>
-                <sl:button as="a" th:href="@{/tags/new}" variant="default" size="sm">Nouveau tag</sl:button>
+                <sl:button as="a" th:href="@{/tags/new}" variant="default" size="sm" th:text="#{tag.new}">Nouveau tag</sl:button>
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
             <sl:alert variant="info" class="mb-4">
                 <sl:icon name="info"/>
-                <sl:alert-description>
+                <sl:alert-description th:text="#{tag.info}">
                     Une valeur possible d'une catégorie (ex. une personne du foyer, un véhicule),
                     détectée par mots-clés sur le texte normalisé.
                 </sl:alert-description>
@@ -33,15 +33,15 @@
             <sl:table id="tags-table" sticky-first-column>
                 <thead>
                 <tr>
-                    <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
-                    <th>Tag</th>
-                    <th>Catégorie</th>
-                    <th>Mode</th>
-                    <th>Valeurs de recherche</th>
-                    <th>Créé le</th>
-                    <th><a th:href="@{/tags(sort='lastUsed')}">Dernière utilisation</a></th>
-                    <th>Utilisations</th>
-                    <th><span class="sl-sr-only">Actions</span></th>
+                    <th style="width:2.5rem;"><span class="sl-sr-only" th:text="#{common.table.state}">État</span></th>
+                    <th th:text="#{tag.columnHeader}">Tag</th>
+                    <th th:text="#{common.category}">Catégorie</th>
+                    <th th:text="#{common.mode}">Mode</th>
+                    <th th:text="#{tag.searchValuesHeader}">Valeurs de recherche</th>
+                    <th th:text="#{common.createdAt}">Créé le</th>
+                    <th><a th:href="@{/tags(sort='lastUsed')}" th:text="#{common.lastUsed}">Dernière utilisation</a></th>
+                    <th th:text="#{common.usageCount}">Utilisations</th>
+                    <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -52,7 +52,7 @@
                         <div class="flex items-center gap-1">
                             <sl:icon th:name="${tag.active ? 'circle-check' : 'circle-dashed'}"
                                      th:style="|color:${tag.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
-                                     th:aria-label="${tag.active ? 'actif' : 'inactif'}"/>
+                                     th:aria-label="${tag.active} ? #{common.active} : #{common.inactive}"/>
                             <span th:if="${invalidMessagesByTagId.containsKey(tag.id)}"
                                   th:title="${invalidMessagesByTagId.get(tag.id)}">
                                 <sl:icon name="triangle-alert" style="color:var(--warning);"/>
@@ -70,7 +70,7 @@
                             <th:block th:replace="~{fragments/chips :: category(${c})}"></th:block>
                         </span>
                     </td>
-                    <td th:text="${tag.searchValues.mode == T(be.lafargue.paperless.core.definitions.MatchMode).ALL ? 'Tous' : 'L''un de'}">
+                    <td th:text="${tag.searchValues.mode == T(be.lafargue.paperless.core.definitions.MatchMode).ALL} ? #{common.matchMode.all} : #{common.matchMode.any}">
                         L'un de
                     </td>
                     <td th:text="${#strings.listJoin(tag.searchValues.keywords, ', ')}">jean, jeanne</td>
@@ -84,26 +84,26 @@
                               th:action="@{/tags/{id}/reset-stats(id=${tag.id})}"></form>
                         <sl:dropdown-menu th:id="|tag-${tag.id}-actions|">
                             <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
-                                                       th:aria-label="|Actions pour ${tag.name}|">
+                                                       th:aria-label="#{common.actionsFor(${tag.name})}">
                                 <sl:icon name="ellipsis"/>
                             </sl:dropdown-menu-trigger>
                             <sl:dropdown-menu-content align="end">
                                 <sl:dropdown-menu-item as="a" th:href="@{/tags/{id}/edit(id=${tag.id})}">
-                                    <sl:icon name="pencil"/>Modifier
+                                    <sl:icon name="pencil"/>[[#{common.edit}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item as="a" th:href="@{/inbox(filter=${'tag:' + tag.id})}">
-                                    <sl:icon name="eye"/>Voir les documents
+                                    <sl:icon name="eye"/>[[#{common.viewDocuments}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item type="submit" th:attr="form=|tag-${tag.id}-toggle-active|">
                                     <sl:icon th:name="${tag.active ? 'circle-dashed' : 'circle-check'}"/>
-                                    <span th:text="${tag.active ? 'Désactiver' : 'Activer'}">Désactiver</span>
+                                    <span th:text="${tag.active} ? #{common.deactivateAction} : #{common.activateAction}">Désactiver</span>
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item th:attr="commandfor=|reset-stats-tag-${tag.id}|" command="show-modal">
-                                    <sl:icon name="rotate-ccw"/>Réinitialiser les statistiques
+                                    <sl:icon name="rotate-ccw"/>[[#{common.resetStats}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item variant="destructive"
                                                         th:attr="commandfor=|delete-tag-${tag.id}|" command="show-modal">
-                                    <sl:icon name="trash"/>Supprimer
+                                    <sl:icon name="trash"/>[[#{common.delete}]]
                                 </sl:dropdown-menu-item>
                             </sl:dropdown-menu-content>
                         </sl:dropdown-menu>

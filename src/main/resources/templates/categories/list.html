@@ -12,19 +12,19 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <h1 class="text-base font-semibold">Catégories</h1>
+            <h1 class="text-base font-semibold" th:text="#{nav.categories}">Catégories</h1>
             <sl:slot name="end">
                 <form id="categories-reset-all-stats" method="post" th:action="@{/categories/reset-stats}"></form>
-                <sl:button type="submit" form="categories-reset-all-stats" variant="outline" size="sm">
+                <sl:button type="submit" form="categories-reset-all-stats" variant="outline" size="sm" th:text="#{common.resetAllStats}">
                     Réinitialiser toutes les statistiques
                 </sl:button>
-                <sl:button as="a" th:href="@{/categories/new}" variant="default" size="sm">Nouvelle catégorie</sl:button>
+                <sl:button as="a" th:href="@{/categories/new}" variant="default" size="sm" th:text="#{category.new}">Nouvelle catégorie</sl:button>
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
             <sl:alert variant="info" class="mb-4">
                 <sl:icon name="info"/>
-                <sl:alert-description>
+                <sl:alert-description th:text="#{category.info}">
                     Un regroupement de tags (personnes, véhicules, comptes...), utilisable dans les chemins
                     et noms de fichier via le nom de la catégorie.
                 </sl:alert-description>
@@ -35,13 +35,13 @@
             <sl:table id="categories-table" sticky-first-column>
                 <thead>
                 <tr>
-                    <th style="width:2.5rem;"><span class="sl-sr-only">État</span></th>
-                    <th>Catégorie</th>
-                    <th>Tags</th>
-                    <th>Créé le</th>
-                    <th><a th:href="@{/categories(sort='lastUsed')}">Dernière utilisation</a></th>
-                    <th>Utilisations</th>
-                    <th><span class="sl-sr-only">Actions</span></th>
+                    <th style="width:2.5rem;"><span class="sl-sr-only" th:text="#{common.table.state}">État</span></th>
+                    <th th:text="#{category.columnHeader}">Catégorie</th>
+                    <th th:text="#{nav.tags}">Tags</th>
+                    <th th:text="#{common.createdAt}">Créé le</th>
+                    <th><a th:href="@{/categories(sort='lastUsed')}" th:text="#{common.lastUsed}">Dernière utilisation</a></th>
+                    <th th:text="#{common.usageCount}">Utilisations</th>
+                    <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -52,7 +52,7 @@
                         <div class="flex items-center gap-1">
                             <sl:icon th:name="${category.active ? 'circle-check' : 'circle-dashed'}"
                                      th:style="|color:${category.active ? 'var(--success)' : 'var(--muted-foreground)'};|"
-                                     th:aria-label="${category.active ? 'actif' : 'inactif'}"/>
+                                     th:aria-label="${category.active} ? #{common.active} : #{common.inactive}"/>
                             <span th:if="${invalidMessagesByCategoryId.containsKey(category.id)}"
                                   th:title="${invalidMessagesByCategoryId.get(category.id)}">
                                 <sl:icon name="triangle-alert" style="color:var(--warning);"/>
@@ -77,24 +77,24 @@
                               th:action="@{/categories/{id}/reset-stats(id=${category.id})}"></form>
                         <sl:dropdown-menu th:id="|category-${category.id}-actions|">
                             <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
-                                                       th:aria-label="|Actions pour ${category.name}|">
+                                                       th:aria-label="#{common.actionsFor(${category.name})}">
                                 <sl:icon name="ellipsis"/>
                             </sl:dropdown-menu-trigger>
                             <sl:dropdown-menu-content align="end">
                                 <sl:dropdown-menu-item as="a" th:href="@{/categories/{id}/edit(id=${category.id})}">
-                                    <sl:icon name="pencil"/>Modifier
+                                    <sl:icon name="pencil"/>[[#{common.edit}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item type="submit"
                                                         th:attr="form=|category-${category.id}-toggle-active|">
                                     <sl:icon th:name="${category.active ? 'circle-dashed' : 'circle-check'}"/>
-                                    <span th:text="${category.active ? 'Désactiver' : 'Activer'}">Désactiver</span>
+                                    <span th:text="${category.active} ? #{common.deactivateAction} : #{common.activateAction}">Désactiver</span>
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item th:attr="commandfor=|reset-stats-category-${category.id}|" command="show-modal">
-                                    <sl:icon name="rotate-ccw"/>Réinitialiser les statistiques
+                                    <sl:icon name="rotate-ccw"/>[[#{common.resetStats}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item variant="destructive"
                                                         th:attr="commandfor=|delete-category-${category.id}|" command="show-modal">
-                                    <sl:icon name="trash"/>Supprimer
+                                    <sl:icon name="trash"/>[[#{common.delete}]]
                                 </sl:dropdown-menu-item>
                             </sl:dropdown-menu-content>
                         </sl:dropdown-menu>

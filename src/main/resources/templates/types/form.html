@@ -12,13 +12,13 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <sl:button as="a" th:href="@{/types}" variant="ghost" size="sm">&larr; Types</sl:button>
-            <h1 class="text-base font-semibold">Type</h1>
+            <sl:button as="a" th:href="@{/types}" variant="ghost" size="sm">&larr; [[#{nav.types}]]</sl:button>
+            <h1 class="text-base font-semibold" th:text="#{type.singular}">Type</h1>
         </sl:site-header>
         <main class="p-6">
             <sl:alert th:if="${not #lists.isEmpty(staticValidationErrors)}" variant="warning" class="mb-4">
                 <sl:icon name="triangle-alert"/>
-                <sl:alert-title>Ce type n'est plus valide</sl:alert-title>
+                <sl:alert-title th:text="#{type.invalidBanner.title}">Ce type n'est plus valide</sl:alert-title>
                 <sl:alert-description>
                     <p th:each="error : ${staticValidationErrors}" th:text="${error.message}">erreur</p>
                 </sl:alert-description>
@@ -30,37 +30,37 @@
                     <sl:card-content>
                         <sl:field-group>
                             <sl:field th:field="*{name}">
-                                <sl:field-label>Nom</sl:field-label>
+                                <sl:field-label th:text="#{common.name}">Nom</sl:field-label>
                                 <sl:input placeholder="Facture"/>
                                 <sl:field-error/>
                             </sl:field>
 
                             <sl:field th:field="*{description}">
-                                <sl:field-label>Description (facultatif)</sl:field-label>
+                                <sl:field-label th:text="#{common.descriptionOptional}">Description (facultatif)</sl:field-label>
                                 <sl:textarea/>
                             </sl:field>
 
                             <sl:field th:field="*{keywordsText}">
-                                <sl:field-label>Mots-clés</sl:field-label>
+                                <sl:field-label th:text="#{type.keywordsLabel}">Mots-clés</sl:field-label>
                                 <sl:field-content>
                                     <div style="display:flex;align-items:center;gap:0.5rem;">
                                         <sl:native-select th:field="*{mode}" class="w-40">
                                             <option th:each="matchMode : ${matchModes}" th:value="${matchMode}"
-                                                    th:text="${matchMode == T(be.lafargue.paperless.core.definitions.MatchMode).ALL ? 'Tous' : 'L''un de'}">
+                                                    th:text="${matchMode == T(be.lafargue.paperless.core.definitions.MatchMode).ALL} ? #{common.matchMode.all} : #{common.matchMode.any}">
                                                 L'un de
                                             </option>
                                         </sl:native-select>
                                         <sl:input placeholder="facture, invoice" class="flex-1"/>
                                     </div>
                                 </sl:field-content>
-                                <sl:field-description>Séparés par des virgules.</sl:field-description>
+                                <sl:field-description th:text="#{common.commaSeparatedMasculine}">Séparés par des virgules.</sl:field-description>
                                 <sl:field-error/>
                             </sl:field>
 
                             <sl:alert variant="info">
                                 <sl:icon name="info"/>
                                 <sl:alert-description>
-                                    Variables utilisables dans le nom de fichier :
+                                    [[#{type.availableTokensInfo}]]
                                     <div class="flex flex-wrap gap-1 mt-1">
                                         <code th:each="token : ${availableTokens}" th:text="|{${token}}|"
                                               class="font-mono text-xs text-muted-foreground bg-muted rounded-md px-2 py-0.5">{date}</code>
@@ -69,12 +69,12 @@
                             </sl:alert>
 
                             <sl:field th:field="*{fileNameTemplate}">
-                                <sl:field-label>Nom de fichier (facultatif)</sl:field-label>
+                                <sl:field-label th:text="#{type.fileNameTemplateLabel}">Nom de fichier (facultatif)</sl:field-label>
                                 <sl:input th:placeholder="${defaultFileNameTemplate}"
                                           hx:get="@{/types/deduce-categories}"
                                           hx-trigger="keyup changed delay:300ms, change"
                                           hx-target="#deduced-categories" hx-swap="outerHTML"/>
-                                <sl:field-description>
+                                <sl:field-description th:text="#{type.fileNameTemplateDescription}">
                                     Remplace le modèle par défaut global. Les catégories
                                     référencées par leur nom déterminent les catégories demandées
                                     ci-dessous.
@@ -84,7 +84,8 @@
                             </sl:field>
 
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                                <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2"
+                                   th:text="#{type.requestedCategoriesHeading}">
                                     Catégories demandées (déduites du nom de fichier)
                                 </p>
                                 <th:block th:fragment="deducedCategoriesContent">
@@ -94,7 +95,8 @@
                                                 <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
                                             </span>
                                         </div>
-                                        <p th:if="${#lists.isEmpty(deducedCategories)}" class="text-sm text-muted-foreground">
+                                        <p th:if="${#lists.isEmpty(deducedCategories)}" class="text-sm text-muted-foreground"
+                                           th:text="#{type.noRequestedCategories}">
                                             Aucune — référencez le nom d'une catégorie dans le nom de fichier ci-dessus pour
                                             la demander.
                                         </p>
@@ -105,16 +107,16 @@
                             </div>
 
                             <sl:field orientation="horizontal">
-                                <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+                                <sl:label><sl:switch th:field="*{active}"/>[[#{common.activeLabel}]]</sl:label>
                             </sl:field>
                         </sl:field-group>
                     </sl:card-content>
                     <sl:card-footer border class="flex items-center gap-2">
                         <sl:button as="a" th:href="@{/types}" variant="outline" aria-keyshortcuts="Escape">
-                            Annuler <sl:kbd aria-hidden="true">Esc</sl:kbd>
+                            [[#{common.cancel}]] <sl:kbd aria-hidden="true">Esc</sl:kbd>
                         </sl:button>
                         <sl:button type="submit" aria-keyshortcuts="Enter">
-                            Enregistrer <sl:kbd aria-hidden="true">Enter</sl:kbd>
+                            [[#{common.save}]] <sl:kbd aria-hidden="true">Enter</sl:kbd>
                         </sl:button>
                     </sl:card-footer>
                 </sl:card>

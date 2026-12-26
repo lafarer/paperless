@@ -12,13 +12,13 @@
     <sl:sidebar-inset>
         <sl:site-header>
             <sl:sidebar-trigger/>
-            <sl:button as="a" th:href="@{/rules}" variant="ghost" size="sm">&larr; Règles</sl:button>
-            <h1 class="text-base font-semibold">Règle</h1>
+            <sl:button as="a" th:href="@{/rules}" variant="ghost" size="sm">&larr; [[#{nav.rules}]]</sl:button>
+            <h1 class="text-base font-semibold" th:text="#{rule.singular}">Règle</h1>
         </sl:site-header>
         <main class="p-6">
             <sl:alert th:if="${not #lists.isEmpty(staticValidationErrors)}" variant="warning" class="mb-4">
                 <sl:icon name="triangle-alert"/>
-                <sl:alert-title>Cette règle n'est plus valide</sl:alert-title>
+                <sl:alert-title th:text="#{rule.invalidBanner.title}">Cette règle n'est plus valide</sl:alert-title>
                 <sl:alert-description>
                     <p th:each="error : ${staticValidationErrors}" th:text="${error.message}">erreur</p>
                 </sl:alert-description>
@@ -30,31 +30,32 @@
                     <sl:card-content>
                         <sl:field-group>
                             <sl:field th:field="*{name}">
-                                <sl:field-label>Nom</sl:field-label>
+                                <sl:field-label th:text="#{common.name}">Nom</sl:field-label>
                                 <sl:input placeholder="Fiches de paie Acme"/>
                                 <sl:field-error/>
                             </sl:field>
 
                             <sl:field th:field="*{description}">
-                                <sl:field-label>Description (facultatif)</sl:field-label>
+                                <sl:field-label th:text="#{common.descriptionOptional}">Description (facultatif)</sl:field-label>
                                 <sl:textarea/>
                             </sl:field>
 
                             <sl:field th:field="*{typeIds}">
-                                <sl:field-label>Types</sl:field-label>
-                                <sl:combobox multiple auto-highlight placeholder="Ajouter un type"
+                                <sl:field-label th:text="#{nav.types}">Types</sl:field-label>
+                                <sl:combobox multiple auto-highlight th:placeholder="#{rule.addTypePlaceholder}"
                                              hx:get="@{/rules/deduce-categories}"
                                              hx-trigger="change" hx-include="closest form"
                                              hx-target="#deduced-categories" hx-swap="outerHTML">
                                     <sl:combobox-item th:each="type : ${allTypes}" th:value="${type.id}">
-                                        [[${type.name}]]<th:block th:unless="${type.active}"> (inactif)</th:block>
+                                        [[${type.name}]]<th:block th:unless="${type.active}"> [[#{document.inactiveSuffix}]]</th:block>
                                     </sl:combobox-item>
                                 </sl:combobox>
                                 <sl:field-error/>
                             </sl:field>
 
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                                <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2"
+                                   th:text="#{rule.requestedCategoriesHeading}">
                                     Catégories demandées (héritées des types et déduites du chemin et du nom de
                                     fichier)
                                 </p>
@@ -65,7 +66,8 @@
                                                 <th:block th:replace="~{fragments/chips :: category(${category})}"></th:block>
                                             </span>
                                         </div>
-                                        <p th:if="${#lists.isEmpty(effectiveCategories)}" class="text-sm text-muted-foreground">
+                                        <p th:if="${#lists.isEmpty(effectiveCategories)}" class="text-sm text-muted-foreground"
+                                           th:text="#{rule.noRequestedCategories}">
                                             Aucune — sélectionnez un type ou référencez le nom d'une catégorie dans
                                             le chemin ou le nom de fichier.
                                         </p>
@@ -80,7 +82,7 @@
                             <sl:alert variant="info">
                                 <sl:icon name="info"/>
                                 <sl:alert-description>
-                                    Variables utilisables dans le chemin et le nom de fichier :
+                                    [[#{rule.availableTokensInfo}]]
                                     <div class="flex flex-wrap gap-1 mt-1">
                                         <code th:each="token : ${availableTokens}" th:text="|{${token}}|"
                                               class="font-mono text-xs text-muted-foreground bg-muted rounded-md px-2 py-0.5">{date}</code>
@@ -89,7 +91,7 @@
                             </sl:alert>
 
                             <sl:field th:field="*{path}">
-                                <sl:field-label>Chemin</sl:field-label>
+                                <sl:field-label th:text="#{rule.pathLabel}">Chemin</sl:field-label>
                                 <sl:input th:placeholder="${defaultPath}" hx:get="@{/rules/deduce-categories}"
                                           hx-trigger="keyup changed delay:300ms, change"
                                           hx-include="closest form" hx-target="#deduced-categories"
@@ -99,45 +101,45 @@
                             </sl:field>
 
                             <sl:field th:field="*{fileNameTemplate}">
-                                <sl:field-label>Nom de fichier (facultatif)</sl:field-label>
+                                <sl:field-label th:text="#{type.fileNameTemplateLabel}">Nom de fichier (facultatif)</sl:field-label>
                                 <sl:input th:placeholder="${defaultFileNameTemplate}" hx:get="@{/rules/deduce-categories}"
                                           hx-trigger="keyup changed delay:300ms, change"
                                           hx-include="closest form" hx-target="#deduced-categories"
                                           hx-swap="outerHTML"/>
-                                <sl:field-description>Remplace le modèle du type.</sl:field-description>
+                                <sl:field-description th:text="#{rule.fileNameTemplateDescription}">Remplace le modèle du type.</sl:field-description>
                                 <p id="fileNameTemplate-error" class="field-error"
                                    th:text="${#fields.hasErrors('fileNameTemplate')} ? ${#strings.listJoin(#fields.errors('fileNameTemplate'), ', ')} : ''"></p>
                             </sl:field>
 
                             <sl:field th:field="*{preferredDateLabel}">
-                                <sl:field-label>Libellé de date préféré (facultatif)</sl:field-label>
+                                <sl:field-label th:text="#{rule.preferredDateLabelLabel}">Libellé de date préféré (facultatif)</sl:field-label>
                                 <sl:input placeholder="échéance"/>
-                                <sl:field-description>
+                                <sl:field-description th:text="#{rule.preferredDateLabelDescription}">
                                     Présélectionne la date associée à ce libellé dans le document
                                     (ex. « échéance », « date de facture ») plutôt que la date par défaut.
                                 </sl:field-description>
                             </sl:field>
 
                             <sl:field orientation="horizontal">
-                                <sl:label><sl:switch th:field="*{active}"/>Actif</sl:label>
+                                <sl:label><sl:switch th:field="*{active}"/>[[#{common.activeLabel}]]</sl:label>
                             </sl:field>
                         </sl:field-group>
                     </sl:card-content>
                     <sl:card-footer border class="flex items-center gap-2">
                         <sl:button as="a" th:href="@{/rules}" variant="outline" aria-keyshortcuts="Escape">
-                            Annuler <sl:kbd aria-hidden="true">Esc</sl:kbd>
+                            [[#{common.cancel}]] <sl:kbd aria-hidden="true">Esc</sl:kbd>
                         </sl:button>
-                        <sl:button type="submit" formaction="/rules/test" variant="outline">Tester</sl:button>
+                        <sl:button type="submit" formaction="/rules/test" variant="outline" th:text="#{rule.testButton}">Tester</sl:button>
                         <sl:button type="submit" aria-keyshortcuts="Enter">
-                            Enregistrer <sl:kbd aria-hidden="true">Enter</sl:kbd>
+                            [[#{common.save}]] <sl:kbd aria-hidden="true">Enter</sl:kbd>
                         </sl:button>
                     </sl:card-footer>
                 </sl:card>
             </sl:form>
 
             <div th:if="${testResults != null}" class="mt-4">
-                <h2 class="font-semibold mb-2">Résultat du test sur l'inbox</h2>
-                <p th:if="${#lists.isEmpty(testResults)}">Aucun document de l'inbox ne correspondrait actuellement.</p>
+                <h2 class="font-semibold mb-2" th:text="#{rule.testResultsHeading}">Résultat du test sur l'inbox</h2>
+                <p th:if="${#lists.isEmpty(testResults)}" th:text="#{rule.testResultsEmpty}">Aucun document de l'inbox ne correspondrait actuellement.</p>
                 <ul th:unless="${#lists.isEmpty(testResults)}">
                     <li th:each="name : ${testResults}" th:text="${name}">facture.pdf</li>
                 </ul>
