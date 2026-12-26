@@ -1,6 +1,6 @@
 /*
  * Shadleaf (variante "standalone") ne livre que ses propres classes de composants : le layer
- * Tailwind "utilities" est vide (aucun flex/gap/p-*/text-* précompilé, Shadleaf ne les utilise pas
+ * Tailwind "utilities" est vide (aucun flex/gap/p-*, text-* précompilé, Shadleaf ne les utilise pas
  * lui-même). Ce fichier fournit, à la main, le petit sous-ensemble de classes utilitaires
  * effectivement utilisé dans nos templates — pas un portage général de Tailwind.
  */
