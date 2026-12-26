@@ -17,6 +17,14 @@ public interface UsageStore {
     /** Remet le compteur et la dernière utilisation à zéro ; garde la date de création. */
     void reset(String definitionId);
 
+    /**
+     * Inverse de {@link #recordUsed}, pour un archivage annulé (tranche 13) : baisse le compteur
+     * d'une unité, jamais sous zéro. Ne recalcule pas la dernière utilisation (hors de portée sans
+     * tout l'historique des usages, pas de cas réel qui le justifie). Sans effet si la définition
+     * n'a aucune entrée.
+     */
+    void decrement(String definitionId);
+
     /** Supprime toute trace de la définition (appelé quand la définition elle-même est supprimée). */
     void delete(String definitionId);
 

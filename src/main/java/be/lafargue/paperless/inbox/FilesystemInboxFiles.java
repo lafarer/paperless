@@ -77,6 +77,18 @@ public class FilesystemInboxFiles implements InboxFiles {
     }
 
     @Override
+    public boolean exists(Path relativePath) {
+        return Files.exists(resolveWithinRoot(relativePath));
+    }
+
+    @Override
+    public Path prepareDestination(Path relativePath) throws IOException {
+        Path resolved = resolveWithinRoot(relativePath);
+        Files.createDirectories(resolved.getParent());
+        return resolved;
+    }
+
+    @Override
     public void moveTo(Path relativePath, Path destination) throws IOException {
         Path source = resolveWithinRoot(relativePath);
         try {

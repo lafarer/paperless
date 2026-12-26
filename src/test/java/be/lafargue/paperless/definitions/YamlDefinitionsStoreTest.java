@@ -43,6 +43,10 @@ class YamlDefinitionsStoreTest {
         }
 
         @Override
+        public void decrement(String definitionId) {
+        }
+
+        @Override
         public void delete(String definitionId) {
             entries.remove(definitionId);
         }

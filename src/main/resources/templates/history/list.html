@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Paperless — Historique</title>
+    <th:block th:replace="~{fragments/shell :: head}"></th:block>
+</head>
+<body>
+<sl:skip-link/>
+<sl:sidebar-provider>
+    <th:block th:replace="~{fragments/shell :: sidebar}"></th:block>
+    <sl:sidebar-inset>
+        <sl:site-header>
+            <sl:sidebar-trigger/>
+            <h1 class="text-base font-semibold">Historique</h1>
+        </sl:site-header>
+        <main class="p-6">
+            <sl:alert variant="destructive" class="mb-4" th:if="${cancelError != null}">
+                <sl:icon name="triangle-alert"/>
+                <sl:alert-description th:text="${cancelError}">Erreur</sl:alert-description>
+            </sl:alert>
+
+            <sl:table id="history-table" sticky-first-column>
+                <thead>
+                <tr>
+                    <th>Origine</th>
+                    <th>Destination</th>
+                    <th>Date</th>
+                    <th>Statut</th>
+                    <th><span class="sl-sr-only">Actions</span></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="entry : ${entries}">
+                    <td class="font-mono text-xs" th:text="${entry.originPath}">inbox/facture.pdf</td>
+                    <td class="font-mono text-xs" th:text="${entry.archivePath}">archive/facture.pdf</td>
+                    <td class="text-xs text-muted-foreground"
+                        th:text="${#temporals.format(entry.archivedAt, 'dd/MM/yyyy')}">01/01/2026
+                    </td>
+                    <td>
+                        <sl:badge th:if="${entry.cancelled}" variant="secondary">Annulé</sl:badge>
+                        <sl:badge th:unless="${entry.cancelled}" variant="default">Archivé</sl:badge>
+                    </td>
+                    <td data-align="end">
+                        <th:block th:unless="${entry.cancelled}">
+                            <form th:id="|history-${entry.id}-cancel|" method="post"
+                                  th:action="@{/history/{id}/cancel(id=${entry.id})}"></form>
+                            <sl:button variant="outline" size="sm"
+                                       th:attr="commandfor=|cancel-${entry.id}|" command="show-modal">
+                                Annuler
+                            </sl:button>
+                            <sl:alert-dialog th:id="|cancel-${entry.id}|" size="sm">
+                                <sl:alert-dialog-header>
+                                    <sl:alert-dialog-title>Annuler cet archivage ?</sl:alert-dialog-title>
+                                    <sl:alert-dialog-description>
+                                        Le fichier redevient à analyser dans l'inbox, à son emplacement
+                                        d'origine.
+                                    </sl:alert-dialog-description>
+                                </sl:alert-dialog-header>
+                                <sl:alert-dialog-footer>
+                                    <sl:alert-dialog-cancel/>
+                                    <sl:button type="submit" th:attr="form=|history-${entry.id}-cancel|">
+                                        Annuler l'archivage
+                                    </sl:button>
+                                </sl:alert-dialog-footer>
+                            </sl:alert-dialog>
+                        </th:block>
+                    </td>
+                </tr>
+                <sl:table-empty colspan="5" th:if="${#lists.isEmpty(entries)}"/>
+                </tbody>
+            </sl:table>
+        </main>
+    </sl:sidebar-inset>
+</sl:sidebar-provider>
+</body>
+</html>

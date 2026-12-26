@@ -57,4 +57,31 @@ class FilesystemArchiveFilesTest {
         assertThatThrownBy(() -> files.prepareDestination(Path.of("../escaped.pdf")))
                 .isInstanceOf(PathEscapesArchiveException.class);
     }
+
+    @Test
+    void openStreamReturnsExactContent(@TempDir Path tempDir) throws IOException {
+        Files.createDirectories(tempDir.resolve("divers/a-classer"));
+        Files.writeString(tempDir.resolve("divers/a-classer/facture.pdf"), "contenu-fictif", StandardCharsets.UTF_8);
+        FilesystemArchiveFiles files = new FilesystemArchiveFiles(tempDir);
+
+        try (var in = files.openStream(Path.of("divers/a-classer/facture.pdf"))) {
+            assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("contenu-fictif");
+        }
+    }
+
+    @Test
+    void moveToSendsFileOutOfTheArchiveAndCleansUpEmptyFolders(@TempDir Path tempDir) throws IOException {
+        Path archiveRoot = tempDir.resolve("archive");
+        Files.createDirectories(archiveRoot.resolve("divers/a-classer"));
+        Files.writeString(archiveRoot.resolve("divers/a-classer/facture.pdf"), "contenu-fictif", StandardCharsets.UTF_8);
+        Path destination = tempDir.resolve("inbox/facture.pdf");
+        Files.createDirectories(destination.getParent());
+        FilesystemArchiveFiles files = new FilesystemArchiveFiles(archiveRoot);
+
+        files.moveTo(Path.of("divers/a-classer/facture.pdf"), destination);
+
+        assertThat(archiveRoot.resolve("divers/a-classer/facture.pdf")).doesNotExist();
+        assertThat(archiveRoot.resolve("divers/a-classer")).doesNotExist();
+        assertThat(Files.readString(destination)).isEqualTo("contenu-fictif");
+    }
 }

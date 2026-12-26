@@ -23,4 +23,9 @@ public class StorageConfiguration {
     ValidatedCountStore validatedCountStore(PaperlessProperties properties) throws IOException {
         return new JsonValidatedCountStore(properties.dataPath().resolve("validated-count.json"));
     }
+
+    @Bean
+    ArchivingHistoryStore archivingHistoryStore(PaperlessProperties properties) throws IOException {
+        return new JsonlArchivingHistoryStore(properties.dataPath().resolve("historique.jsonl"));
+    }
 }

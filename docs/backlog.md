@@ -239,7 +239,7 @@ Réfs : analyse §4.3 (validation statique) · architecture §4.5, D12.
   chargée telle quelle, et le problème est signalé à l'ouverture de cette définition précise et
   dans sa liste, pas comme une erreur de fichier globale.
 
-## 13. Historique des archivages et son annulation — statut : à faire
+## 13. Historique des archivages et son annulation — statut : fait
 
 Réfs : analyse §6.4 · architecture §6.5, D11.
 
@@ -253,6 +253,20 @@ Réfs : analyse §6.4 · architecture §6.5, D11.
   place est reprise entre-temps), l'entrée est marquée annulée, les statistiques d'utilisation
   concernées sont décrémentées, et le document redevient à analyser (pas de limite dans le
   temps).
+
+**Écarts actés avec l'utilisateur :**
+- Pas de limite de rétention dans le temps (quelques milliers d'entrées sont acceptables) : option
+  envisagée puis écartée en cours de discussion, les critères ci-dessus sont restés inchangés.
+- `ArchivingEntry` porte un champ supplémentaire non cité ci-dessus, `recordedUsageIds` (les
+  identifiants exacts passés à `UsageStore.recordUsed` au moment de l'archivage) : nécessaire pour
+  décrémenter précisément « les statistiques d'utilisation concernées » à l'annulation, sans
+  dépendre de définitions qui ont pu changer ou disparaître entre-temps.
+- `UsageStore.decrement` (nouvelle méthode, inverse de `recordUsed`) baisse le compteur d'une unité
+  sans recalculer `lastUsedAt` : recalculer la vraie dernière utilisation après décrément
+  demanderait tout l'historique des usages, hors de portée sans cas réel qui le justifie.
+- `historique.jsonl` est un journal d'évènements : une annulation ajoute une nouvelle ligne pour le
+  même identifiant plutôt que de réécrire la ligne d'origine (seule façon de respecter D11 tout en
+  permettant qu'une entrée passe à « annulée »).
 
 ## 14. Cohérence des règles (lint) — statut : à faire
 

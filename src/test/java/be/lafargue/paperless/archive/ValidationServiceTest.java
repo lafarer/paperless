@@ -5,6 +5,7 @@ import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Rule;
+import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.detection.TagChoice;
 import be.lafargue.paperless.core.document.DocumentFormat;
@@ -18,14 +19,19 @@ import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxFiles;
 import be.lafargue.paperless.storage.AnalysisStatus;
 import be.lafargue.paperless.storage.AnalysisStore;
+import be.lafargue.paperless.storage.ArchivingEntry;
+import be.lafargue.paperless.storage.ArchivingHistoryStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
 import be.lafargue.paperless.storage.UsageStore;
 import be.lafargue.paperless.storage.UserChoices;
 import be.lafargue.paperless.storage.ValidatedCountStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,8 +55,9 @@ class ValidationServiceTest {
     private final DefinitionsStore definitionsStore = mock(DefinitionsStore.class);
     private final UsageStore usageStore = mock(UsageStore.class);
     private final ValidatedCountStore validatedCountStore = mock(ValidatedCountStore.class);
+    private final ArchivingHistoryStore historyStore = mock(ArchivingHistoryStore.class);
     private final ValidationService service = new ValidationService(inboxFiles, archiveFiles, analysisStore,
-            definitionsStore, usageStore, validatedCountStore);
+            definitionsStore, usageStore, validatedCountStore, historyStore);
 
     @BeforeEach
     void noDefinitionsByDefault() {
@@ -280,6 +287,113 @@ class ValidationServiceTest {
         service.validate(document);
 
         verify(validatedCountStore).increment();
+    }
+
+    @Test
+    void validateRecordsAnArchivingEntryWithTheRecordedUsageIds() throws IOException {
+        InboxDocument document = supported("scan001.pdf", "hash-a");
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, true);
+        Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
+        Tag kiaEv6 = new Tag("kia-ev6", "Kia EV6", null, "vehicule", new KeywordMatch(List.of("kia ev6"), MatchMode.ANY), true);
+        Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
+                "vehicules/{vehicule}", "Acme_{type}", null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture), List.of(vehicule), List.of(kiaEv6), List.of(rule)));
+        UserChoices choices = UserChoices.empty().withChosenTypeId("facture")
+                .withTagChoice("vehicule", TagChoice.ofTag("kia-ev6"))
+                .withChosenDate(LocalDate.of(2023, 4, 17), null);
+        when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture", choices)));
+        Path destination = Path.of("/archive/vehicules/kia-ev6/acme_facture.pdf");
+        when(archiveFiles.prepareDestination(Path.of("vehicules/kia-ev6/acme_facture.pdf"))).thenReturn(destination);
+
+        service.validate(document);
+
+        ArgumentCaptor<ArchivingEntry> captor = ArgumentCaptor.forClass(ArchivingEntry.class);
+        verify(historyStore).record(captor.capture());
+        ArchivingEntry entry = captor.getValue();
+        assertThat(entry.originPath()).isEqualTo("scan001.pdf");
+        assertThat(entry.archivePath()).isEqualTo("vehicules/kia-ev6/acme_facture.pdf");
+        assertThat(entry.contentHash()).isEqualTo("hash-a");
+        assertThat(entry.archivedAt()).isEqualTo(LocalDate.now());
+        assertThat(entry.cancelled()).isFalse();
+        assertThat(entry.recordedUsageIds()).containsExactly("facture", "r-facture", "vehicule", "kia-ev6");
+    }
+
+    @Test
+    void cancelMovesFileBackToInboxAndDecrementsUsage() throws IOException {
+        String hash = be.lafargue.paperless.inbox.Sha256
+                .of(new ByteArrayInputStream("contenu".getBytes(StandardCharsets.UTF_8)));
+        ArchivingEntry entry = new ArchivingEntry("entry-1", "facture.pdf", "divers/a-classer/facture.pdf",
+                hash, LocalDate.now(), false, List.of("facture", "r-facture"));
+        when(historyStore.find("entry-1")).thenReturn(Optional.of(entry));
+        when(archiveFiles.exists(Path.of("divers/a-classer/facture.pdf"))).thenReturn(true);
+        when(archiveFiles.openStream(Path.of("divers/a-classer/facture.pdf")))
+                .thenReturn(new ByteArrayInputStream("contenu".getBytes(StandardCharsets.UTF_8)));
+        Path destination = Path.of("/inbox/facture.pdf");
+        when(inboxFiles.prepareDestination(Path.of("facture.pdf"))).thenReturn(destination);
+
+        ValidationService.CancellationResult result = service.cancel("entry-1");
+
+        assertThat(result).isEqualTo(ValidationService.CancellationResult.CANCELLED);
+        verify(archiveFiles).moveTo(Path.of("divers/a-classer/facture.pdf"), destination);
+        verify(historyStore).markCancelled("entry-1");
+        verify(usageStore).decrement("facture");
+        verify(usageStore).decrement("r-facture");
+    }
+
+    @Test
+    void cancelOfAnUnknownEntryIsRefused() throws IOException {
+        when(historyStore.find("unknown")).thenReturn(Optional.empty());
+
+        ValidationService.CancellationResult result = service.cancel("unknown");
+
+        assertThat(result).isEqualTo(ValidationService.CancellationResult.NOT_FOUND);
+        verify(archiveFiles, never()).moveTo(any(), any());
+        verify(historyStore, never()).markCancelled(any());
+    }
+
+    @Test
+    void cancelOfAnAlreadyCancelledEntryIsRefused() throws IOException {
+        ArchivingEntry entry = new ArchivingEntry("entry-1", "facture.pdf", "divers/a-classer/facture.pdf",
+                "hash-a", LocalDate.now(), true, List.of());
+        when(historyStore.find("entry-1")).thenReturn(Optional.of(entry));
+
+        ValidationService.CancellationResult result = service.cancel("entry-1");
+
+        assertThat(result).isEqualTo(ValidationService.CancellationResult.ALREADY_CANCELLED);
+        verify(archiveFiles, never()).moveTo(any(), any());
+        verify(historyStore, never()).markCancelled(any());
+    }
+
+    @Test
+    void cancelIsRefusedWhenTheArchivedFileIsMissing() throws IOException {
+        ArchivingEntry entry = new ArchivingEntry("entry-1", "facture.pdf", "divers/a-classer/facture.pdf",
+                "hash-a", LocalDate.now(), false, List.of());
+        when(historyStore.find("entry-1")).thenReturn(Optional.of(entry));
+        when(archiveFiles.exists(Path.of("divers/a-classer/facture.pdf"))).thenReturn(false);
+
+        ValidationService.CancellationResult result = service.cancel("entry-1");
+
+        assertThat(result).isEqualTo(ValidationService.CancellationResult.FILE_MISSING);
+        verify(archiveFiles, never()).moveTo(any(), any());
+        verify(historyStore, never()).markCancelled(any());
+    }
+
+    @Test
+    void cancelIsRefusedWhenTheArchivedFileHashChanged() throws IOException {
+        ArchivingEntry entry = new ArchivingEntry("entry-1", "facture.pdf", "divers/a-classer/facture.pdf",
+                "hash-a", LocalDate.now(), false, List.of());
+        when(historyStore.find("entry-1")).thenReturn(Optional.of(entry));
+        when(archiveFiles.exists(Path.of("divers/a-classer/facture.pdf"))).thenReturn(true);
+        when(archiveFiles.openStream(Path.of("divers/a-classer/facture.pdf")))
+                .thenReturn(new ByteArrayInputStream("contenu-modifie".getBytes(StandardCharsets.UTF_8)));
+
+        ValidationService.CancellationResult result = service.cancel("entry-1");
+
+        assertThat(result).isEqualTo(ValidationService.CancellationResult.HASH_CHANGED);
+        verify(archiveFiles, never()).moveTo(any(), any());
+        verify(historyStore, never()).markCancelled(any());
     }
 
     private static StoredAnalysis extractedAnalysis(String hash, String word, UserChoices choices) {

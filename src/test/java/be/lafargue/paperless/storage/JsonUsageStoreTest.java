@@ -91,6 +91,48 @@ class JsonUsageStoreTest {
     }
 
     @Test
+    void decrementLowersTheCounterByOne(@TempDir Path tempDir) throws IOException {
+        JsonUsageStore store = new JsonUsageStore(tempDir.resolve("usage.json"));
+        store.recordUsed("facture");
+        store.recordUsed("facture");
+
+        store.decrement("facture");
+
+        assertThat(store.find("facture").orElseThrow().usageCount()).isEqualTo(1);
+    }
+
+    @Test
+    void decrementNeverGoesBelowZero(@TempDir Path tempDir) throws IOException {
+        JsonUsageStore store = new JsonUsageStore(tempDir.resolve("usage.json"));
+        store.recordUsed("facture");
+
+        store.decrement("facture");
+        store.decrement("facture");
+
+        assertThat(store.find("facture").orElseThrow().usageCount()).isZero();
+    }
+
+    @Test
+    void decrementDoesNotTouchLastUsedAt(@TempDir Path tempDir) throws IOException {
+        JsonUsageStore store = new JsonUsageStore(tempDir.resolve("usage.json"));
+        store.recordUsed("facture");
+        LocalDate lastUsedAt = store.find("facture").orElseThrow().lastUsedAt();
+
+        store.decrement("facture");
+
+        assertThat(store.find("facture").orElseThrow().lastUsedAt()).isEqualTo(lastUsedAt);
+    }
+
+    @Test
+    void decrementOfAnUnknownDefinitionIsANoop(@TempDir Path tempDir) throws IOException {
+        JsonUsageStore store = new JsonUsageStore(tempDir.resolve("usage.json"));
+
+        store.decrement("inconnu");
+
+        assertThat(store.find("inconnu")).isEmpty();
+    }
+
+    @Test
     void sortByLastUsedPutsNeverUsedLast(@TempDir Path tempDir) throws IOException {
         JsonUsageStore store = new JsonUsageStore(tempDir.resolve("usage.json"));
         store.recordUsed("used");

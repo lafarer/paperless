@@ -14,4 +14,9 @@ public interface InboxFiles {
     void delete(Path relativePath) throws IOException;
 
     void moveTo(Path relativePath, Path destination) throws IOException;
+
+    boolean exists(Path relativePath);
+
+    /** Crée les dossiers parents si besoin et renvoie le chemin absolu résolu (annulation d'un archivage, tranche 13). */
+    Path prepareDestination(Path relativePath) throws IOException;
 }

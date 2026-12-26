@@ -62,6 +62,17 @@ public class JsonUsageStore implements UsageStore {
     }
 
     @Override
+    public synchronized void decrement(String definitionId) {
+        UsageStats existing = cache.get(definitionId);
+        if (existing == null) {
+            return;
+        }
+        int usageCount = Math.max(0, existing.usageCount() - 1);
+        cache.put(definitionId, new UsageStats(definitionId, existing.createdAt(), existing.lastUsedAt(), usageCount));
+        persist();
+    }
+
+    @Override
     public synchronized void delete(String definitionId) {
         if (cache.remove(definitionId) != null) {
             persist();

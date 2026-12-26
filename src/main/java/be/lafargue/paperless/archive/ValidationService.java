@@ -23,15 +23,20 @@ import be.lafargue.paperless.core.text.Word;
 import be.lafargue.paperless.definitions.DefinitionsStore;
 import be.lafargue.paperless.inbox.InboxDocument;
 import be.lafargue.paperless.inbox.InboxFiles;
+import be.lafargue.paperless.inbox.Sha256;
 import be.lafargue.paperless.storage.AnalysisStore;
+import be.lafargue.paperless.storage.ArchivingEntry;
+import be.lafargue.paperless.storage.ArchivingHistoryStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
 import be.lafargue.paperless.storage.UsageStore;
 import be.lafargue.paperless.storage.ValidatedCountStore;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -39,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
@@ -56,17 +62,24 @@ public class ValidationService {
     private final DefinitionsStore definitionsStore;
     private final UsageStore usageStore;
     private final ValidatedCountStore validatedCountStore;
+    private final ArchivingHistoryStore historyStore;
     private final ReentrantLock archivingLock = new ReentrantLock();
 
     public ValidationService(InboxFiles inboxFiles, ArchiveFiles archiveFiles, AnalysisStore analysisStore,
                               DefinitionsStore definitionsStore, UsageStore usageStore,
-                              ValidatedCountStore validatedCountStore) {
+                              ValidatedCountStore validatedCountStore, ArchivingHistoryStore historyStore) {
         this.inboxFiles = inboxFiles;
         this.archiveFiles = archiveFiles;
         this.analysisStore = analysisStore;
         this.definitionsStore = definitionsStore;
         this.usageStore = usageStore;
         this.validatedCountStore = validatedCountStore;
+        this.historyStore = historyStore;
+    }
+
+    /** Résultat de {@link #cancel(String)} (architecture §6.5). */
+    public enum CancellationResult {
+        CANCELLED, NOT_FOUND, ALREADY_CANCELLED, FILE_MISSING, HASH_CHANGED
     }
 
     /**
@@ -113,28 +126,85 @@ public class ValidationService {
             Path destination = archiveFiles.prepareDestination(resolution.relativePath());
             inboxFiles.moveTo(document.relativePath(), destination);
             analysisStore.delete(document.contentHash());
-            recordUsage(resolution);
+            List<String> recordedUsageIds = recordUsage(resolution);
             validatedCountStore.increment();
+            historyStore.record(new ArchivingEntry(UUID.randomUUID().toString(),
+                    document.relativePath().toString(), resolution.relativePath().toString(),
+                    document.contentHash(), LocalDate.now(), false, recordedUsageIds));
         } finally {
             archivingLock.unlock();
         }
     }
 
-    private void recordUsage(Resolution resolution) {
+    /**
+     * Annulation d'un archivage (analyse §6.4, architecture §6.5), sous le même verrou que
+     * {@link #validate}. Refusée si le fichier archivé n'est plus présent ou si son empreinte a
+     * changé depuis (document modifié ou remplacé en dehors de l'application).
+     */
+    public CancellationResult cancel(String entryId) throws IOException {
+        archivingLock.lock();
+        try {
+            Optional<ArchivingEntry> maybeEntry = historyStore.find(entryId);
+            if (maybeEntry.isEmpty()) {
+                return CancellationResult.NOT_FOUND;
+            }
+            ArchivingEntry entry = maybeEntry.get();
+            if (entry.cancelled()) {
+                return CancellationResult.ALREADY_CANCELLED;
+            }
+            Path archiveRelativePath = Path.of(entry.archivePath());
+            if (!archiveFiles.exists(archiveRelativePath)) {
+                return CancellationResult.FILE_MISSING;
+            }
+            String currentHash;
+            try (InputStream in = archiveFiles.openStream(archiveRelativePath)) {
+                currentHash = Sha256.of(in);
+            }
+            if (!currentHash.equals(entry.contentHash())) {
+                return CancellationResult.HASH_CHANGED;
+            }
+
+            Path originRelativePath = Path.of(entry.originPath());
+            Path directory = originRelativePath.getParent() == null ? Path.of("") : originRelativePath.getParent();
+            String fileName = originRelativePath.getFileName().toString();
+            int dot = fileName.lastIndexOf('.');
+            String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+            String extension = dot > 0 ? fileName.substring(dot + 1) : "";
+            String uniqueName = ArchiveNaming.uniqueFileName(stem, extension,
+                    candidate -> inboxFiles.exists(directory.resolve(candidate)));
+            Path restoredRelativePath = directory.resolve(uniqueName);
+
+            Path destination = inboxFiles.prepareDestination(restoredRelativePath);
+            archiveFiles.moveTo(archiveRelativePath, destination);
+            historyStore.markCancelled(entryId);
+            entry.recordedUsageIds().forEach(usageStore::decrement);
+            return CancellationResult.CANCELLED;
+        } finally {
+            archivingLock.unlock();
+        }
+    }
+
+    private List<String> recordUsage(Resolution resolution) {
+        List<String> recordedIds = new ArrayList<>();
         if (resolution.effectiveTypeId() != null) {
             usageStore.recordUsed(resolution.effectiveTypeId());
+            recordedIds.add(resolution.effectiveTypeId());
         }
         if (resolution.effectiveRuleId() != null) {
             usageStore.recordUsed(resolution.effectiveRuleId());
+            recordedIds.add(resolution.effectiveRuleId());
         }
         resolution.effectiveTagChoices().forEach((categoryId, choice) -> {
             if (choice.isPresent()) {
                 usageStore.recordUsed(categoryId);
+                recordedIds.add(categoryId);
             }
             if (choice.tagId() != null) {
                 usageStore.recordUsed(choice.tagId());
+                recordedIds.add(choice.tagId());
             }
         });
+        return recordedIds;
     }
 
     private record Resolution(boolean ready, String effectiveTypeId, String effectiveRuleId, int ruleCandidateCount,

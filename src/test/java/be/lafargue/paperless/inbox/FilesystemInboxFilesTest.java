@@ -165,6 +165,31 @@ class FilesystemInboxFilesTest {
         assertThat(Files.readString(sentinel)).isEqualTo("ne-pas-toucher");
     }
 
+    @Test
+    void existsReturnsFalseForAbsentFile(@TempDir Path tempDir) throws IOException {
+        FilesystemInboxFiles files = new FilesystemInboxFiles(tempDir, ignoreMatcher);
+
+        assertThat(files.exists(Path.of("facture.pdf"))).isFalse();
+    }
+
+    @Test
+    void existsReturnsTrueForRealFile(@TempDir Path tempDir) throws IOException {
+        write(tempDir.resolve("facture.pdf"), "a");
+        FilesystemInboxFiles files = new FilesystemInboxFiles(tempDir, ignoreMatcher);
+
+        assertThat(files.exists(Path.of("facture.pdf"))).isTrue();
+    }
+
+    @Test
+    void prepareDestinationCreatesParentDirectories(@TempDir Path tempDir) throws IOException {
+        FilesystemInboxFiles files = new FilesystemInboxFiles(tempDir, ignoreMatcher);
+
+        Path destination = files.prepareDestination(Path.of("travail/fiche-de-paie.pdf"));
+
+        assertThat(tempDir.resolve("travail")).isDirectory();
+        assertThat(destination).isEqualTo(tempDir.toAbsolutePath().normalize().resolve("travail/fiche-de-paie.pdf"));
+    }
+
     private void write(Path file, String content) throws IOException {
         Files.createDirectories(file.getParent());
         Files.writeString(file, content, StandardCharsets.UTF_8);
