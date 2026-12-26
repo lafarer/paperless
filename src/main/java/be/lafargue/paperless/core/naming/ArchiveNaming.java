@@ -47,10 +47,10 @@ public final class ArchiveNaming {
      * sinon celui du type effectivement retenu, sinon le modèle par défaut global.
      */
     public static String resolveFileNameTemplate(String ruleTemplate, String typeTemplate) {
-        if (ruleTemplate != null) {
+        if (ruleTemplate != null && !ruleTemplate.isBlank()) {
             return ruleTemplate;
         }
-        if (typeTemplate != null) {
+        if (typeTemplate != null && !typeTemplate.isBlank()) {
             return typeTemplate;
         }
         return DEFAULT_NAME_TEMPLATE;
@@ -77,9 +77,18 @@ public final class ArchiveNaming {
                 .toList();
     }
 
-    /** Retire les {@code /} de début et de fin d'un chemin ou d'un nom de fichier saisi. */
+    /**
+     * Retire les {@code /} de début et de fin d'un chemin ou d'un nom de fichier saisi, et
+     * ramène une valeur vide à {@code null} (un champ facultatif laissé vide doit être absent,
+     * pas une chaîne vide qui primerait à tort sur le niveau suivant — voir
+     * {@link #resolveFileNameTemplate}).
+     */
     public static String stripSlashes(String value) {
-        return value == null ? null : value.replaceAll("^/+|/+$", "");
+        if (value == null) {
+            return null;
+        }
+        String stripped = value.replaceAll("^/+|/+$", "");
+        return stripped.isBlank() ? null : stripped;
     }
 
     public static String uniqueFileName(String baseName, String extension, Predicate<String> fileNameExists) {

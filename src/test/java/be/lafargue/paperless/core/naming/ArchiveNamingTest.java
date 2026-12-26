@@ -78,6 +78,16 @@ class ArchiveNamingTest {
     }
 
     @Test
+    void resolveFileNameTemplateTreatsABlankRuleTemplateAsAbsent() {
+        assertThat(ArchiveNaming.resolveFileNameTemplate("", "Scan_{type}")).isEqualTo("Scan_{type}");
+    }
+
+    @Test
+    void resolveFileNameTemplateTreatsABlankTypeTemplateAsAbsent() {
+        assertThat(ArchiveNaming.resolveFileNameTemplate(null, "  ")).isEqualTo(ArchiveNaming.DEFAULT_NAME_TEMPLATE);
+    }
+
+    @Test
     void resolveFileNameTemplateFallsBackToTheGlobalDefault() {
         assertThat(ArchiveNaming.resolveFileNameTemplate(null, null)).isEqualTo(ArchiveNaming.DEFAULT_NAME_TEMPLATE);
     }
