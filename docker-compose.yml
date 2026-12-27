@@ -1,0 +1,23 @@
+services:
+  paperless:
+    image: ghcr.io/lafarer/paperless:latest
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_ADDRESS: 0.0.0.0
+      PAPERLESS_INBOX: /inbox
+      PAPERLESS_ARCHIVE: /archive
+      PAPERLESS_DATA: /data
+    volumes:
+      - ${PAPERLESS_INBOX_PATH:-./inbox}:/inbox
+      - ${PAPERLESS_ARCHIVE_PATH:-./archive}:/archive
+      - ${PAPERLESS_DATA_PATH:-./data}:/data
+    restart: unless-stopped
+    # Pas de port publié (architecture.md 10) - seul Traefik, sur le même réseau Docker,
+    # doit pouvoir joindre le service. Exemple de labels, à adapter à l'infra réelle :
+    # labels:
+    #   - "traefik.enable=true"
+    #   - "traefik.http.routers.paperless.rule=Host(`paperless.home.<domaine>`)"
+    #   - "traefik.http.routers.paperless.tls=true"
+    #   - "traefik.http.routers.paperless.middlewares=paperless-auth@docker"
+    #   - "traefik.http.middlewares.paperless-auth.basicauth.users=eric:$$apr1$$xxxxxxxx$$yyyyyyyyyyyyyyyyyyyyyy"
+    #   - "traefik.http.services.paperless.loadbalancer.server.port=8000"

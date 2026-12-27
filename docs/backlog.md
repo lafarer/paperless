@@ -354,7 +354,7 @@ propre `typeIds()` (seulement dans `ruleIds()`, pour l'escalade déjà voulue c�
 `TypesController` aurait affiché à tort ce constat sur l'icône du type demandeur, alors que c'est la
 catégorie qui est cassée, pas lui.
 
-## 15. Déploiement Docker derrière Traefik — statut : à faire
+## 15. Déploiement Docker derrière Traefik — statut : fait
 
 Réfs : analyse §10 · architecture §10.1, §10.2.
 
@@ -367,6 +367,11 @@ Réfs : analyse §10 · architecture §10.1, §10.2.
   répond, avec un message clair sinon.
 - CI GitHub Actions : image `amd64` construite et publiée sur GHCR à chaque push sur `main`
   (`:latest`), variante `arm64` sur déclenchement manuel.
+
+**Extension demandée après coup :** un troisième workflow CI (`release.yml`), hors critères
+ci-dessus (installeurs natifs, pas Docker) : sur tag `v*` ou déclenchement manuel, construit
+`.dmg`/`.msi` via la tâche Gradle `jpackage` (déjà présente, voir architecture §10.1) sur
+macOS/Windows, et publie une GitHub Release avec les deux artefacts.
 
 ## 16. Sélecteur de langue (fr/nl/en), mémorisé — statut : fait
 
