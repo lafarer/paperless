@@ -34,7 +34,7 @@ class RequestedCategoriesTest {
     }
 
     private static Type type(String id, String... requestedCategoryIds) {
-        return new Type(id, id, null, null, List.of(requestedCategoryIds), null, true);
+        return new Type(id, id, null, null, List.of(requestedCategoryIds), null, List.of(), true);
     }
 
     private static Rule rule(List<String> typeIds, List<String> additionalCategoryIds) {

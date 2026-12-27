@@ -307,7 +307,43 @@ public class InboxController {
     public HighlightsResponse highlights(@PathVariable String documentId) {
         InboxDocument document = findOrThrow(documentId);
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
-        return computeHighlights(analysis);
+        return computeHighlights(analysis, preferredDateLabelsFor(analysis));
+    }
+
+    /**
+     * Résolution règle-ou-type du libellé de date préféré (voir {@link #populateTypeAndRuleSections}),
+     * dupliquée ici volontairement : cet endpoint JSON reste indépendant, pas de contexte de modèle
+     * partagé avec le rendu de la page à réutiliser.
+     */
+    private List<String> preferredDateLabelsFor(StoredAnalysis analysis) {
+        List<String> words = analysis.extractedText().words().stream().map(Word::normalized).toList();
+        List<Type> allTypes = definitionsStore.current().types();
+        List<Type> activeTypes = allTypes.stream().filter(Type::active).toList();
+        String effectiveTypeId = TypeResolution.effectiveTypeId(words, activeTypes, analysis.chosenTypeId());
+        Optional<Type> effectiveType = allTypes.stream().filter(type -> type.id().equals(effectiveTypeId)).findFirst();
+
+        List<Category> activeCategories = definitionsStore.current().categories().stream()
+                .filter(Category::active).toList();
+        List<Tag> activeTags = definitionsStore.current().tags().stream().filter(Tag::active).toList();
+        Set<String> categoryIdsWithResolvedValue = TagDetector.detectByCategory(words, activeCategories, activeTags)
+                .stream()
+                .filter(proposition -> TagResolution
+                        .effectiveChoice(proposition, analysis.tagChoice(proposition.category().id())).isPresent())
+                .map(proposition -> proposition.category().id())
+                .collect(Collectors.toSet());
+
+        List<Rule> allRules = definitionsStore.current().rules();
+        List<Rule> activeRules = allRules.stream().filter(Rule::active).toList();
+        RuleProposition ruleProposition = RuleDetector.detect(effectiveTypeId, activeRules, allTypes,
+                categoryIdsWithResolvedValue);
+        String effectiveRuleId = RuleResolution.effectiveRuleId(ruleProposition, analysis.chosenRuleId(),
+                analysis.chosenRuleIsFreeChoice(), analysis.noRuleChosen(), allRules);
+        Optional<Rule> effectiveRule = effectiveRuleId == null ? Optional.empty()
+                : allRules.stream().filter(rule -> rule.id().equals(effectiveRuleId)).findFirst();
+
+        return DateDetector.resolvePreferredDateLabels(
+                effectiveRule.map(Rule::preferredDateLabels).orElse(List.of()),
+                effectiveType.map(Type::preferredDateLabels).orElse(List.of()));
     }
 
     @DeleteMapping("/{documentId}")
@@ -400,6 +436,7 @@ public class InboxController {
         model.addAttribute("chosenTypeId", effectiveTypeId);
 
         List<Type> allTypes = definitionsStore.current().types();
+        Optional<Type> effectiveType = allTypes.stream().filter(type -> type.id().equals(effectiveTypeId)).findFirst();
 
         List<Category> activeCategories = definitionsStore.current().categories().stream()
                 .filter(Category::active).toList();
@@ -441,8 +478,11 @@ public class InboxController {
         Optional<Rule> effectiveRule = effectiveRuleId == null ? Optional.empty()
                 : allRules.stream().filter(rule -> rule.id().equals(effectiveRuleId)).findFirst();
 
-        DateProposition dateProposition = DateDetector.detect(analysis.extractedText(),
-                effectiveRule.map(Rule::preferredDateLabel).orElse(null), LocalDate.now());
+        List<String> preferredDateLabels = DateDetector.resolvePreferredDateLabels(
+                effectiveRule.map(Rule::preferredDateLabels).orElse(List.of()),
+                effectiveType.map(Type::preferredDateLabels).orElse(List.of()));
+        DateProposition dateProposition = DateDetector.detect(analysis.extractedText(), preferredDateLabels,
+                LocalDate.now());
         DateCandidate effectiveDate = DateResolution.effectiveDate(dateProposition, analysis.chosenDate(),
                 analysis.chosenDateLabel());
         List<DateOptionView> dateCandidateOptions = dateProposition.candidates().stream()
@@ -462,7 +502,7 @@ public class InboxController {
         model.addAttribute("otherRules", allRules.stream().filter(rule -> !candidateRuleIds.contains(rule.id())).toList());
         model.addAttribute("chosenRuleId", effectiveRuleId);
 
-        HighlightsResponse highlights = computeHighlights(analysis);
+        HighlightsResponse highlights = computeHighlights(analysis, preferredDateLabels);
         model.addAttribute("highlightRects", highlights.rects());
         model.addAttribute("highlightedColorKeys",
                 highlights.legend().stream().map(LegendEntryView::colorKey).collect(Collectors.toSet()));
@@ -503,11 +543,13 @@ public class InboxController {
     /**
      * Surlignage (tranche 9) : mots-clés du type retenu, valeurs du tag retenu par catégorie
      * (couleur de la catégorie), toutes les dates candidates (une par mot de leur empan, pas de
-     * rectangle fusionné — voir {@link DateHighlight}). Ne dépend pas de la règle retenue (la
-     * présélection de date, qui elle en dépend, n'est pas utilisée ici) : indépendant et plus
-     * simple à recalculer seul pour l'endpoint JSON (iframe pdf.js).
+     * rectangle fusionné — voir {@link DateHighlight}). {@code preferredDateLabels} doit être le
+     * même que celui passé à {@link DateDetector#detect} pour {@code dateCandidateOptions}
+     * ({@link #populateTypeAndRuleSections}) : sinon la valeur de clic d'un mot surligné (bâtie
+     * ici à partir du libellé éventuellement substitué par {@link DateDetector#preselect}) ne
+     * correspondrait plus à aucune option du sélecteur, et le clic ne sélectionnerait plus rien.
      */
-    private HighlightsResponse computeHighlights(StoredAnalysis analysis) {
+    private HighlightsResponse computeHighlights(StoredAnalysis analysis, List<String> preferredDateLabels) {
         ExtractedText extractedText = analysis.extractedText();
         List<String> words = extractedText.words().stream().map(Word::normalized).toList();
         List<Type> activeTypes = definitionsStore.current().types().stream().filter(Type::active).toList();
@@ -547,7 +589,7 @@ public class InboxController {
                     });
         }
 
-        List<DateHighlight> dateHighlights = DateDetector.detect(extractedText, null, LocalDate.now()).highlights();
+        List<DateHighlight> dateHighlights = DateDetector.detect(extractedText, preferredDateLabels, LocalDate.now()).highlights();
         if (!dateHighlights.isEmpty()) {
             legend.add(new LegendEntryView("date", "Dates", DATE_HIGHLIGHT_COLOR));
             for (DateHighlight dateHighlight : dateHighlights) {

@@ -58,7 +58,7 @@ class TypesControllerTest {
     @Test
     void listRendersExistingTypes() throws Exception {
         Type facture = new Type("facture", "Facture", "desc",
-                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
 
         mockMvc.perform(get("/types"))
@@ -77,7 +77,22 @@ class TypesControllerTest {
                 .andExpect(redirectedUrl("/types"));
 
         verify(definitionsStore).saveType(eq(null), eq("Facture"), any(), eq(List.of("facture", "invoice")),
-                eq(MatchMode.ANY), any(), any(), eq(true));
+                eq(MatchMode.ANY), any(), any(), any(), eq(true));
+    }
+
+    @Test
+    void preferredDateLabelsTextIsSplitTrimmedAndFiltered() throws Exception {
+        mockMvc.perform(post("/types")
+                        .param("name", "Facture")
+                        .param("keywordsText", "facture")
+                        .param("mode", "ANY")
+                        .param("preferredDateLabelsText", "date,  emission ,, ")
+                        .param("active", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"));
+
+        verify(definitionsStore).saveType(eq(null), eq("Facture"), any(), eq(List.of("facture")),
+                eq(MatchMode.ANY), any(), any(), eq(List.of("date", "emission")), eq(true));
     }
 
     @Test
@@ -97,7 +112,7 @@ class TypesControllerTest {
                 .andExpect(redirectedUrl("/types"));
 
         verify(definitionsStore).saveType(eq(null), eq("Facture"), any(), any(), eq(MatchMode.ANY),
-                eq(List.of("vehicule")), eq("{date}_{type}_{vehicule}"), eq(true));
+                eq(List.of("vehicule")), eq("{date}_{type}_{vehicule}"), any(), eq(true));
     }
 
     @Test
@@ -120,7 +135,7 @@ class TypesControllerTest {
 
     @Test
     void duplicateIdIsReportedOnTheForm() throws Exception {
-        when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), any(), any(),
+        when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), any(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean()))
                 .thenThrow(new DuplicateTypeIdException("facture"));
 
@@ -134,7 +149,7 @@ class TypesControllerTest {
     @Test
     void editingPreservesId() throws Exception {
         Type facture = new Type("facture", "Facture", "desc",
-                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
 
         mockMvc.perform(post("/types/{id}", "facture")
@@ -145,7 +160,7 @@ class TypesControllerTest {
                 .andExpect(redirectedUrl("/types"));
 
         verify(definitionsStore).saveType(eq("facture"), eq("Facture (renommée)"), any(), eq(List.of("facture")),
-                eq(MatchMode.ANY), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+                eq(MatchMode.ANY), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     @Test
@@ -184,9 +199,9 @@ class TypesControllerTest {
     @Test
     void resetStatsResetsAllTypes() throws Exception {
         Type facture = new Type("facture", "Facture", null,
-                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
         Type salaire = new Type("salaire", "Salaire", null,
-                new KeywordMatch(List.of("salaire"), MatchMode.ANY), List.of(), null, true);
+                new KeywordMatch(List.of("salaire"), MatchMode.ANY), List.of(), null, List.of(), true);
         when(definitionsStore.current())
                 .thenReturn(new Definitions(List.of(facture, salaire), List.of(), List.of(), List.of()));
 
@@ -200,7 +215,7 @@ class TypesControllerTest {
 
     @Test
     void savingWithAnUnknownTokenReRendersFormWithTheStoreErrorOnTheRightField() throws Exception {
-        when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), any(), any(),
+        when(definitionsStore.saveType(eq(null), any(), any(), any(), any(), any(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean()))
                 .thenThrow(new InvalidDefinitionException(
                         List.of(new ValidationError("fileNameTemplate", "validation.unknownTokens", List.of("inconnu")))));
@@ -216,7 +231,7 @@ class TypesControllerTest {
     @Test
     void editingATypeMadeStaleByACategoryRenameShowsAWarningBanner() throws Exception {
         Type facture = new Type("facture", "Facture", null,
-                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", true);
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", List.of(), true);
         // la catégorie "vehicule" a disparu (renommée ou supprimée) depuis l'enregistrement du type
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
 
@@ -230,7 +245,7 @@ class TypesControllerTest {
     void listShowsTheInvalidIconForATypeDemandingADisabledCategory() throws Exception {
         Category disabled = new Category("vehicule", "Véhicule", null, null, false);
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of("vehicule"), "{vehicule}", true);
+                List.of("vehicule"), "{vehicule}", List.of(), true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(disabled), List.of(), List.of()));
 
         mockMvc.perform(get("/types"))
@@ -242,7 +257,7 @@ class TypesControllerTest {
     void editFormShowsTheWarningBannerForATypeDemandingADisabledCategory() throws Exception {
         Category disabled = new Category("vehicule", "Véhicule", null, null, false);
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of("vehicule"), "{vehicule}", true);
+                List.of("vehicule"), "{vehicule}", List.of(), true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(disabled), List.of(), List.of()));
 
         mockMvc.perform(get("/types/{id}/edit", "facture"))

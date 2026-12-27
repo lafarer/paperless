@@ -67,7 +67,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     @Override
     public synchronized Type saveType(String id, String name, String description, List<String> keywords,
                                        MatchMode mode, List<String> requestedCategoryIds, String fileNameTemplate,
-                                       boolean active) throws IOException {
+                                       List<String> preferredDateLabels, boolean active) throws IOException {
         List<TypeRecord> types = new ArrayList<>(typesStore.current());
         TypeRecord saved;
         if (id == null || id.isBlank()) {
@@ -76,12 +76,12 @@ public class YamlDefinitionsStore implements DefinitionsStore {
                 throw new DuplicateTypeIdException(newId);
             }
             saved = new TypeRecord(newId, name, description, keywords, mode, requestedCategoryIds, fileNameTemplate,
-                    active);
+                    preferredDateLabels, active);
             types.add(saved);
         } else {
             int index = indexOf(types, id, TypeRecord::id, TypeNotFoundException::new);
             saved = new TypeRecord(id, name, description, keywords, mode, requestedCategoryIds, fileNameTemplate,
-                    active);
+                    preferredDateLabels, active);
             types.set(index, saved);
         }
         validateOrThrow(StaticValidator.validate(saved.toType(), current()));
@@ -104,7 +104,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     @Override
     public synchronized Rule saveRule(String id, String name, String description, List<String> typeIds,
                                        List<String> additionalCategoryIds, String path, String fileNameTemplate,
-                                       String preferredDateLabel, boolean active) throws IOException {
+                                       List<String> preferredDateLabels, boolean active) throws IOException {
         List<Rule> rules = new ArrayList<>(rulesStore.current());
         Rule saved;
         if (id == null || id.isBlank()) {
@@ -113,12 +113,12 @@ public class YamlDefinitionsStore implements DefinitionsStore {
                 throw new DuplicateRuleIdException(newId);
             }
             saved = new Rule(newId, name, description, typeIds, additionalCategoryIds, path, fileNameTemplate,
-                    preferredDateLabel, active);
+                    preferredDateLabels, active);
             rules.add(saved);
         } else {
             int index = indexOf(rules, id, Rule::id, RuleNotFoundException::new);
             saved = new Rule(id, name, description, typeIds, additionalCategoryIds, path, fileNameTemplate,
-                    preferredDateLabel, active);
+                    preferredDateLabels, active);
             rules.set(index, saved);
         }
         validateOrThrow(StaticValidator.validate(saved, current()));

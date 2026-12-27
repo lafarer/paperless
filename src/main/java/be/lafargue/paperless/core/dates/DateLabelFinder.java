@@ -7,9 +7,12 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Libellé d'une date trouvée (analyse §7) : le texte qui précède sur la même ligne, sinon
+ * Libellé d'une date trouvée (analyse §7) : le texte qui précède sur la même ligne depuis
+ * {@code fromIndex} (la fin de l'empan précédent sur cette ligne, 0 pour le premier), sinon
  * l'en-tête de colonne juste au-dessus (mots dont le rectangle chevauche horizontalement celui de
- * la date), sinon une chaîne vide.
+ * la date), sinon une chaîne vide. {@code fromIndex} borne la recherche à ce qui sépare deux
+ * dates sur une même ligne (ex. « du 01/05/2008 au 01/08/2008 » → libellés « du » et « au »,
+ * jamais « du 01/05/2008 au »).
  */
 public final class DateLabelFinder {
 
@@ -18,9 +21,9 @@ public final class DateLabelFinder {
     private DateLabelFinder() {
     }
 
-    public static String findLabel(List<List<Word>> lines, int lineIndex, DateSpan span) {
+    public static String findLabel(List<List<Word>> lines, int lineIndex, int fromIndex, DateSpan span) {
         List<Word> line = lines.get(lineIndex);
-        String precedingText = joinOriginal(line.subList(0, span.startIndex()));
+        String precedingText = joinOriginal(line.subList(fromIndex, span.startIndex()));
         if (!precedingText.isBlank()) {
             return precedingText;
         }

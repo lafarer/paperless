@@ -122,6 +122,18 @@ Réfs : analyse §5.3 point 3, §6.2 (choix date), §7 · architecture.
   la sélection dans la liste des dates trouvées).
 - L'utilisateur peut saisir une date au lieu d'un candidat détecté.
 
+**Extension demandée après coup :** le libellé de date préféré, jusque-là un `String` unique sur
+`Rule`, devient une **liste ordonnée** (`preferredDateLabels`, virgules dans l'interface, l'ordre
+indique la précédence), et le même champ apparaît désormais aussi sur **`Type`** — une règle peut
+référencer plusieurs types (`Rule.typeIds()`) dont le vocabulaire de date diffère. Résolution avec
+la même précédence que le nom de fichier (§4.2/§4.4 de l'architecture) :
+`DateDetector.resolvePreferredDateLabels` retient la liste de la règle choisie dès qu'elle est non
+vide, sinon celle du type retenu, sinon aucune (repli heuristique inchangé). Le repli heuristique
+(« ressemble à une date d'émission ») est étendu aux 3 langues (fr/nl/en, même esprit que
+`MonthNames` — union de mots, pas de détection de la langue du document) : il ne reconnaissait
+jusque-là que des mots français. Le placeholder du champ, dans les deux formulaires, montre
+désormais ce repli réel plutôt qu'un exemple arbitraire.
+
 ## 7. Catégories et tags — statut : fait
 
 Définition, détection, choix, saisie, création depuis une saisie.

@@ -72,6 +72,8 @@ détection, qui aide à se rappeler pourquoi la définition existe.
   dont le nom (slugifié) apparaît comme token du modèle (ex. `{vehicule}`) est automatiquement une
   catégorie demandée du type, affichée en lecture seule. Elles sont proposées en lecture seule à
   toute règle qui sélectionne ce type (voir §3.4) ;
+- **libellés de date préférés** (facultatif) : liste ordonnée, repli utilisé quand la règle retenue
+  n'en a aucun (voir §7) ;
 - **actif** : oui ou non.
 
 Un type se reconnaît à sa forme, sans connaître l'expéditeur. « Facture » est un type. « Facture
@@ -126,8 +128,9 @@ désigner. Ils ne servent ni aux domaines, ni aux catégories, ni aux contrats.
 - **chemin** : modèle avec du texte fixe et des valeurs ;
 - **nom** (facultatif) : remplace le nom de fichier du type retenu (lui-même facultatif — voir
   §4.2). Rare, puisque le type porte déjà le sien la plupart du temps ;
-- **libellé de date préféré** (facultatif) : oriente la présélection de la date, par exemple
-  « Période du » ;
+- **libellés de date préférés** (facultatif) : liste ordonnée qui oriente la présélection de la
+  date (ex. « échéance, date de facture ») ; prime sur ceux du type retenu dès que non vide (même
+  précédence que le nom de fichier, §4.2 — voir §7) ;
 - **actif** : oui ou non.
 
 Les contrats et les employeurs s'écrivent en dur dans la règle (`rc-familiale-xyz`, `acme`). Pas
@@ -513,8 +516,15 @@ par des espaces (`03 05 22`).
 l'en-tête de colonne juste au-dessus. « du 01/05/2008 au 01/08/2008 » donne deux dates, de libellés
 « du » et « au ».
 
-**Présélection :** la date dont le libellé correspond au libellé préféré de la règle choisie.
-Sinon, celle dont le libellé ressemble à une date d'émission. Sinon, la première du document.
+**Présélection :** la date dont le libellé correspond au premier libellé préféré trouvé, dans
+l'ordre, parmi ceux de la règle choisie, sinon ceux du type retenu (même précédence que le nom de
+fichier, §4.2) — le type et la règle se définissent chacun une liste ordonnée de libellés préférés
+(ex. « échéance, date de facture »), la règle primant entièrement dès qu'elle en a au moins un —
+le libellé préféré matché (comparé en fin de libellé trouvé, pas en égalité stricte : un libellé
+préféré « du » matche un libellé trouvé « Bulletin de paie Période du ») est alors affiché tel quel
+à la place du libellé brut trouvé, souvent chargé de texte en trop (titre du document, en-tête).
+Sinon, celle dont le libellé ressemble à une date d'émission (fr, nl, en). Sinon, la première du
+document.
 
 ## 8. Exemples de règles (fictifs)
 
@@ -613,7 +623,8 @@ Exemple :
   typeIds:
   - "fiche-de-paie"
   path: "personnes/{personne}/travail/acme/fiches-de-paie/{annee}"
-  preferredDateLabel: "Période du"
+  preferredDateLabels:
+  - "Période du"
   requestedCategories:
   - "personne"
   active: true

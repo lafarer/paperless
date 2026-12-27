@@ -151,7 +151,7 @@ class CategoriesControllerTest {
     void listShowsTheInvalidIconForACategoryDisabledButStillDemanded() throws Exception {
         Category disabled = new Category("vehicule", "Véhicule", null, null, false);
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of("vehicule"), "{vehicule}", true);
+                List.of("vehicule"), "{vehicule}", List.of(), true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(disabled), List.of(), List.of()));
 
         mockMvc.perform(get("/categories"))
@@ -163,7 +163,7 @@ class CategoriesControllerTest {
     void editFormShowsTheWarningBannerForACategoryDisabledButStillDemanded() throws Exception {
         Category disabled = new Category("vehicule", "Véhicule", null, null, false);
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of("vehicule"), "{vehicule}", true);
+                List.of("vehicule"), "{vehicule}", List.of(), true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(disabled), List.of(), List.of()));
 
         mockMvc.perform(get("/categories/{id}/edit", "vehicule"))

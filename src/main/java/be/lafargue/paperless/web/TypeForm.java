@@ -15,6 +15,7 @@ public class TypeForm {
     private String keywordsText;
     private MatchMode mode = MatchMode.ANY;
     private String fileNameTemplate;
+    private String preferredDateLabelsText;
     private boolean active = true;
 
     public static TypeForm from(Type type) {
@@ -25,6 +26,7 @@ public class TypeForm {
         form.keywordsText = String.join(", ", type.keywords().keywords());
         form.mode = type.keywords().mode();
         form.fileNameTemplate = type.fileNameTemplate();
+        form.preferredDateLabelsText = String.join(", ", type.preferredDateLabels());
         form.active = type.active();
         return form;
     }

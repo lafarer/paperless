@@ -53,6 +53,6 @@ class TypeDetectorTest {
     }
 
     private static Type type(String id, String name, List<String> keywords, boolean active) {
-        return new Type(id, name, null, new KeywordMatch(keywords, MatchMode.ANY), List.of(), null, active);
+        return new Type(id, name, null, new KeywordMatch(keywords, MatchMode.ANY), List.of(), null, List.of(), active);
     }
 }

@@ -111,12 +111,13 @@
                                    th:text="${#fields.hasErrors('fileNameTemplate')} ? ${#strings.listJoin(#fields.errors('fileNameTemplate'), ', ')} : ''"></p>
                             </sl:field>
 
-                            <sl:field th:field="*{preferredDateLabel}">
-                                <sl:field-label th:text="#{rule.preferredDateLabelLabel}">Libellé de date préféré (facultatif)</sl:field-label>
-                                <sl:input placeholder="échéance"/>
-                                <sl:field-description th:text="#{rule.preferredDateLabelDescription}">
-                                    Présélectionne la date associée à ce libellé dans le document
-                                    (ex. « échéance », « date de facture ») plutôt que la date par défaut.
+                            <sl:field th:field="*{preferredDateLabelsText}">
+                                <sl:field-label th:text="#{rule.preferredDateLabelsLabel}">Libellés de date préférés (facultatif)</sl:field-label>
+                                <sl:input th:placeholder="#{rule.preferredDateLabelsPlaceholder}"/>
+                                <sl:field-description th:text="#{rule.preferredDateLabelsDescription}">
+                                    Présélectionne la date associée au premier de ces libellés trouvé dans le
+                                    document (ex. « échéance, date de facture »), dans l'ordre indiqué. Séparés par
+                                    des virgules. Prime sur les libellés du type retenu.
                                 </sl:field-description>
                             </sl:field>
 

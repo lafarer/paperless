@@ -17,7 +17,7 @@ public class RuleForm {
     private List<String> typeIds = new ArrayList<>();
     private String path;
     private String fileNameTemplate;
-    private String preferredDateLabel;
+    private String preferredDateLabelsText;
     private boolean active = true;
 
     public static RuleForm from(Rule rule) {
@@ -28,7 +28,7 @@ public class RuleForm {
         form.typeIds = new ArrayList<>(rule.typeIds());
         form.path = rule.path();
         form.fileNameTemplate = rule.fileNameTemplate();
-        form.preferredDateLabel = rule.preferredDateLabel();
+        form.preferredDateLabelsText = String.join(", ", rule.preferredDateLabels());
         form.active = rule.active();
         return form;
     }

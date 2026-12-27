@@ -257,9 +257,11 @@ public class ValidationService {
         Optional<Rule> effectiveRule = effectiveRuleId == null ? Optional.empty()
                 : allRules.stream().filter(rule -> rule.id().equals(effectiveRuleId)).findFirst();
 
+        List<String> preferredDateLabels = DateDetector.resolvePreferredDateLabels(
+                effectiveRule.map(Rule::preferredDateLabels).orElse(List.of()),
+                effectiveType.map(Type::preferredDateLabels).orElse(List.of()));
         DateProposition dateProposition = analysis.isPresent() && analysis.get().extractedText() != null
-                ? DateDetector.detect(analysis.get().extractedText(),
-                        effectiveRule.map(Rule::preferredDateLabel).orElse(null), LocalDate.now())
+                ? DateDetector.detect(analysis.get().extractedText(), preferredDateLabels, LocalDate.now())
                 : new DateProposition(List.of(), null, List.of());
         DateCandidate effectiveDate = analysis.isPresent()
                 ? DateResolution.effectiveDate(dateProposition, analysis.get().chosenDate(),

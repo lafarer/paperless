@@ -94,6 +94,23 @@ class RulesControllerTest {
     }
 
     @Test
+    void preferredDateLabelsTextIsSplitTrimmedAndFiltered() throws Exception {
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(post("/rules")
+                        .param("name", "Facture Engie")
+                        .param("typeIds", "facture")
+                        .param("path", "divers/engie")
+                        .param("preferredDateLabelsText", "echeance,  date de facture ,, ")
+                        .param("active", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rules"));
+
+        verify(definitionsStore).saveRule(eq(null), eq("Facture Engie"), any(), eq(List.of("facture")), any(),
+                eq("divers/engie"), any(), eq(List.of("echeance", "date de facture")), eq(true));
+    }
+
+    @Test
     void creatingWithoutTypeReRendersFormWithError() throws Exception {
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
 
@@ -122,7 +139,7 @@ class RulesControllerTest {
     void testingADraftRuleListsMatchingInboxDocuments() throws Exception {
         when(definitionsStore.current()).thenReturn(new Definitions(
                 List.of(new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                        List.of(), null, true)),
+                        List.of(), null, List.of(), true)),
                 List.of(), List.of(), List.of()));
         InboxDocument document = new InboxDocument(Path.of("facture-engie.pdf"),
                 new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
@@ -219,7 +236,7 @@ class RulesControllerTest {
     @Test
     void lintRendersADetectedOverlap() throws Exception {
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Rule a = new Rule("r-a", "Règle A", null, List.of("facture"), List.of(), "a", null, null, true);
         Rule b = new Rule("r-b", "Règle B", null, List.of("facture"), List.of(), "b", null, null, true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(a, b)));
@@ -232,7 +249,7 @@ class RulesControllerTest {
     @Test
     void listShowsTheInvalidIconForARuleCitingADisabledType() throws Exception {
         Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, false);
+                List.of(), null, List.of(), false);
         Rule rule = new Rule("r-facture", "Facture", null, List.of("facture"), List.of(), "a", null, null, true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule)));
 
@@ -244,7 +261,7 @@ class RulesControllerTest {
     @Test
     void editFormShowsTheWarningBannerForARuleCitingADisabledType() throws Exception {
         Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, false);
+                List.of(), null, List.of(), false);
         Rule rule = new Rule("r-facture", "Facture", null, List.of("facture"), List.of(), "a", null, null, true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule)));
 

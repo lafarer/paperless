@@ -40,6 +40,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -265,8 +266,8 @@ public class RulesController {
                             definitionsStore.current().categories())
                     .stream().map(Category::id).toList();
             definitionsStore.saveRule(form.getId(), form.getName(), form.getDescription(), typeIds,
-                    additionalCategoryIds, form.getPath(), form.getFileNameTemplate(), form.getPreferredDateLabel(),
-                    form.isActive());
+                    additionalCategoryIds, form.getPath(), form.getFileNameTemplate(),
+                    splitPreferredDateLabels(form.getPreferredDateLabelsText()), form.isActive());
         } catch (DuplicateRuleIdException e) {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());
             populateFormModel(model, formAction, form);
@@ -286,6 +287,13 @@ public class RulesController {
         for (ValidationError error : errors) {
             bindingResult.rejectValue(error.field(), "static", Messages.resolve(messageSource, error));
         }
+    }
+
+    private static List<String> splitPreferredDateLabels(String text) {
+        if (text == null) {
+            return List.of();
+        }
+        return Arrays.stream(text.split(",")).map(String::trim).filter(part -> !part.isEmpty()).toList();
     }
 
     @GetMapping("/deduce-categories")
@@ -319,7 +327,7 @@ public class RulesController {
     public String toggleActive(@PathVariable String id) throws IOException {
         Rule rule = findOrThrow(id);
         definitionsStore.saveRule(rule.id(), rule.name(), rule.description(), rule.typeIds(),
-                rule.additionalCategoryIds(), rule.path(), rule.fileNameTemplate(), rule.preferredDateLabel(),
+                rule.additionalCategoryIds(), rule.path(), rule.fileNameTemplate(), rule.preferredDateLabels(),
                 !rule.active());
         return "redirect:/rules";
     }

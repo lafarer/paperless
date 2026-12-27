@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RuleLinterTest {
 
     private static final Type FACTURE = new Type("facture", "Facture", null,
-            new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, true);
+            new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
     private static final Category VEHICULE = new Category("vehicule", "Véhicule", null, null, true);
     private static final Tag KIA = new Tag("kia-ev6", "Kia EV6", null, "vehicule",
             new KeywordMatch(List.of("kia ev6"), MatchMode.ANY), true);
@@ -72,7 +72,7 @@ class RuleLinterTest {
     @Test
     void ruleCitingADisabledTypeIsReported() {
         Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, false);
+                List.of(), null, List.of(), false);
         Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of(), "a", null, null, true);
         Definitions definitions = new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule));
 
@@ -95,7 +95,7 @@ class RuleLinterTest {
     @Test
     void typeWithUnknownCategoryTokenIsReported() {
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), "{inconnu}_{date}", true);
+                List.of(), "{inconnu}_{date}", List.of(), true);
         Definitions definitions = new Definitions(List.of(type), List.of(), List.of(), List.of());
 
         assertThat(RuleLinter.lint(definitions))
@@ -184,7 +184,7 @@ class RuleLinterTest {
     @Test
     void categoryDemandedOnlyByATypeWithoutAnyRuleIsReportedWithoutActiveTag() {
         Type typeDemandingVehicule = new Type("facture", "Facture", null,
-                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", true);
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", List.of(), true);
         Definitions definitions = new Definitions(List.of(typeDemandingVehicule), List.of(VEHICULE), List.of(), List.of());
 
         List<RuleDiagnostic> diagnostics = RuleLinter.lint(definitions);
@@ -200,7 +200,7 @@ class RuleLinterTest {
         // cassée, pas lui (son propre constat existe séparément, voir typeReferencingADisabledCategory...).
         Category disabled = new Category("vehicule", "Véhicule", null, null, false);
         Type typeDemandingVehicule = new Type("facture", "Facture", null,
-                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", true);
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", List.of(), true);
         Definitions definitions = new Definitions(List.of(typeDemandingVehicule), List.of(disabled), List.of(), List.of());
 
         assertThat(RuleLinter.lint(definitions))
@@ -223,7 +223,7 @@ class RuleLinterTest {
     void typeReferencingADisabledCategoryIsReported() {
         Category disabled = new Category("vehicule", "Véhicule", null, null, false);
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of("vehicule"), "{vehicule}", true);
+                List.of("vehicule"), "{vehicule}", List.of(), true);
         Definitions definitions = new Definitions(List.of(type), List.of(disabled), List.of(), List.of());
 
         assertThat(RuleLinter.lint(definitions))
@@ -234,7 +234,7 @@ class RuleLinterTest {
     @Test
     void disabledTypeStillCitedByAnActiveRuleIsReportedOnTheTypeItself() {
         Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, false);
+                List.of(), null, List.of(), false);
         Rule rule = new Rule("r-a", "Règle A", null, List.of("facture"), List.of(), "a", null, null, true);
         Definitions definitions = new Definitions(List.of(disabled), List.of(), List.of(), List.of(rule));
 
@@ -246,7 +246,7 @@ class RuleLinterTest {
     @Test
     void disabledTypeNotCitedByAnyActiveRuleIsNotReportedOnTheTypeItself() {
         Type disabled = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, false);
+                List.of(), null, List.of(), false);
         Definitions definitions = new Definitions(List.of(disabled), List.of(), List.of(), List.of());
 
         assertThat(RuleLinter.lint(definitions)).noneMatch(d -> d.typeIds().contains("facture"));

@@ -118,7 +118,7 @@ class ValidationServiceTest {
     void effectiveRuleDrivesPathAndFileName() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), List.of(), "factures/{type}",
                 "Acme_{type}", null, true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
@@ -134,7 +134,7 @@ class ValidationServiceTest {
     void explicitNoRuleChoiceFallsBackToDefaultPathEvenWithACandidate() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), List.of(), "factures/{type}",
                 null, null, true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
@@ -150,7 +150,7 @@ class ValidationServiceTest {
     void typesOwnFileNameTemplateAppliesWithoutAnEffectiveRule() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), "Scan_{type}", true);
+                List.of(), "Scan_{type}", List.of(), true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
                 UserChoices.empty().withChosenTypeId("facture"))));
@@ -164,7 +164,7 @@ class ValidationServiceTest {
     void resolvedCategoryFeedsItsSlugifiedNameToken() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
         Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
                 "vehicules/{vehicule}", null, null, true);
@@ -183,7 +183,7 @@ class ValidationServiceTest {
     void tokenNotDeclaredAsRequestedCategoryIsReportedAsMissingAndBreaksReadiness() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         // additionalCategoryIds vide : "vehicule" n'est pas déclaré alors que le chemin l'utilise —
         // reproduit le gabarit périmé (catégorie renommée, ou simplement jamais déclarée).
         Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of(),
@@ -204,7 +204,7 @@ class ValidationServiceTest {
     void noEffectiveRuleReportsBothDefaultFallbacks() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-a")).thenReturn(Optional.of(extractedAnalysis("hash-a", "facture",
                 UserChoices.empty().withChosenTypeId("facture"))));
@@ -220,7 +220,7 @@ class ValidationServiceTest {
     void fullyResolvedDocumentHasNoWarningsAndIsReady() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
         Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
                 "vehicules/{vehicule}", "Acme_{type}", null, true);
@@ -241,7 +241,7 @@ class ValidationServiceTest {
     void validateRecordsUsageOfTypeRuleCategoryAndTag() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
         Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
                 "vehicules/{vehicule}", "Acme_{type}", null, true);
@@ -264,7 +264,7 @@ class ValidationServiceTest {
     void validateRecordsCategoryUsageButNotTagWhenFreeTextIsChosen() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
         Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),
                 "vehicules/{vehicule}", null, null, true);
@@ -304,7 +304,7 @@ class ValidationServiceTest {
     void validateRecordsAnArchivingEntryWithTheRecordedUsageIds() throws IOException {
         InboxDocument document = supported("scan001.pdf", "hash-a");
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Category vehicule = new Category("vehicule", "Véhicule", null, null, true);
         Tag kiaEv6 = new Tag("kia-ev6", "Kia EV6", null, "vehicule", new KeywordMatch(List.of("kia ev6"), MatchMode.ANY), true);
         Rule rule = new Rule("r-facture", "Facture véhicule", null, List.of("facture"), List.of("vehicule"),

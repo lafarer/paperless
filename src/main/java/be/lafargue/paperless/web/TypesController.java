@@ -168,7 +168,8 @@ public class TypesController {
     public String toggleActive(@PathVariable String id) throws IOException {
         Type type = findOrThrow(id);
         definitionsStore.saveType(type.id(), type.name(), type.description(), type.keywords().keywords(),
-                type.keywords().mode(), type.requestedCategoryIds(), type.fileNameTemplate(), !type.active());
+                type.keywords().mode(), type.requestedCategoryIds(), type.fileNameTemplate(),
+                type.preferredDateLabels(), !type.active());
         return "redirect:/types";
     }
 
@@ -200,7 +201,8 @@ public class TypesController {
                     .deduceFromFileNameTemplate(form.getFileNameTemplate(), definitionsStore.current().categories())
                     .stream().map(Category::id).toList();
             definitionsStore.saveType(form.getId(), form.getName(), form.getDescription(), keywords,
-                    form.getMode(), requestedCategoryIds, form.getFileNameTemplate(), form.isActive());
+                    form.getMode(), requestedCategoryIds, form.getFileNameTemplate(),
+                    splitPreferredDateLabels(form.getPreferredDateLabelsText()), form.isActive());
         } catch (DuplicateTypeIdException e) {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());
             populateFormModel(model, formAction, form);
@@ -244,6 +246,13 @@ public class TypesController {
     }
 
     private static List<String> splitKeywords(String text) {
+        if (text == null) {
+            return List.of();
+        }
+        return Arrays.stream(text.split(",")).map(String::trim).filter(part -> !part.isEmpty()).toList();
+    }
+
+    private static List<String> splitPreferredDateLabels(String text) {
         if (text == null) {
             return List.of();
         }

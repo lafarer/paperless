@@ -19,7 +19,7 @@ class StaticValidatorTest {
     @Test
     void validTypeHasNoErrors() {
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of("vehicule"), "{vehicule}_{date}", true);
+                List.of("vehicule"), "{vehicule}_{date}", List.of(), true);
         Definitions definitions = new Definitions(List.of(type), List.of(VEHICULE), List.of(), List.of());
 
         assertThat(StaticValidator.validate(type, definitions)).isEmpty();
@@ -28,7 +28,7 @@ class StaticValidatorTest {
     @Test
     void typeWithUnknownCategoryTokenIsReported() {
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), "{inconnu}_{date}", true);
+                List.of(), "{inconnu}_{date}", List.of(), true);
         Definitions definitions = new Definitions(List.of(type), List.of(VEHICULE), List.of(), List.of());
 
         List<ValidationError> errors = StaticValidator.validate(type, definitions);
@@ -40,7 +40,7 @@ class StaticValidatorTest {
     @Test
     void typeWithMisspelledDateTokenIsReported() {
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), "{anne}", true);
+                List.of(), "{anne}", List.of(), true);
         Definitions definitions = new Definitions(List.of(type), List.of(), List.of(), List.of());
 
         assertThat(StaticValidator.validate(type, definitions))
@@ -53,7 +53,7 @@ class StaticValidatorTest {
         // correspond plus à rien, mais requestedCategoryIds pointe toujours (par id) vers elle.
         Category renamed = new Category("vehicule", "Auto", null, null, true);
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of("vehicule"), "{vehicule}_{date}", true);
+                List.of("vehicule"), "{vehicule}_{date}", List.of(), true);
         Definitions definitions = new Definitions(List.of(type), List.of(renamed), List.of(), List.of());
 
         List<ValidationError> errors = StaticValidator.validate(type, definitions);

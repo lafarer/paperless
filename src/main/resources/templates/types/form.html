@@ -83,6 +83,16 @@
                                    th:text="${#fields.hasErrors('fileNameTemplate')} ? ${#strings.listJoin(#fields.errors('fileNameTemplate'), ', ')} : ''"></p>
                             </sl:field>
 
+                            <sl:field th:field="*{preferredDateLabelsText}">
+                                <sl:field-label th:text="#{type.preferredDateLabelsLabel}">Libellés de date préférés (facultatif)</sl:field-label>
+                                <sl:input th:placeholder="#{type.preferredDateLabelsPlaceholder}"/>
+                                <sl:field-description th:text="#{type.preferredDateLabelsDescription}">
+                                    Présélectionne la date associée au premier de ces libellés trouvé dans le
+                                    document, dans l'ordre indiqué. Séparés par des virgules. Repli utilisé quand la
+                                    règle retenue n'en a aucun.
+                                </sl:field-description>
+                            </sl:field>
+
                             <div>
                                 <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2"
                                    th:text="#{type.requestedCategoriesHeading}">

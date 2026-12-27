@@ -341,7 +341,7 @@ class InboxControllerTest {
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));
@@ -360,9 +360,9 @@ class InboxControllerTest {
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         Type autre = new Type("autre", "Autre", null, new KeywordMatch(List.of("xyz"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture, autre), List.of(), List.of(), List.of()));
         when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", "autre")));
@@ -415,7 +415,7 @@ class InboxControllerTest {
         String documentId = DocumentId.encode(relativePath);
         when(scanner.find(relativePath)).thenReturn(Optional.of(document));
         Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         be.lafargue.paperless.core.definitions.Rule rule = new be.lafargue.paperless.core.definitions.Rule(
                 "r-facture", "Facture Engie", null, List.of("facture"), List.of(), "divers/{type}", null, null, true);
         when(definitionsStore.current())
@@ -696,7 +696,7 @@ class InboxControllerTest {
     void resettingBothResetsUsageStatsAndTheValidatedCount() throws Exception {
         Type facture = new Type("facture", "Facture", null,
                 new be.lafargue.paperless.core.definitions.KeywordMatch(List.of("facture"), MatchMode.ANY),
-                List.of(), null, true);
+                List.of(), null, List.of(), true);
         when(definitionsStore.current())
                 .thenReturn(new be.lafargue.paperless.core.definitions.Definitions(List.of(facture), List.of(),
                         List.of(), List.of()));

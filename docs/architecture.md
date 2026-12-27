@@ -101,6 +101,12 @@ règle). Le calcul reste à spécifier (voir §14 de l'analyse) ; en attendant, 
 un simple nombre normalisé (0 à 1) ou une énumération (faible/moyen/fort) pour ne pas bloquer le
 reste du cœur sur cette décision.
 
+**Libellés de date préférés.** `Rule.preferredDateLabels`/`Type.preferredDateLabels` (listes
+ordonnées) se résolvent avec la même précédence que le nom de fichier (§4.4) :
+`DateDetector.resolvePreferredDateLabels` retient la liste de la règle choisie dès qu'elle est non
+vide, sinon celle du type retenu. Résolu par la couche orchestration (`ValidationService`,
+`InboxController`), pas par `DateDetector` lui-même, qui reste agnostique de `Rule`/`Type`.
+
 ### 4.3 Normalisation et surlignage
 
 La normalisation (§3.6) produit le texte normalisé **et une table de correspondance** vers les

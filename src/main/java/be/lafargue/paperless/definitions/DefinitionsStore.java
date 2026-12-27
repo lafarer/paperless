@@ -21,12 +21,13 @@ public interface DefinitionsStore {
      * identifiant (erreur s'il n'existe pas).
      */
     Type saveType(String id, String name, String description, List<String> keywords, MatchMode mode,
-                  List<String> requestedCategoryIds, String fileNameTemplate, boolean active) throws IOException;
+                  List<String> requestedCategoryIds, String fileNameTemplate,
+                  List<String> preferredDateLabels, boolean active) throws IOException;
 
     /** Même sémantique upsert que {@link #saveType}, pour une règle. */
     Rule saveRule(String id, String name, String description, List<String> typeIds,
                   List<String> additionalCategoryIds, String path, String fileNameTemplate,
-                  String preferredDateLabel, boolean active) throws IOException;
+                  List<String> preferredDateLabels, boolean active) throws IOException;
 
     /** Même sémantique upsert que {@link #saveType}, pour une catégorie de tag. */
     Category saveCategory(String id, String name, String description, String color, boolean active)

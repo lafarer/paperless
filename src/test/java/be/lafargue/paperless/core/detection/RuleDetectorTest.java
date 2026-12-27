@@ -97,7 +97,7 @@ class RuleDetectorTest {
 
     @Test
     void inheritedCategoryFromTheSelectedTypeCountsTowardsTheFilter() {
-        Type facture = new Type("facture", "Facture", null, null, List.of("vehicule"), null, true);
+        Type facture = new Type("facture", "Facture", null, null, List.of("vehicule"), null, List.of(), true);
         Rule rule = rule("r-facture", "Facture", List.of("facture"), true);
         Rule other = rule("r-autre", "Autre", List.of("facture"), true);
 
