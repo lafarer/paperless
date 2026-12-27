@@ -55,4 +55,12 @@ public interface DefinitionsStore {
      * pas un autre resté valide.
      */
     Map<String, String> lastReloadErrors();
+
+    /**
+     * Remplace entièrement les types, catégories, tags et règles (presets, tranche 17) : validé
+     * comme un tout avant d'écrire quoi que ce soit — chaque type et chaque règle contre cet
+     * ensemble lui-même, pas contre l'existant qui est en train d'être remplacé.
+     */
+    void replaceAll(List<Type> types, List<Category> categories, List<Tag> tags, List<Rule> rules)
+            throws IOException;
 }

@@ -159,6 +159,7 @@ inutilisées ou sans tag actif (§6.5 de l'analyse). Purement informatif : ne mo
 | `ArchivingHistoryStore` | journal des archivages, ajout et lecture, jamais réécrit | `PAPERLESS_DATA/historique.jsonl` (append-only) | mémoire |
 | `InboxFiles` | lister, lire, supprimer dans l'inbox | système de fichiers | dossier temporaire |
 | `ArchiveFiles` | tester l'existence, écrire, redéplacer vers l'inbox (annulation) dans l'archive | système de fichiers | dossier temporaire |
+| `PresetStore` | lister/lire/sauvegarder/supprimer/exporter/importer les presets (tranche 17) | YAML dans `PAPERLESS_DATA/presets/` (personnels) + classpath `presets/` (intégrés, lecture seule) | dossier temporaire |
 
 `InboxFiles` et `ArchiveFiles` revérifient eux-mêmes, au moment d'agir, que le chemin résolu reste
 sous leur racine respective — second filet derrière la validation statique du §4.5, pour la même
@@ -335,6 +336,26 @@ sorte encore jamais créée) est traité comme une liste vide, pas comme une err
 fichiers JSON (`analyses/*.json`, `usage.json`, `historique.jsonl`), un champ absent qu'une version
 plus récente du code a ajouté prend sa valeur par défaut plutôt que de faire échouer tout le
 chargement — un fichier écrit par une version antérieure doit rester lisible après une mise à jour.
+
+**Presets (tranche 17).** Un preset est un dossier `<id>/` contenant `manifest.yaml` (`name`,
+`description` — l'id est le nom du dossier, jamais répété dans le manifeste) et les 4 fichiers de
+définitions au même format que `definitions/*.yaml` (`types.yaml`, `categories.yaml`, `tags.yaml`,
+`rules.yaml`) — aucun nouveau format inventé. Les presets personnels vivent sous
+`PAPERLESS_DATA/presets/<id>/` ; les presets intégrés sont lus en lecture seule depuis le classpath
+(`src/main/resources/presets/<id>/`), listés via `PathMatchingResourcePatternResolver` sur
+`classpath*:presets/*/manifest.yaml` — aucun index à maintenir à jour, un dossier ajouté sous
+`src/main/resources/presets/` est détecté automatiquement au démarrage suivant.
+
+Export/import : les 5 fichiers du dossier, zippés à plat (pas de sous-dossier dans l'archive) — un
+export dézippé est directement le dossier à déposer sous `src/main/resources/presets/<id>/`.
+
+**Pour embarquer un preset dans une prochaine distribution** (jar, Docker, jpackage) : curer le
+preset via l'interface (`/presets`), l'exporter (`.zip`), dézipper son contenu sous
+`src/main/resources/presets/<id>/` dans le dépôt, committer. Rien d'autre à modifier — pas de
+liste à mettre à jour, pas de configuration Gradle à toucher (`processResources` embarque déjà tout
+`src/main/resources/**` dans le jar). Un preset embarqué ne doit contenir que des tags **fictifs**
+(CLAUDE.md : jamais de vraie donnée personnelle dans le dépôt) — décocher « Inclure les tags » à la
+sauvegarde si le preset est destiné à être embarqué.
 
 ## 9. Tests
 

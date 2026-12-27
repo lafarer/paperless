@@ -424,3 +424,36 @@ une apostrophe simple dans les bundles, pas doublée.
 - Politique de traduction des placeholders de formulaire : seuls les placeholders **instructionnels**
   sont traduits (« Choisir une catégorie », « Ajouter un type »). Les placeholders qui sont des
   **valeurs d'exemple** (`Facture`, `Personne`, `Jean`, `échéance`...) restent tels quels.
+
+## 17. Presets de configuration (types, catégories, tags, règles) — statut : fait
+
+Demande hors analyse-fonctionnelle.md (pas dans le découpage initial §12), ajoutée après coup.
+Réfs : analyse §15 · architecture §5 (port `PresetStore`), §8 (format).
+
+**Critères d'acceptation :**
+- Un preset a un nom, une description facultative, et contient des types, catégories, tags et
+  règles (jamais les statistiques d'utilisation).
+- Deux origines, visibles ensemble dans `/presets` : intégrés (classpath, lecture seule) et
+  personnels (`PAPERLESS_DATA/presets/`, supprimables avec confirmation).
+- Sauvegarder l'ensemble actuel comme nouveau preset personnel, avec une case « Inclure les tags »
+  (identifiant dérivé du nom, suffixe `_2`/`_3` si déjà pris, même convention que partout ailleurs).
+- Appliquer un preset (avec confirmation) : sauvegarde automatique de l'ensemble actuel s'il n'est
+  pas vide (toujours avec les tags — filet de sécurité, pas une curation), réinitialisation des
+  statistiques d'utilisation des définitions actuelles (pas le compteur global de validations),
+  puis remplacement complet. Validé comme un tout avant d'écrire quoi que ce soit.
+- Exporter (`.zip`) n'importe quel preset ; importer un `.zip` du même format comme nouveau preset
+  personnel, après validation de son contenu.
+- Un dossier de preset exporté, déposé sous `src/main/resources/presets/<id>/`, est détecté comme
+  preset intégré au démarrage suivant — aucune liste à maintenir à jour (classpath scanné via
+  `PathMatchingResourcePatternResolver`).
+
+**Écarts actés avec l'utilisateur en cours de conception :**
+- Remplacement complet plutôt que fusion avec suffixe `_2` sur les définitions du preset
+  (proposition initiale) : plus simple à comprendre, et la sauvegarde automatique couvre déjà le
+  besoin de ne rien perdre.
+- Les tags font partie du preset (proposition initiale les excluait, comme donnée trop personnelle)
+  — à titre d'exemple pour l'utilisateur, avec le choix d'inclusion à la sauvegarde pour couvrir
+  les deux usages (sauvegarde de secours vs. preset réutilisable/embarquable).
+- Les statistiques d'utilisation des définitions remplacées sont réinitialisées (même mécanisme que
+  `InboxController.resetAllStats` déjà existant), le compteur global de validations n'est pas
+  concerné — distinction déjà établie par cet écran.

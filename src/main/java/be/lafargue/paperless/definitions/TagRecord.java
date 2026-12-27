@@ -13,4 +13,9 @@ record TagRecord(String id, String name, String description, String categoryId, 
     Tag toTag() {
         return new Tag(id, name, description, categoryId, new KeywordMatch(searchValues, mode), active);
     }
+
+    static TagRecord from(Tag tag) {
+        return new TagRecord(tag.id(), tag.name(), tag.description(), tag.categoryId(),
+                tag.searchValues().keywords(), tag.searchValues().mode(), tag.active());
+    }
 }

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Paperless — Presets</title>
+    <th:block th:replace="~{fragments/shell :: head}"></th:block>
+</head>
+<body>
+<sl:skip-link/>
+<sl:sidebar-provider>
+    <th:block th:replace="~{fragments/shell :: sidebar}"></th:block>
+    <sl:sidebar-inset>
+        <sl:site-header>
+            <sl:sidebar-trigger/>
+            <h1 class="text-base font-semibold" th:text="#{nav.presets}">Presets</h1>
+            <sl:slot name="end">
+                <form id="preset-import-form" method="post" th:action="@{/presets/import}" enctype="multipart/form-data"
+                      class="flex items-center gap-2">
+                    <input type="file" name="file" accept=".zip" required/>
+                    <sl:button type="submit" variant="outline" size="sm" th:text="#{preset.importAction}">Importer</sl:button>
+                </form>
+                <sl:button as="a" th:href="@{/presets/new}" variant="default" size="sm" th:text="#{preset.saveCurrentAction}">
+                    Sauvegarder l'ensemble actuel
+                </sl:button>
+            </sl:slot>
+        </sl:site-header>
+        <main class="p-6">
+            <sl:alert variant="info" class="mb-4">
+                <sl:icon name="info"/>
+                <sl:alert-description th:text="#{preset.info}">
+                    Un jeu de types, catégories, tags et règles prêt à l'emploi. Appliquer un preset remplace
+                    entièrement les types, catégories, tags et règles actuels (après sauvegarde automatique de
+                    l'ensemble actuel).
+                </sl:alert-description>
+            </sl:alert>
+
+            <sl:alert variant="destructive" class="mb-4" th:if="${presetError != null}">
+                <sl:icon name="triangle-alert"/>
+                <sl:alert-description th:text="${presetError}">Erreur</sl:alert-description>
+            </sl:alert>
+
+            <sl:table id="presets-table" sticky-first-column>
+                <thead>
+                <tr>
+                    <th th:text="#{common.name}">Nom</th>
+                    <th th:text="#{common.descriptionOptional}">Description</th>
+                    <th th:text="#{preset.originColumnHeader}">Origine</th>
+                    <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="preset : ${presets}">
+                    <td><strong th:text="${preset.name}">Documents belges en français</strong></td>
+                    <td class="text-sm text-muted-foreground" th:text="${preset.description}"></td>
+                    <td>
+                        <sl:badge th:if="${preset.builtIn}" variant="secondary" th:text="#{preset.builtInBadge}">Intégré</sl:badge>
+                        <sl:badge th:unless="${preset.builtIn}" variant="default" th:text="#{preset.personalBadge}">Personnel</sl:badge>
+                    </td>
+                    <td data-align="end">
+                        <form th:id="|preset-${preset.id}-apply|" method="post"
+                              th:action="@{/presets/{id}/apply(id=${preset.id})}"></form>
+                        <form th:unless="${preset.builtIn}" th:id="|preset-${preset.id}-delete|" method="post"
+                              th:action="@{/presets/{id}/delete(id=${preset.id})}"></form>
+                        <div class="flex items-center gap-1 justify-end">
+                            <sl:button variant="outline" size="sm" th:attr="commandfor=|apply-${preset.id}|" command="show-modal"
+                                       th:text="#{preset.applyAction}">
+                                Appliquer
+                            </sl:button>
+                            <sl:button as="a" th:href="@{/presets/{id}/export(id=${preset.id})}" variant="ghost" size="icon-sm"
+                                       th:aria-label="#{preset.exportAction}">
+                                <sl:icon name="download"/>
+                            </sl:button>
+                            <sl:button th:unless="${preset.builtIn}" variant="ghost" size="icon-sm"
+                                       th:attr="commandfor=|delete-${preset.id}|" command="show-modal"
+                                       th:aria-label="#{common.delete}">
+                                <sl:icon name="trash"/>
+                            </sl:button>
+                        </div>
+                    </td>
+                </tr>
+                <sl:table-empty colspan="4" th:if="${#lists.isEmpty(presets)}"/>
+                </tbody>
+            </sl:table>
+
+            <th:block th:each="preset : ${presets}">
+                <sl:alert-dialog th:id="|apply-${preset.id}|" size="sm">
+                    <sl:alert-dialog-header>
+                        <sl:alert-dialog-title th:text="#{preset.applyConfirmTitle(${preset.name})}">Appliquer ce preset ?</sl:alert-dialog-title>
+                        <sl:alert-dialog-description th:text="#{preset.applyConfirmDescription}">
+                            Remplace entièrement les types, catégories, tags et règles actuels. L'ensemble actuel
+                            est d'abord sauvegardé automatiquement comme un nouveau preset personnel.
+                        </sl:alert-dialog-description>
+                    </sl:alert-dialog-header>
+                    <sl:alert-dialog-footer>
+                        <sl:alert-dialog-cancel/>
+                        <sl:button type="submit" th:attr="form=|preset-${preset.id}-apply|" th:text="#{preset.applyAction}">
+                            Appliquer
+                        </sl:button>
+                    </sl:alert-dialog-footer>
+                </sl:alert-dialog>
+                <sl:alert-dialog th:unless="${preset.builtIn}" th:id="|delete-${preset.id}|" size="sm">
+                    <sl:alert-dialog-header>
+                        <sl:alert-dialog-media variant="destructive">
+                            <sl:icon name="trash"/>
+                        </sl:alert-dialog-media>
+                        <sl:alert-dialog-title th:text="#{common.deleteConfirmTitle(${preset.name})}">Supprimer ?</sl:alert-dialog-title>
+                    </sl:alert-dialog-header>
+                    <sl:alert-dialog-footer>
+                        <sl:alert-dialog-cancel/>
+                        <sl:button variant="destructive" type="submit" th:attr="form=|preset-${preset.id}-delete|" th:text="#{common.delete}">
+                            Supprimer
+                        </sl:button>
+                    </sl:alert-dialog-footer>
+                </sl:alert-dialog>
+            </th:block>
+        </main>
+    </sl:sidebar-inset>
+</sl:sidebar-provider>
+</body>
+</html>

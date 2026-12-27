@@ -1,0 +1,141 @@
+package be.lafargue.paperless.definitions;
+
+import be.lafargue.paperless.core.definitions.KeywordMatch;
+import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Type;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class FilesystemPresetStoreTest {
+
+    @Test
+    void listIncludesTheBuiltInFixture(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+
+        List<PresetSummary> presets = store.list();
+
+        assertThat(presets).contains(
+                new PresetSummary("fixture-builtin", "Preset de test", "Fixture pour FilesystemPresetStoreTest", true));
+    }
+
+    @Test
+    void readBuiltInReturnsItsContent(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+
+        PresetContent content = store.read("fixture-builtin");
+
+        assertThat(content.types()).extracting(Type::id).containsExactly("facture");
+        assertThat(content.categories()).isEmpty();
+        assertThat(content.tags()).isEmpty();
+        assertThat(content.rules()).isEmpty();
+    }
+
+    @Test
+    void savingCreatesAPersonalPresetAndPersists(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetContent content = new PresetContent(List.of(facture()), List.of(), List.of(), List.of());
+
+        PresetSummary saved = store.save("Mon preset", "desc", content);
+
+        assertThat(saved.id()).isEqualTo("mon-preset");
+        assertThat(saved.builtIn()).isFalse();
+        assertThat(store.list()).contains(saved);
+        assertThat(store.read("mon-preset").types()).containsExactly(facture());
+    }
+
+    @Test
+    void savingWithACollidingNameGetsASuffixedId(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetContent content = new PresetContent(List.of(), List.of(), List.of(), List.of());
+
+        store.save("Mon preset", null, content);
+        PresetSummary second = store.save("Mon preset", null, content);
+
+        assertThat(second.id()).isEqualTo("mon-preset-2");
+    }
+
+    @Test
+    void deletingAPersonalPresetRemovesIt(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetSummary saved = store.save("Mon preset", null, new PresetContent(List.of(), List.of(), List.of(), List.of()));
+
+        store.delete(saved.id());
+
+        assertThat(store.list()).doesNotContain(saved);
+        assertThatThrownBy(() -> store.read(saved.id())).isInstanceOf(PresetNotFoundException.class);
+    }
+
+    @Test
+    void deletingABuiltInPresetThrows(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+
+        assertThatThrownBy(() -> store.delete("fixture-builtin")).isInstanceOf(BuiltInPresetException.class);
+    }
+
+    @Test
+    void exportThenImportRoundTrips(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetContent content = new PresetContent(List.of(facture()), List.of(), List.of(), List.of());
+        PresetSummary original = store.save("Mon preset", "desc", content);
+
+        byte[] zip = store.exportZip(original.id());
+        store.delete(original.id());
+        PresetSummary imported = store.importZip(new ByteArrayInputStream(zip));
+
+        assertThat(imported.name()).isEqualTo("Mon preset");
+        assertThat(imported.description()).isEqualTo("desc");
+        assertThat(store.read(imported.id()).types()).containsExactly(facture());
+    }
+
+    @Test
+    void importingAnArchiveWithoutManifestThrows(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        byte[] zip = zipOf(Map.of("types.yaml", "[]".getBytes()));
+
+        assertThatThrownBy(() -> store.importZip(new ByteArrayInputStream(zip)))
+                .isInstanceOf(InvalidPresetArchiveException.class);
+    }
+
+    @Test
+    void importingAnInconsistentArchiveThrowsAndSavesNothing(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        byte[] zip = zipOf(Map.of(
+                "manifest.yaml", "name: \"Cassé\"\ndescription: null\n".getBytes(),
+                "rules.yaml", ("- id: \"r\"\n  name: \"R\"\n  description: null\n  typeIds: []\n"
+                        + "  additionalCategoryIds: []\n  path: \"../../etc\"\n  fileNameTemplate: null\n"
+                        + "  preferredDateLabels: []\n  active: true\n").getBytes()));
+
+        assertThatThrownBy(() -> store.importZip(new ByteArrayInputStream(zip)))
+                .isInstanceOf(InvalidDefinitionException.class);
+        assertThat(store.list()).noneMatch(preset -> "casse".equals(preset.id()));
+    }
+
+    private static Type facture() {
+        return new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, List.of(), true);
+    }
+
+    private static byte[] zipOf(Map<String, byte[]> entries) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(buffer)) {
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                zip.putNextEntry(new ZipEntry(entry.getKey()));
+                zip.write(entry.getValue());
+                zip.closeEntry();
+            }
+        }
+        return buffer.toByteArray();
+    }
+}

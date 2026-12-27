@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Paperless — Preset</title>
+    <th:block th:replace="~{fragments/shell :: head}"></th:block>
+</head>
+<body>
+<sl:skip-link/>
+<sl:sidebar-provider>
+    <th:block th:replace="~{fragments/shell :: sidebar}"></th:block>
+    <sl:sidebar-inset>
+        <sl:site-header>
+            <sl:sidebar-trigger/>
+            <sl:button as="a" th:href="@{/presets}" variant="ghost" size="sm">&larr; [[#{nav.presets}]]</sl:button>
+            <h1 class="text-base font-semibold" th:text="#{preset.saveCurrentTitle}">Sauvegarder l'ensemble actuel</h1>
+        </sl:site-header>
+        <main class="p-6">
+            <sl:form id="preset-form" th:object="${form}" th:action="@{/presets}" method="post" novalidate>
+                <sl:card>
+                    <sl:card-content>
+                        <sl:field-group>
+                            <sl:field th:field="*{name}">
+                                <sl:field-label th:text="#{common.name}">Nom</sl:field-label>
+                                <sl:input placeholder="Documents belges en français"/>
+                                <sl:field-error/>
+                            </sl:field>
+
+                            <sl:field th:field="*{description}">
+                                <sl:field-label th:text="#{common.descriptionOptional}">Description (facultatif)</sl:field-label>
+                                <sl:textarea/>
+                            </sl:field>
+
+                            <sl:field th:field="*{includeTags}" orientation="horizontal">
+                                <sl:switch/>
+                                <sl:field-content>
+                                    <sl:field-label th:text="#{preset.includeTagsLabel}">Inclure les tags</sl:field-label>
+                                    <sl:field-description th:text="#{preset.includeTagsDescription}">
+                                        À inclure pour une sauvegarde de secours ; à exclure pour un preset destiné à
+                                        être réutilisé ou partagé (les tags sont des données personnelles du foyer).
+                                    </sl:field-description>
+                                </sl:field-content>
+                            </sl:field>
+                        </sl:field-group>
+                    </sl:card-content>
+                    <sl:card-footer border class="flex items-center gap-2">
+                        <sl:button as="a" th:href="@{/presets}" variant="outline" aria-keyshortcuts="Escape">
+                            [[#{common.cancel}]] <sl:kbd aria-hidden="true">Esc</sl:kbd>
+                        </sl:button>
+                        <sl:button type="submit" aria-keyshortcuts="Enter">
+                            [[#{common.save}]] <sl:kbd aria-hidden="true">Enter</sl:kbd>
+                        </sl:button>
+                    </sl:card-footer>
+                </sl:card>
+            </sl:form>
+        </main>
+    </sl:sidebar-inset>
+</sl:sidebar-provider>
+
+<script th:inline="javascript">
+    (function () {
+        var form = document.getElementById('preset-form');
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                window.location.href = /*[[@{/presets}]]*/ '/presets';
+                return;
+            }
+            if (event.key === 'Enter' && !event.shiftKey && event.target.tagName !== 'TEXTAREA') {
+                event.preventDefault();
+                form.requestSubmit();
+            }
+        });
+    })();
+</script>
+</body>
+</html>

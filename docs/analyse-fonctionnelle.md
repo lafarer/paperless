@@ -717,3 +717,31 @@ se construit dans `docs/backlog.md`.
   affiché comment) reste à spécifier avant implémentation.
 - **Cohérence des règles (§6.5)** : la liste des vérifications ci-dessus est un point de départ, à
   affiner une fois l'écran dessiné.
+
+## 15. Presets de configuration
+
+Demande hors découpage initial (§12), ajoutée après coup — voir tranche 17 du backlog. Un preset
+est un jeu nommé de types, catégories, tags et règles, prêt à l'emploi : un point de départ pour un
+nouveau foyer ou une nouvelle langue de documents, plutôt que de tout construire à la main depuis
+la review.
+
+- **Contenu** : types, catégories, tags et règles. Jamais les statistiques d'utilisation —
+  propres au foyer, sans rapport avec un jeu de définitions partageable.
+- **Deux origines** : intégrés (livrés avec l'application, lecture seule, pas de suppression) ou
+  personnels (sauvegardés depuis l'interface ou importés, modifiables, exportables, supprimables).
+- **Appliquer un preset remplace** entièrement les types, catégories, tags et règles actuels — pas
+  de fusion, pas de résolution de collision d'identifiant : plus simple à comprendre (« je démarre
+  avec ce preset »). Pour ne jamais rien perdre, l'ensemble actuel est automatiquement sauvegardé
+  comme un nouveau preset personnel avant le remplacement (sauf s'il est déjà vide, où rien n'est
+  à sauvegarder) ; le réappliquer plus tard restaure l'état précédent — c'est l'annulation. Les
+  statistiques d'utilisation des définitions actuelles sont réinitialisées à cette occasion ; le
+  nombre total de documents archivés, indépendant des définitions, ne l'est pas.
+- **Sauvegarder** l'ensemble actuel comme preset personnel : nommé par l'utilisateur, avec le choix
+  d'inclure ou non les tags. Les tags sont des valeurs concrètes du foyer (noms, plaques,
+  adresses) — à inclure pour une sauvegarde de secours, à exclure pour un preset destiné à être
+  réutilisé ou partagé ailleurs (y compris embarqué dans le dépôt, qui ne doit alors contenir que
+  des tags fictifs, comme tout le reste du dépôt).
+- **Exporter**/**importer** : un fichier autonome, au même format que le stockage (voir
+  architecture §8) — un preset exporté puis importé ailleurs redonne exactement le même contenu.
+  Un import est validé comme n'importe quelle définition avant d'être accepté (tokens de catégorie
+  connus, chemins de règle qui ne sortent pas de l'archive — §4.3).

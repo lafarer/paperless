@@ -1,6 +1,7 @@
 package be.lafargue.paperless.definitions;
 
 import be.lafargue.paperless.core.definitions.Category;
+import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
@@ -440,5 +441,39 @@ class YamlDefinitionsStoreTest {
                 .isInstanceOf(InvalidDefinitionException.class);
 
         assertThat(dir.resolve("rules.yaml")).doesNotExist();
+    }
+
+    @Test
+    void replaceAllOverwritesTypesCategoriesTagsAndRules(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"), new FakeUsageStore());
+        store.saveType(null, "Ancien", null, List.of("ancien"), MatchMode.ANY, List.of(), null, List.of(), true);
+
+        Type newType = new Type("nouveau", "Nouveau", null, new KeywordMatch(List.of("nouveau"), MatchMode.ANY),
+                List.of(), null, List.of(), true);
+        Category newCategory = new Category("personne", "Personne", null, null, true);
+        Tag newTag = new Tag("jean", "Jean", null, "personne", new KeywordMatch(List.of("jean"), MatchMode.ANY), true);
+        Rule newRule = new Rule("r-nouveau", "Règle", null, List.of("nouveau"), List.of(), "divers", null, List.of(), true);
+
+        store.replaceAll(List.of(newType), List.of(newCategory), List.of(newTag), List.of(newRule));
+
+        assertThat(store.current().types()).containsExactly(newType);
+        assertThat(store.current().categories()).containsExactly(newCategory);
+        assertThat(store.current().tags()).containsExactly(newTag);
+        assertThat(store.current().rules()).containsExactly(newRule);
+    }
+
+    @Test
+    void replaceAllRejectsAnInconsistentBundleAndWritesNothing(@TempDir Path tempDir) throws IOException {
+        Path dir = tempDir.resolve("definitions");
+        YamlDefinitionsStore store = new YamlDefinitionsStore(dir, new FakeUsageStore());
+        store.saveType(null, "Conserve", null, List.of("conserve"), MatchMode.ANY, List.of(), null, List.of(), true);
+
+        Rule escaping = new Rule("r", "R", null, List.of(), List.of(), "../../etc", null, List.of(), true);
+
+        assertThatThrownBy(() -> store.replaceAll(List.of(), List.of(), List.of(), List.of(escaping)))
+                .isInstanceOf(InvalidDefinitionException.class);
+
+        assertThat(store.current().types()).extracting(Type::id).containsExactly("conserve");
+        assertThat(store.current().rules()).isEmpty();
     }
 }

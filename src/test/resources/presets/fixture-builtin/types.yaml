@@ -1,0 +1,10 @@
+- id: "facture"
+  name: "Facture"
+  description: null
+  keywords:
+  - "facture"
+  mode: "ANY"
+  requestedCategoryIds: []
+  fileNameTemplate: null
+  preferredDateLabels: []
+  active: true

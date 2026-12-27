@@ -204,6 +204,24 @@ public class YamlDefinitionsStore implements DefinitionsStore {
         usageStore.delete(id);
     }
 
+    @Override
+    public synchronized void replaceAll(List<Type> types, List<Category> categories, List<Tag> tags,
+                                         List<Rule> rules) throws IOException {
+        Definitions candidate = new Definitions(types, categories, tags, rules);
+        List<ValidationError> errors = new ArrayList<>();
+        for (Type type : types) {
+            errors.addAll(StaticValidator.validate(type, candidate));
+        }
+        for (Rule rule : rules) {
+            errors.addAll(StaticValidator.validate(rule, candidate));
+        }
+        validateOrThrow(errors);
+        typesStore.write(types.stream().map(TypeRecord::from).toList());
+        categoriesStore.write(categories);
+        tagsStore.write(tags.stream().map(TagRecord::from).toList());
+        rulesStore.write(rules);
+    }
+
     private static void validateOrThrow(List<ValidationError> errors) {
         if (!errors.isEmpty()) {
             throw new InvalidDefinitionException(errors);
