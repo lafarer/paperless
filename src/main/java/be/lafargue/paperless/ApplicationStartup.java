@@ -31,6 +31,7 @@ public class ApplicationStartup implements ApplicationListener<WebServerInitiali
   @Override
   public void onApplicationEvent(WebServerInitializedEvent event) {
     this.port = event.getWebServer().getPort();
+    SingleInstanceGuard.recordPort(this.port);
   }
 
   @EventListener(ApplicationReadyEvent.class)
@@ -52,7 +53,7 @@ public class ApplicationStartup implements ApplicationListener<WebServerInitiali
     String localUrl = protocol + "://localhost:" + port + contextPath;
     log.info("----------------------------------------------------------");
     log.info(
-        "PaperworkApplication '{}' is running! Access URLs:", env.getProperty("spring.application.name"));
+        "PaperlessApplication '{}' is running! Access URLs:", env.getProperty("spring.application.name"));
     log.info("Local:       {}", localUrl);
     log.info("External:    {}://{}:{}{}", protocol, hostAddress, port, contextPath);
     log.info(
@@ -61,6 +62,15 @@ public class ApplicationStartup implements ApplicationListener<WebServerInitiali
             ? String.join(",", env.getDefaultProfiles())
             : String.join(",", env.getActiveProfiles()));
     log.info("----------------------------------------------------------");
-
+    // Explicit, not just inferred from Desktop.isDesktopSupported() (already false under prod's
+    // forced java.awt.headless=true): "never in prod" should read as a choice, not an accident.
+    if (PaperlessApplication.isLocalProfile()) {
+      BrowserOpener.open(localUrl);
+      // Skipped under DevTools too: a restart would re-run this and add a second, orphaned tray
+      // icon next to the first (nothing removes it, same reasoning as SingleInstanceGuard).
+      if (!PaperlessApplication.devToolsPresent()) {
+        TrayIconSupport.install(localUrl, messageSource);
+      }
+    }
   }
 }
