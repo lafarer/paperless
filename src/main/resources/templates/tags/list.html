@@ -30,6 +30,21 @@
                 </sl:alert-description>
             </sl:alert>
 
+            <div class="mb-4 max-w-xs">
+                <form method="get" th:action="@{/tags}" onchange="this.requestSubmit()">
+                    <input type="hidden" name="sort" th:value="${sort}"/>
+                    <sl:select name="filter" th:placeholder="#{tag.filter.placeholder}">
+                        <sl:select-item value="all" th:selected="${filter == 'all'}" th:text="#{tag.filter.all}">Tous</sl:select-item>
+                        <sl:select-group th:if="${not #lists.isEmpty(filterCategoryOptions)}" th:label="#{tag.filter.byCategory}">
+                            <sl:select-item th:each="option : ${filterCategoryOptions}" th:value="|category:${option.id}|"
+                                            th:selected="${filter == 'category:' + option.id}">
+                                [[${option.name}]]
+                            </sl:select-item>
+                        </sl:select-group>
+                    </sl:select>
+                </form>
+            </div>
+
             <sl:table id="tags-table" sticky-first-column>
                 <thead>
                 <tr>
@@ -39,7 +54,7 @@
                     <th th:text="#{common.mode}">Mode</th>
                     <th th:text="#{tag.searchValuesHeader}">Valeurs de recherche</th>
                     <th th:text="#{common.createdAt}">Créé le</th>
-                    <th><a th:href="@{/tags(sort='lastUsed')}" th:text="#{common.lastUsed}">Dernière utilisation</a></th>
+                    <th><a th:href="@{/tags(sort='lastUsed', filter=${filter})}" th:text="#{common.lastUsed}">Dernière utilisation</a></th>
                     <th th:text="#{common.usageCount}">Utilisations</th>
                     <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
                 </tr>

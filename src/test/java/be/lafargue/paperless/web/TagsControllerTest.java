@@ -75,6 +75,21 @@ class TagsControllerTest {
     }
 
     @Test
+    void filteringByCategoryShowsOnlyTagsOfThatCategory() throws Exception {
+        Category personne = new Category("personne", "Personne", null, "#3b82f6", true);
+        Category vehicule = new Category("vehicule", "Vehicule", null, "#ef4444", true);
+        Tag jean = new Tag("jean", "Jean", null, "personne", new KeywordMatch(List.of("jean"), MatchMode.ANY), true);
+        Tag kia = new Tag("kia", "Kia", null, "vehicule", new KeywordMatch(List.of("kia"), MatchMode.ANY), true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(), List.of(personne, vehicule), List.of(jean, kia), List.of()));
+
+        mockMvc.perform(get("/tags").param("filter", "category:personne"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Jean")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Kia"))));
+    }
+
+    @Test
     void newFormPrefillsCategoryAndValueFromQueryParams() throws Exception {
         Category personne = new Category("personne", "Personne", null, null, true);
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(personne), List.of(), List.of()));

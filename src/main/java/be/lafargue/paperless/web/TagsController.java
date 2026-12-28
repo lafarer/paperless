@@ -45,15 +45,22 @@ public class TagsController {
     }
 
     @GetMapping
-    public String list(@RequestParam(defaultValue = "default") String sort, Model model) {
+    public String list(@RequestParam(defaultValue = "default") String sort,
+                        @RequestParam(defaultValue = "all") String filter, Model model) {
         List<Tag> tags = definitionsStore.current().tags();
         if ("lastUsed".equals(sort)) {
             tags = usageStore.sortByLastUsed(tags, Tag::id);
+        }
+        if (filter != null && filter.startsWith("category:")) {
+            String categoryId = filter.substring("category:".length());
+            tags = tags.stream().filter(tag -> tag.categoryId().equals(categoryId)).toList();
         }
         model.addAttribute("tags", tags);
         model.addAttribute("categories", definitionsStore.current().categories());
         model.addAttribute("usageStats", usageStore.all());
         model.addAttribute("sort", sort);
+        model.addAttribute("filter", filter);
+        model.addAttribute("filterCategoryOptions", definitionsStore.current().categories());
         model.addAttribute("invalidMessagesByTagId", invalidityMessagesByTagId());
         return "tags/list";
     }
