@@ -16,9 +16,11 @@
         }
 
         /* La description peut tenir sur plusieurs lignes : sans largeur bornée, table-layout:auto
-           laisse la table déborder plutôt que de retourner à la ligne. */
+           laisse la table déborder plutôt que de retourner à la ligne. pre-wrap (et non normal)
+           conserve aussi les retours à la ligne saisis dans le <sl:textarea> du formulaire, que
+           "normal" aurait collapsés en simples espaces (comportement HTML par défaut). */
         #presets-table > tbody > tr > td:nth-child(3) {
-            white-space: normal;
+            white-space: pre-wrap;
             max-width: 28rem;
         }
     </style>
