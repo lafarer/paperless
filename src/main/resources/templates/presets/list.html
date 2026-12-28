@@ -4,22 +4,22 @@
     <meta charset="UTF-8"/>
     <title>Paperless — Presets</title>
     <th:block th:replace="~{fragments/shell :: head}"></th:block>
-    <!-- Seules la 1re colonne (Nom) et la dernière (Actions) doivent rester visibles au défilement
-         ici : pas de 2e colonne "nom" distincte de la 1re comme dans les autres listes (icône
-         d'état + nom), donc on annule par id la règle partagée qui fixe systématiquement la 2e
-         colonne de toute table sticky-first-column (paperless-utilities.css). -->
+    <!-- La 1re colonne (Nom) contient du texte de longueur variable, à la différence des autres
+         listes (icône d'état de largeur fixe) : --table-first-column-width (paperless-utilities.css)
+         force ici une largeur fixe avec ellipse, pour que la 2e colonne (Origine), rendue sticky par
+         la même règle partagée, reste à un décalage constant quelle que soit la longueur du nom. -->
     <style>
-        #presets-table > :is(thead, tbody, tfoot) > tr > :is(th, td):nth-child(2) {
-            position: static;
-            background-color: transparent;
-            border-inline-end: none;
-            z-index: auto;
+        #presets-table > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
-        @media (hover: hover) {
-            #presets-table > tbody > tr:hover > :nth-child(2) {
-                background-color: transparent;
-            }
+        /* La description peut tenir sur plusieurs lignes : sans largeur bornée, table-layout:auto
+           laisse la table déborder plutôt que de retourner à la ligne. */
+        #presets-table > tbody > tr > td:nth-child(3) {
+            white-space: normal;
+            max-width: 28rem;
         }
     </style>
 </head>
@@ -57,23 +57,23 @@
                 <sl:alert-description th:text="${presetError}">Erreur</sl:alert-description>
             </sl:alert>
 
-            <sl:table id="presets-table" sticky-first-column>
+            <sl:table id="presets-table" sticky-first-column style="--table-first-column-width:14rem;">
                 <thead>
                 <tr>
                     <th th:text="#{common.name}">Nom</th>
-                    <th th:text="#{common.descriptionOptional}">Description</th>
                     <th th:text="#{preset.originColumnHeader}">Origine</th>
+                    <th th:text="#{common.descriptionOptional}">Description</th>
                     <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:each="preset : ${presets}">
-                    <td><strong th:text="${preset.name}">Documents belges en français</strong></td>
-                    <td class="text-sm text-muted-foreground" th:text="${preset.description}"></td>
+                    <td><strong th:title="${preset.name}" th:text="${preset.name}">Documents belges en français</strong></td>
                     <td>
                         <sl:badge th:if="${preset.builtIn}" variant="secondary" th:text="#{preset.builtInBadge}">Intégré</sl:badge>
                         <sl:badge th:unless="${preset.builtIn}" variant="default" th:text="#{preset.personalBadge}">Personnel</sl:badge>
                     </td>
+                    <td class="text-sm text-muted-foreground" th:text="${preset.description}"></td>
                     <td data-align="end">
                         <form th:id="|preset-${preset.id}-apply|" method="post"
                               th:action="@{/presets/{id}/apply(id=${preset.id})}"></form>
