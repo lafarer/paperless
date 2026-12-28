@@ -526,6 +526,42 @@ class InboxControllerTest {
     }
 
     @Test
+    void dateCandidatesAreListedInChronologicalOrderRegardlessOfDocumentOrder() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        // L'échéance (juin, plus tardive) apparaît en premier dans le document, la date de facture
+        // (avril, plus ancienne) en second : l'affichage doit trier par date, pas par ordre de
+        // lecture (contrairement à la présélection par défaut, qui reste "la première du document").
+        ExtractedText text = new ExtractedText(List.of(
+                new Page(0, false, List.of(
+                        new Word("Echeance:", "echeance", new NormalizedRect(0.10, 0.10, 0.20, 0.12), 1.0),
+                        new Word("01/06/2023", "01062023", new NormalizedRect(0.25, 0.10, 0.40, 0.12), 1.0),
+                        new Word("Facture:", "facture", new NormalizedRect(0.10, 0.20, 0.20, 0.22), 1.0),
+                        new Word("17/04/2023", "17042023", new NormalizedRect(0.25, 0.20, 0.40, 0.22), 1.0)))));
+        StoredAnalysis analysis = new StoredAnalysis(1, "facture.pdf", "hash-pdf", AnalysisStatus.EXTRACTED, text,
+                Instant.parse("2026-12-22T10:00:00Z"), null, UserChoices.empty());
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(analysis));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
+
+        String body = mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // Restreint à la balise du combobox lui-même (rendue en <select> natif par Shadleaf) : le
+        // reste de la page (surlignage, texte extrait) répète les mêmes dates dans l'ordre du
+        // document, sans rapport avec ce tri.
+        int comboboxStart = body.indexOf("id=\"date-combobox\"");
+        int comboboxEnd = body.indexOf("</select>", comboboxStart);
+        String comboboxMarkup = body.substring(comboboxStart, comboboxEnd);
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                comboboxMarkup.indexOf("2023-04-17") < comboboxMarkup.indexOf("2023-06-01"),
+                "17/04/2023 (plus ancienne) devrait précéder 01/06/2023 dans la liste triée par date");
+    }
+
+    @Test
     void choosingADateCandidatePersistsItOnTheAnalysis() throws Exception {
         Path relativePath = Path.of("facture.pdf");
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");

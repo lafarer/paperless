@@ -489,6 +489,7 @@ public class InboxController {
         DateCandidate effectiveDate = DateResolution.effectiveDate(dateProposition, analysis.chosenDate(),
                 analysis.chosenDateLabel());
         List<DateOptionView> dateCandidateOptions = dateProposition.candidates().stream()
+                .sorted(Comparator.comparing(DateCandidate::date))
                 .map(candidate -> dateOptionView(candidate, candidate.equals(effectiveDate)))
                 .toList();
         model.addAttribute("dateCandidateOptions", dateCandidateOptions);
