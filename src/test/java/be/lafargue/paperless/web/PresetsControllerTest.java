@@ -9,6 +9,7 @@ import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.definitions.BuiltInPresetException;
 import be.lafargue.paperless.definitions.DefinitionsStore;
+import be.lafargue.paperless.definitions.DuplicatePresetNameException;
 import be.lafargue.paperless.definitions.PresetContent;
 import be.lafargue.paperless.definitions.PresetStore;
 import be.lafargue.paperless.definitions.PresetSummary;
@@ -114,6 +115,57 @@ class PresetsControllerTest {
     }
 
     @Test
+    void savingWithANameAlreadyTakenReRendersFormWithError() throws Exception {
+        when(presetStore.save(eq("Mon preset"), any(), any()))
+                .thenThrow(new DuplicatePresetNameException("Mon preset"));
+
+        mockMvc.perform(post("/presets").param("name", "Mon preset"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("existe déjà")));
+    }
+
+    @Test
+    void editFormPrefillsNameAndDescription() throws Exception {
+        when(presetStore.list()).thenReturn(List.of(
+                new PresetSummary("abc-123", "Mon preset", "desc", false)));
+
+        mockMvc.perform(get("/presets/{id}/edit", "abc-123"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Mon preset")))
+                .andExpect(content().string(containsString("desc")));
+    }
+
+    @Test
+    void editFormOfABuiltInPresetRedirectsWithAnErrorMessage() throws Exception {
+        when(presetStore.list()).thenReturn(List.of(
+                new PresetSummary("documents-belges-fr", "Documents belges en français", null, true)));
+
+        mockMvc.perform(get("/presets/{id}/edit", "documents-belges-fr"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/presets"))
+                .andExpect(flash().attributeExists("presetError"));
+    }
+
+    @Test
+    void renamingUpdatesNameAndDescription() throws Exception {
+        mockMvc.perform(post("/presets/{id}", "abc-123").param("name", "Nouveau nom").param("description", "nouvelle desc"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/presets"));
+
+        verify(presetStore).rename("abc-123", "Nouveau nom", "nouvelle desc");
+    }
+
+    @Test
+    void renamingWithANameAlreadyTakenReRendersFormWithError() throws Exception {
+        when(presetStore.rename(eq("abc-123"), eq("Pris"), any()))
+                .thenThrow(new DuplicatePresetNameException("Pris"));
+
+        mockMvc.perform(post("/presets/{id}", "abc-123").param("name", "Pris"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("existe déjà")));
+    }
+
+    @Test
     void overwritingAPresetIncludesTagsWhenChecked() throws Exception {
         Type type = facture();
         Tag tag = jean();
@@ -193,12 +245,14 @@ class PresetsControllerTest {
     }
 
     @Test
-    void exportingDownloadsAZipWithContentDisposition() throws Exception {
-        when(presetStore.exportZip("documents-belges-fr")).thenReturn(new byte[] {1, 2, 3});
+    void exportingDownloadsAZipNamedAfterTheSlugifiedPresetNameNotItsId() throws Exception {
+        when(presetStore.exportZip("abc-123")).thenReturn(new byte[] {1, 2, 3});
+        when(presetStore.list()).thenReturn(List.of(
+                new PresetSummary("abc-123", "Documents belges en français", null, false)));
 
-        mockMvc.perform(get("/presets/{id}/export", "documents-belges-fr"))
+        mockMvc.perform(get("/presets/{id}/export", "abc-123"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Content-Disposition", containsString("documents-belges-fr.zip")));
+                .andExpect(header().string("Content-Disposition", containsString("documents-belges-en-francais.zip")));
     }
 
     @Test

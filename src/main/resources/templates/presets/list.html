@@ -63,6 +63,8 @@
                     <th th:text="#{common.name}">Nom</th>
                     <th th:text="#{preset.originColumnHeader}">Origine</th>
                     <th th:text="#{common.descriptionOptional}">Description</th>
+                    <th th:text="#{common.createdAt}">Créé le</th>
+                    <th th:text="#{common.updatedAt}">Modifié le</th>
                     <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
                 </tr>
                 </thead>
@@ -74,6 +76,8 @@
                         <sl:badge th:unless="${preset.builtIn}" variant="default" th:text="#{preset.personalBadge}">Personnel</sl:badge>
                     </td>
                     <td class="text-sm text-muted-foreground" th:text="${preset.description}"></td>
+                    <td th:text="${preset.createdAt != null ? #temporals.format(preset.createdAt, 'dd/MM/yyyy') : '—'}">01/01/2026</td>
+                    <td th:text="${preset.updatedAt != null ? #temporals.format(preset.updatedAt, 'dd/MM/yyyy') : '—'}">01/01/2026</td>
                     <td data-align="end">
                         <form th:id="|preset-${preset.id}-apply|" method="post"
                               th:action="@{/presets/{id}/apply(id=${preset.id})}"></form>
@@ -87,6 +91,10 @@
                                 <sl:icon name="ellipsis"/>
                             </sl:dropdown-menu-trigger>
                             <sl:dropdown-menu-content align="end">
+                                <sl:dropdown-menu-item th:unless="${preset.builtIn}" as="a"
+                                                        th:href="@{/presets/{id}/edit(id=${preset.id})}">
+                                    <sl:icon name="pencil"/>[[#{common.edit}]]
+                                </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item th:attr="commandfor=|apply-${preset.id}|" command="show-modal">
                                     <sl:icon name="play"/>[[#{preset.applyAction}]]
                                 </sl:dropdown-menu-item>
@@ -105,7 +113,7 @@
                         </sl:dropdown-menu>
                     </td>
                 </tr>
-                <sl:table-empty colspan="4" th:if="${#lists.isEmpty(presets)}"/>
+                <sl:table-empty colspan="6" th:if="${#lists.isEmpty(presets)}"/>
                 </tbody>
             </sl:table>
 

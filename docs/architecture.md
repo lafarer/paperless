@@ -350,13 +350,24 @@ plus récente du code a ajouté prend sa valeur par défaut plutôt que de faire
 chargement — un fichier écrit par une version antérieure doit rester lisible après une mise à jour.
 
 **Presets (tranche 17).** Un preset est un dossier `<id>/` contenant `manifest.yaml` (`name`,
-`description` — l'id est le nom du dossier, jamais répété dans le manifeste) et les 4 fichiers de
-définitions au même format que `definitions/*.yaml` (`types.yaml`, `categories.yaml`, `tags.yaml`,
-`rules.yaml`) — aucun nouveau format inventé. Les presets personnels vivent sous
-`PAPERLESS_DATA/presets/<id>/` ; les presets intégrés sont lus en lecture seule depuis le classpath
-(`src/main/resources/presets/<id>/`), listés via `PathMatchingResourcePatternResolver` sur
+`description`, `createdAt`, `updatedAt` — l'id est le nom du dossier, jamais répété dans le
+manifeste) et les 4 fichiers de définitions au même format que `definitions/*.yaml` (`types.yaml`,
+`categories.yaml`, `tags.yaml`, `rules.yaml`) — aucun nouveau format inventé. Les presets personnels
+vivent sous `PAPERLESS_DATA/presets/<id>/` ; les presets intégrés sont lus en lecture seule depuis le
+classpath (`src/main/resources/presets/<id>/`), listés via `PathMatchingResourcePatternResolver` sur
 `classpath*:presets/*/manifest.yaml` — aucun index à maintenir à jour, un dossier ajouté sous
 `src/main/resources/presets/` est détecté automatiquement au démarrage suivant.
+
+**Identifiant (extension demandée après coup).** `id` est un UUID aléatoire attribué à la création
+d'un preset personnel, jamais recalculé ensuite (ni au renommage : pas de mécanisme D17 ici, rien
+d'autre ne référence un preset par id). Le nom, lui, doit être unique (intégrés et personnels
+confondus, comparé slugifié pour ignorer casse/accents) : `DuplicatePresetNameException` sinon — il
+sert à l'export (nom de fichier `.zip` slugifié depuis le nom, jamais depuis l'UUID, illisible) et à
+l'identification à l'écran. `createdAt`/`updatedAt` (`LocalDate`, même convention que
+`UsageStats`) absents d'un manifeste antérieur à cette extension (ou d'un preset intégré) restent
+`null` plutôt que de faire échouer le chargement (tolérance à l'évolution du format, cohérent avec le
+reste du stockage JSON/YAML). `updatedAt` est rafraîchi par `PresetStore.rename` (nom/description
+seuls, jamais le contenu ni l'id) et par `overwrite` (le contenu est aussi une modification).
 
 Export/import : les 5 fichiers du dossier, zippés à plat (pas de sous-dossier dans l'archive) — un
 export dézippé est directement le dossier à déposer sous `src/main/resources/presets/<id>/`.

@@ -473,3 +473,20 @@ Réfs : analyse §15 · architecture §5 (port `PresetStore`), §8 (format).
 - Les statistiques d'utilisation des définitions remplacées sont réinitialisées (même mécanisme que
   `InboxController.resetAllStats` déjà existant), le compteur global de validations n'est pas
   concerné — distinction déjà établie par cet écran.
+
+**Extension demandée après coup : remplacer un preset personnel, l'éditer, et dates affichées.**
+- **Remplacer** un preset personnel par la configuration actuelle (`/presets/{id}/overwrite`) : plus
+  rapide que supprimer puis resauvegarder un preset du même nom. Réécrit le contenu sous le même
+  id/nom/description (case « Inclure les tags » à la confirmation, comme à la sauvegarde initiale).
+  Pas de sauvegarde automatique de filet de sécurité ici (à la différence d'« Appliquer ») : action
+  volontaire déjà confirmée, comme « Supprimer » aujourd'hui.
+- **Éditer** le nom et la description d'un preset personnel (`/presets/{id}/edit`), sans toucher à
+  son contenu ni à son id.
+- **Identifiant** devenu un UUID (au lieu d'un slug du nom) : le nom peut changer librement sans
+  jamais affecter l'id, jamais recalculé (pas de mécanisme D17 ici — rien d'autre ne référence un
+  preset par id). En contrepartie, le **nom doit être unique** (intégrés et personnels confondus) :
+  il sert désormais au nom de fichier à l'export (slugifié, pas l'UUID, illisible) et à
+  l'identification à l'écran.
+- **Dates** « Créé le » / « Modifié le » affichées dans la liste (vides pour un preset intégré, ou
+  personnel sauvegardé avant cette extension). `updatedAt` est rafraîchi par un renommage et par un
+  remplacement de contenu (les deux sont des modifications).

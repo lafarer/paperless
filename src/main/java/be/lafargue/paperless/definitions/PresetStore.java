@@ -17,11 +17,20 @@ public interface PresetStore {
     PresetContent read(String id) throws IOException;
 
     /**
-     * Sauvegarde {@code content} comme nouveau preset personnel. {@code id} dérivé du nom
-     * (slugifié), suffixe {@code _2}, {@code _3}... si déjà pris (par un preset intégré ou
-     * personnel).
+     * Sauvegarde {@code content} comme nouveau preset personnel, sous un nouvel identifiant opaque
+     * (UUID, jamais réutilisé ni recalculé ensuite — aucune cascade n'en dépend, à la différence
+     * des types/catégories/tags/règles, D17). {@code name} sert à l'export et à l'identification à
+     * l'écran : doit être unique (intégrés et personnels confondus, comparé normalisé/slugifié),
+     * {@link DuplicatePresetNameException} sinon.
      */
     PresetSummary save(String name, String description, PresetContent content) throws IOException;
+
+    /**
+     * Renomme un preset personnel existant (nom et description seulement, jamais le contenu ni
+     * l'id). Mêmes règles d'unicité du nom que {@link #save}. Erreur si {@code id} est un preset
+     * intégré ou n'existe pas.
+     */
+    PresetSummary rename(String id, String name, String description) throws IOException;
 
     /**
      * Remplace le contenu (types/catégories/tags/règles) d'un preset personnel existant, sous le

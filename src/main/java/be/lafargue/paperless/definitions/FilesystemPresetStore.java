@@ -22,12 +22,13 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -88,37 +89,72 @@ public class FilesystemPresetStore implements PresetStore {
 
     @Override
     public synchronized PresetSummary save(String name, String description, PresetContent content) throws IOException {
-        String id = freeId(name);
+        requireUniqueName(name, null);
+        String id = UUID.randomUUID().toString();
         Path dir = presetsDir.resolve(id);
         Files.createDirectories(dir);
-        mapper.writeValue(dir.resolve("manifest.yaml").toFile(), new PresetManifestFile(name, description));
+        LocalDate now = LocalDate.now();
+        mapper.writeValue(dir.resolve("manifest.yaml").toFile(), new PresetManifestFile(name, description, now, now));
         mapper.writeValue(dir.resolve("types.yaml").toFile(),
                 content.types().stream().map(TypeRecord::from).toList());
         mapper.writeValue(dir.resolve("categories.yaml").toFile(), content.categories());
         mapper.writeValue(dir.resolve("tags.yaml").toFile(),
                 content.tags().stream().map(TagRecord::from).toList());
         mapper.writeValue(dir.resolve("rules.yaml").toFile(), content.rules());
-        return new PresetSummary(id, name, description, false);
+        return new PresetSummary(id, name, description, false, now, now);
+    }
+
+    @Override
+    public synchronized PresetSummary rename(String id, String name, String description) throws IOException {
+        PresetManifestFile manifest = personalManifest(id);
+        requireUniqueName(name, id);
+        LocalDate updatedAt = LocalDate.now();
+        Path manifestFile = presetsDir.resolve(id).resolve("manifest.yaml");
+        mapper.writeValue(manifestFile.toFile(), new PresetManifestFile(name, description, manifest.createdAt(), updatedAt));
+        return new PresetSummary(id, name, description, false, manifest.createdAt(), updatedAt);
     }
 
     @Override
     public synchronized PresetSummary overwrite(String id, PresetContent content) throws IOException {
-        if (isBuiltIn(id)) {
-            throw new BuiltInPresetException(id);
-        }
+        PresetManifestFile manifest = personalManifest(id);
         Path dir = presetsDir.resolve(id);
-        Path manifestFile = dir.resolve("manifest.yaml");
-        if (!Files.isDirectory(dir) || !Files.exists(manifestFile)) {
-            throw new PresetNotFoundException(id);
-        }
-        PresetManifestFile manifest = mapper.readValue(manifestFile.toFile(), PresetManifestFile.class);
+        LocalDate updatedAt = LocalDate.now();
+        mapper.writeValue(dir.resolve("manifest.yaml").toFile(),
+                new PresetManifestFile(manifest.name(), manifest.description(), manifest.createdAt(), updatedAt));
         mapper.writeValue(dir.resolve("types.yaml").toFile(),
                 content.types().stream().map(TypeRecord::from).toList());
         mapper.writeValue(dir.resolve("categories.yaml").toFile(), content.categories());
         mapper.writeValue(dir.resolve("tags.yaml").toFile(),
                 content.tags().stream().map(TagRecord::from).toList());
         mapper.writeValue(dir.resolve("rules.yaml").toFile(), content.rules());
-        return new PresetSummary(id, manifest.name(), manifest.description(), false);
+        return new PresetSummary(id, manifest.name(), manifest.description(), false, manifest.createdAt(), updatedAt);
+    }
+
+    /** Lit le manifeste d'un preset personnel existant. Erreur si intégré ou introuvable. */
+    private PresetManifestFile personalManifest(String id) throws IOException {
+        if (isBuiltIn(id)) {
+            throw new BuiltInPresetException(id);
+        }
+        Path manifestFile = presetsDir.resolve(id).resolve("manifest.yaml");
+        if (!Files.exists(manifestFile)) {
+            throw new PresetNotFoundException(id);
+        }
+        return mapper.readValue(manifestFile.toFile(), PresetManifestFile.class);
+    }
+
+    /**
+     * Le nom sert à l'export et à l'identification à l'écran (intégrés et personnels confondus) :
+     * doit être unique, comparé normalisé (slugifié) pour éviter deux noms qui ne diffèrent que par
+     * la casse ou les accents. {@code excludedId} exclut le preset lui-même lors d'un renommage.
+     */
+    private void requireUniqueName(String name, String excludedId) {
+        String normalized = Slugifier.slugify(name);
+        boolean taken = list().stream()
+                .filter(preset -> !preset.id().equals(excludedId))
+                .anyMatch(preset -> Slugifier.slugify(preset.name()).equals(normalized));
+        if (taken) {
+            throw new DuplicatePresetNameException(name);
+        }
     }
 
     @Override
@@ -228,23 +264,10 @@ public class FilesystemPresetStore implements PresetStore {
                 }
                 PresetManifestFile manifest = mapper.readValue(manifestFile.toFile(), PresetManifestFile.class);
                 result.add(new PresetSummary(dir.getFileName().toString(), manifest.name(), manifest.description(),
-                        false));
+                        false, manifest.createdAt(), manifest.updatedAt()));
             }
         }
         return result;
-    }
-
-    private String freeId(String name) {
-        String base = Slugifier.slugify(name);
-        Set<String> existingIds = list().stream().map(PresetSummary::id).collect(Collectors.toSet());
-        if (!existingIds.contains(base)) {
-            return base;
-        }
-        int suffix = 2;
-        while (existingIds.contains(base + "-" + suffix)) {
-            suffix++;
-        }
-        return base + "-" + suffix;
     }
 
     private interface EntryOpener {

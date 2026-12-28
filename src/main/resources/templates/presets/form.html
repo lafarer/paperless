@@ -13,10 +13,12 @@
         <sl:site-header>
             <sl:sidebar-trigger/>
             <sl:button as="a" th:href="@{/presets}" variant="ghost" size="sm">&larr; [[#{nav.presets}]]</sl:button>
-            <h1 class="text-base font-semibold" th:text="#{preset.saveCurrentTitle}">Sauvegarder l'ensemble actuel</h1>
+            <h1 class="text-base font-semibold"
+                th:text="${editing} ? #{preset.editTitle} : #{preset.saveCurrentTitle}">Sauvegarder l'ensemble actuel</h1>
         </sl:site-header>
         <main class="p-6">
-            <sl:form id="preset-form" th:object="${form}" th:action="@{/presets}" method="post" novalidate>
+            <sl:form id="preset-form" th:object="${form}"
+                     th:action="${editing} ? @{${formAction}} : @{/presets}" method="post" novalidate>
                 <sl:card>
                     <sl:card-content>
                         <sl:field-group>
@@ -31,7 +33,7 @@
                                 <sl:textarea/>
                             </sl:field>
 
-                            <sl:field th:field="*{includeTags}" orientation="horizontal">
+                            <sl:field th:if="${not editing}" th:field="*{includeTags}" orientation="horizontal">
                                 <sl:switch/>
                                 <sl:field-content>
                                     <sl:field-label th:text="#{preset.includeTagsLabel}">Inclure les tags</sl:field-label>

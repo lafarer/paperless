@@ -49,21 +49,96 @@ class FilesystemPresetStoreTest {
 
         PresetSummary saved = store.save("Mon preset", "desc", content);
 
-        assertThat(saved.id()).isEqualTo("mon-preset");
+        assertThat(saved.id()).isNotBlank();
         assertThat(saved.builtIn()).isFalse();
+        assertThat(saved.createdAt()).isEqualTo(saved.updatedAt());
         assertThat(store.list()).contains(saved);
-        assertThat(store.read("mon-preset").types()).containsExactly(facture());
+        assertThat(store.read(saved.id()).types()).containsExactly(facture());
     }
 
     @Test
-    void savingWithACollidingNameGetsASuffixedId(@TempDir Path tempDir) throws IOException {
+    void savingWithANameAlreadyTakenThrows(@TempDir Path tempDir) throws IOException {
         FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
         PresetContent content = new PresetContent(List.of(), List.of(), List.of(), List.of());
 
         store.save("Mon preset", null, content);
-        PresetSummary second = store.save("Mon preset", null, content);
 
-        assertThat(second.id()).isEqualTo("mon-preset-2");
+        assertThatThrownBy(() -> store.save("Mon preset", null, content))
+                .isInstanceOf(DuplicatePresetNameException.class);
+    }
+
+    @Test
+    void savingWithANameCollidingOnlyByCaseOrAccentsThrows(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetContent content = new PresetContent(List.of(), List.of(), List.of(), List.of());
+
+        store.save("Électricité", null, content);
+
+        assertThatThrownBy(() -> store.save("electricite", null, content))
+                .isInstanceOf(DuplicatePresetNameException.class);
+    }
+
+    @Test
+    void savingWithANameAlreadyUsedByABuiltInPresetThrows(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+
+        assertThatThrownBy(() -> store.save("Preset de test", null,
+                new PresetContent(List.of(), List.of(), List.of(), List.of())))
+                .isInstanceOf(DuplicatePresetNameException.class);
+    }
+
+    @Test
+    void renamingAPersonalPresetUpdatesNameAndDescriptionOnlyAndRefreshesUpdatedAt(@TempDir Path tempDir)
+            throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetSummary saved = store.save("Mon preset", "desc",
+                new PresetContent(List.of(facture()), List.of(), List.of(), List.of()));
+
+        PresetSummary renamed = store.rename(saved.id(), "Renommé", "nouvelle desc");
+
+        assertThat(renamed.id()).isEqualTo(saved.id());
+        assertThat(renamed.name()).isEqualTo("Renommé");
+        assertThat(renamed.description()).isEqualTo("nouvelle desc");
+        assertThat(renamed.createdAt()).isEqualTo(saved.createdAt());
+        assertThat(store.read(saved.id()).types()).containsExactly(facture());
+    }
+
+    @Test
+    void renamingToANameAlreadyTakenThrowsAndChangesNothing(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetContent content = new PresetContent(List.of(), List.of(), List.of(), List.of());
+        store.save("Premier", null, content);
+        PresetSummary second = store.save("Second", null, content);
+
+        assertThatThrownBy(() -> store.rename(second.id(), "Premier", null))
+                .isInstanceOf(DuplicatePresetNameException.class);
+        assertThat(store.read(second.id()).types()).isEmpty();
+    }
+
+    @Test
+    void renamingAPresetToItsOwnCurrentNameIsAllowed(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetSummary saved = store.save("Mon preset", null, new PresetContent(List.of(), List.of(), List.of(), List.of()));
+
+        PresetSummary renamed = store.rename(saved.id(), "Mon preset", "desc ajoutée");
+
+        assertThat(renamed.description()).isEqualTo("desc ajoutée");
+    }
+
+    @Test
+    void renamingABuiltInPresetThrows(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+
+        assertThatThrownBy(() -> store.rename("fixture-builtin", "Autre nom", null))
+                .isInstanceOf(BuiltInPresetException.class);
+    }
+
+    @Test
+    void renamingAnUnknownPresetThrows(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+
+        assertThatThrownBy(() -> store.rename("inconnu", "Autre nom", null))
+                .isInstanceOf(PresetNotFoundException.class);
     }
 
     @Test

@@ -1,8 +1,10 @@
 package be.lafargue.paperless.web;
 
 import be.lafargue.paperless.core.definitions.Definitions;
+import be.lafargue.paperless.core.naming.Slugifier;
 import be.lafargue.paperless.definitions.BuiltInPresetException;
 import be.lafargue.paperless.definitions.DefinitionsStore;
+import be.lafargue.paperless.definitions.DuplicatePresetNameException;
 import be.lafargue.paperless.definitions.InvalidDefinitionException;
 import be.lafargue.paperless.definitions.InvalidPresetArchiveException;
 import be.lafargue.paperless.definitions.PresetContent;
@@ -63,6 +65,7 @@ public class PresetsController {
     @GetMapping("/new")
     public String newForm(Model model) {
         model.addAttribute("form", new PresetForm());
+        model.addAttribute("editing", false);
         return "presets/form";
     }
 
@@ -72,14 +75,55 @@ public class PresetsController {
         if (form.getName() == null || form.getName().isBlank()) {
             bindingResult.rejectValue("name", "required", "Le nom est obligatoire.");
         }
-        if (bindingResult.hasErrors()) {
-            model.addAttribute("form", form);
-            return "presets/form";
+        if (!bindingResult.hasErrors()) {
+            try {
+                Definitions current = definitionsStore.current();
+                PresetContent content = form.isIncludeTags() ? PresetContent.from(current) : PresetContent.withoutTags(current);
+                presetStore.save(form.getName(), form.getDescription(), content);
+                return "redirect:/presets";
+            } catch (DuplicatePresetNameException e) {
+                bindingResult.rejectValue("name", "duplicate", e.getMessage());
+            }
         }
-        Definitions current = definitionsStore.current();
-        PresetContent content = form.isIncludeTags() ? PresetContent.from(current) : PresetContent.withoutTags(current);
-        presetStore.save(form.getName(), form.getDescription(), content);
-        return "redirect:/presets";
+        model.addAttribute("form", form);
+        model.addAttribute("editing", false);
+        return "presets/form";
+    }
+
+    @GetMapping("/{id}/edit")
+    public String editForm(@PathVariable String id, Model model) {
+        PresetSummary preset = presetStore.list().stream().filter(p -> p.id().equals(id)).findFirst()
+                .orElseThrow(() -> new PresetNotFoundException(id));
+        if (preset.builtIn()) {
+            throw new BuiltInPresetException(id);
+        }
+        PresetForm form = new PresetForm();
+        form.setName(preset.name());
+        form.setDescription(preset.description());
+        model.addAttribute("form", form);
+        model.addAttribute("editing", true);
+        model.addAttribute("formAction", "/presets/" + id);
+        return "presets/form";
+    }
+
+    @PostMapping("/{id}")
+    public String rename(@PathVariable String id, @ModelAttribute("form") PresetForm form,
+                          BindingResult bindingResult, Model model) throws IOException {
+        if (form.getName() == null || form.getName().isBlank()) {
+            bindingResult.rejectValue("name", "required", "Le nom est obligatoire.");
+        }
+        if (!bindingResult.hasErrors()) {
+            try {
+                presetStore.rename(id, form.getName(), form.getDescription());
+                return "redirect:/presets";
+            } catch (DuplicatePresetNameException e) {
+                bindingResult.rejectValue("name", "duplicate", e.getMessage());
+            }
+        }
+        model.addAttribute("form", form);
+        model.addAttribute("editing", true);
+        model.addAttribute("formAction", "/presets/" + id);
+        return "presets/form";
     }
 
     @PostMapping("/{id}/overwrite")
@@ -112,10 +156,12 @@ public class PresetsController {
     @GetMapping("/{id}/export")
     public ResponseEntity<byte[]> export(@PathVariable String id) throws IOException {
         byte[] zip = presetStore.exportZip(id);
+        String name = presetStore.list().stream().filter(preset -> preset.id().equals(id))
+                .findFirst().map(PresetSummary::name).orElse(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.valueOf("application/zip"))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(id + ".zip").build().toString())
+                        ContentDisposition.attachment().filename(Slugifier.slugify(name) + ".zip").build().toString())
                 .body(zip);
     }
 
@@ -145,6 +191,12 @@ public class PresetsController {
 
     @ExceptionHandler(InvalidPresetArchiveException.class)
     public String handleInvalidArchive(InvalidPresetArchiveException e, RedirectAttributes redirectAttributes) {
+        redirectAttributes.addFlashAttribute("presetError", e.getMessage());
+        return "redirect:/presets";
+    }
+
+    @ExceptionHandler(DuplicatePresetNameException.class)
+    public String handleDuplicateName(DuplicatePresetNameException e, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("presetError", e.getMessage());
         return "redirect:/presets";
     }
