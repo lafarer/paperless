@@ -220,6 +220,10 @@
                                     <sl:icon name="eye-off" class="eye-off-icon"/>
                                 </sl:toggle>
                             </div>
+                            <p th:if="${chosenTypeDescription != null and not #strings.isEmpty(chosenTypeDescription)}"
+                               class="text-sm text-muted-foreground" th:text="${chosenTypeDescription}">
+                                Description du type.
+                            </p>
 
                             <div th:each="categoryView : ${tagCategories}" class="flex items-center gap-3">
                                 <sl:label th:for="|tag-combobox-${categoryView.category.id}|" style="min-width:4.5rem;"

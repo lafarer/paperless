@@ -441,6 +441,7 @@ public class InboxController {
 
         List<Type> allTypes = definitionsStore.current().types();
         Optional<Type> effectiveType = allTypes.stream().filter(type -> type.id().equals(effectiveTypeId)).findFirst();
+        model.addAttribute("chosenTypeDescription", effectiveType.map(Type::description).orElse(null));
 
         List<Category> activeCategories = definitionsStore.current().categories().stream()
                 .filter(Category::active).toList();

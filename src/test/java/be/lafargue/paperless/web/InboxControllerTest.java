@@ -546,6 +546,25 @@ class InboxControllerTest {
     }
 
     @Test
+    void documentPageShowsTheChosenTypeDescription() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        Type ficheDePaie = new Type("fiche-de-paie", "Fiche de paie", "Paie mensuelle versée par l'employeur",
+                new KeywordMatch(List.of("fiche"), MatchMode.ANY), List.of(), null, List.of(), true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(ficheDePaie), List.of(), List.of(), List.of()));
+        when(analysisStore.find("hash-pdf"))
+                .thenReturn(Optional.of(extractedAnalysis("hash-pdf", "rien", "fiche-de-paie")));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
+
+        mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Paie mensuelle versée par l&#39;employeur")));
+    }
+
+    @Test
     void documentPageShowsDetectedDateCandidate() throws Exception {
         Path relativePath = Path.of("facture.pdf");
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
