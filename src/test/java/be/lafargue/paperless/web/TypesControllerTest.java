@@ -312,6 +312,39 @@ class TypesControllerTest {
     }
 
     @Test
+    void filteringByRuleShowsOnlyTypesCitedByThatRule() throws Exception {
+        Type facture = new Type("facture", "Facture", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
+        Type salaire = new Type("salaire", "Salaire", null,
+                new KeywordMatch(List.of("salaire"), MatchMode.ANY), List.of(), null, List.of(), true);
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), List.of(), "divers", null,
+                null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture, salaire), List.of(), List.of(), List.of(rule)));
+
+        mockMvc.perform(get("/types").param("filter", "rule:r-facture"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Facture")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Salaire"))));
+    }
+
+    @Test
+    void filteringByCategoryShowsOnlyTypesRequestingThatCategory() throws Exception {
+        Category vehicule = new Category("vehicule", "Véhicule", null, "#3b82f6", true);
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of("vehicule"), "{vehicule}", List.of(), true);
+        Type salaire = new Type("salaire", "Salaire", null,
+                new KeywordMatch(List.of("salaire"), MatchMode.ANY), List.of(), null, List.of(), true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture, salaire), List.of(vehicule), List.of(), List.of()));
+
+        mockMvc.perform(get("/types").param("filter", "category:vehicule"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Facture")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Salaire"))));
+    }
+
+    @Test
     void listShowsTheInvalidIconForATypeDemandingADisabledCategory() throws Exception {
         Category disabled = new Category("vehicule", "Véhicule", null, null, false);
         Type type = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),

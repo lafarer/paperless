@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Controller
@@ -54,18 +55,43 @@ public class TypesController {
     }
 
     @GetMapping
-    public String list(@RequestParam(defaultValue = "default") String sort, Model model) {
+    public String list(@RequestParam(defaultValue = "default") String sort,
+                        @RequestParam(defaultValue = "all") String filter, Model model) {
         List<Type> types = definitionsStore.current().types();
         if ("lastUsed".equals(sort)) {
             types = usageStore.sortByLastUsed(types, Type::id);
         }
+        types = filterTypes(types, filter);
         model.addAttribute("types", types);
         model.addAttribute("categories", definitionsStore.current().categories());
         model.addAttribute("usageStats", usageStore.all());
         model.addAttribute("sort", sort);
+        model.addAttribute("filter", filter);
+        model.addAttribute("filterRuleOptions", definitionsStore.current().rules());
+        model.addAttribute("filterCategoryOptions", definitionsStore.current().categories());
         model.addAttribute("staticErrorsByTypeId", staticErrorsByTypeId(types));
         model.addAttribute("rulesByTypeId", rulesByTypeId());
         return "types/list";
+    }
+
+    /** Filtre la liste des types par règle (qui le cite) ou par catégorie (qu'il demande). */
+    private List<Type> filterTypes(List<Type> types, String filter) {
+        if (filter == null || "all".equals(filter)) {
+            return types;
+        }
+        if (filter.startsWith("rule:")) {
+            String ruleId = filter.substring("rule:".length());
+            Set<String> typeIdsForRule = definitionsStore.current().rules().stream()
+                    .filter(rule -> rule.id().equals(ruleId))
+                    .flatMap(rule -> rule.typeIds().stream())
+                    .collect(Collectors.toSet());
+            return types.stream().filter(type -> typeIdsForRule.contains(type.id())).toList();
+        }
+        if (filter.startsWith("category:")) {
+            String categoryId = filter.substring("category:".length());
+            return types.stream().filter(type -> type.requestedCategoryIds().contains(categoryId)).toList();
+        }
+        return types;
     }
 
     private Map<String, List<Rule>> rulesByTypeId() {

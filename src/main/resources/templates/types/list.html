@@ -31,6 +31,27 @@
 
             <th:block th:replace="~{fragments/usage :: citingRulesAlert(${citingRules})}"></th:block>
 
+            <div class="mb-4 max-w-xs">
+                <form method="get" th:action="@{/types}" onchange="this.requestSubmit()">
+                    <input type="hidden" name="sort" th:value="${sort}"/>
+                    <sl:select name="filter" th:placeholder="#{type.filter.placeholder}">
+                        <sl:select-item value="all" th:selected="${filter == 'all'}" th:text="#{type.filter.all}">Tous</sl:select-item>
+                        <sl:select-group th:if="${not #lists.isEmpty(filterRuleOptions)}" th:label="#{type.filter.byRule}">
+                            <sl:select-item th:each="option : ${filterRuleOptions}" th:value="|rule:${option.id}|"
+                                            th:selected="${filter == 'rule:' + option.id}">
+                                [[${option.name}]]
+                            </sl:select-item>
+                        </sl:select-group>
+                        <sl:select-group th:if="${not #lists.isEmpty(filterCategoryOptions)}" th:label="#{type.filter.byCategory}">
+                            <sl:select-item th:each="option : ${filterCategoryOptions}" th:value="|category:${option.id}|"
+                                            th:selected="${filter == 'category:' + option.id}">
+                                [[${option.name}]]
+                            </sl:select-item>
+                        </sl:select-group>
+                    </sl:select>
+                </form>
+            </div>
+
             <sl:table id="types-table" sticky-first-column>
                 <thead>
                 <tr>
@@ -42,7 +63,7 @@
                     <th th:text="#{nav.categories}">Catégories</th>
                     <th th:text="#{type.rulesColumnHeader}">Règles</th>
                     <th th:text="#{common.createdAt}">Créé le</th>
-                    <th><a th:href="@{/types(sort='lastUsed')}" th:text="#{common.lastUsed}">Dernière utilisation</a></th>
+                    <th><a th:href="@{/types(sort='lastUsed', filter=${filter})}" th:text="#{common.lastUsed}">Dernière utilisation</a></th>
                     <th th:text="#{common.usageCount}">Utilisations</th>
                     <th><span class="sl-sr-only" th:text="#{common.table.actions}">Actions</span></th>
                 </tr>
