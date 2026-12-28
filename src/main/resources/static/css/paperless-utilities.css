@@ -75,32 +75,39 @@
 /* conteneurs d'erreur toujours présents (cible fixe pour hx-swap-oob), masqués quand vides */
 .field-error:empty { display: none; }
 
-/* Listes (inbox, types, catégories, tags, règles) : la 2e colonne (nom) et la dernière (Actions)
-   restent visibles quand la table défile latéralement (sl:table n'offre qu'un sticky-first-column,
-   pas de 2e colonne ni de dernière colonne). La 1re colonne (icône d'état/d'alerte) est gérée par
-   sticky-first-column sur sl:table. Toute table utilisant sticky-first-column en bénéficie
-   automatiquement.
+/* isolation sur la 1re colonne de TOUTE table sticky-first-column (indépendant de la largeur
+   forcée ci-dessous) : contourne un bug de rendu Chrome/WebKit où, dans une table
+   border-collapse, une cellule position:sticky peut se faire recouvrir par sa voisine pendant un
+   scroll horizontal. */
+.table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
+  isolation: isolate;
+}
+
+/* Listes (inbox, types, catégories, tags, règles, presets) : la 2e colonne et la dernière
+   (Actions) restent visibles au défilement latéral (sl:table n'offre qu'un sticky-first-column,
+   pas de 2e colonne ni de dernière colonne). Opt-in via la classe .table-sticky-second-column sur
+   <sl:table> : la 1re colonne n'a pas toujours une largeur bornée qui s'y prête (ex. historique,
+   où origine et destination sont des chemins de longueur variable — y appliquer ce mécanisme
+   écraserait la 1re colonne et ferait chevaucher la 2e dessus).
 
    --table-first-column-width (posée sur <sl:table>, défaut 2.5rem — une seule icône, ex. inbox) :
    largeur FORCÉE (width/min/max) de la 1re colonne, pas seulement un indice de mise en page comme
    le ferait un simple style="width" sur le <th> — sinon, en table-layout:auto, une colonne dont le
    contenu dépasse l'indice (ex. deux icônes : active + invalide) s'élargit réellement au-delà, et
-   cette 2e colonne, figée à l'ancien offset, se retrouve sous la 1re au lieu de lui succéder
+   la 2e colonne, figée à l'ancien offset, se retrouve sous la 1re au lieu de lui succéder
    exactement. Les écrans avec deux icônes possibles (types, catégories, tags, règles) posent
-   --table-first-column-width:4.5rem sur leur <sl:table>.
+   --table-first-column-width:4.5rem sur leur <sl:table> ; presets une valeur bien plus large
+   (texte, pas une icône).
 
    z-index volontairement sous celui (1) de la 1re colonne posé par Shadleaf : à égalité de
-   z-index, l'ordre DOM aurait fait passer cette 2e colonne par-dessus la 1re pendant le scroll.
-   isolation: isolate contourne en plus un bug de rendu Chrome/WebKit où une cellule position:sticky
-   dans une table border-collapse peut se faire recouvrir par sa voisine pendant le scroll. */
-.table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
-  isolation: isolate;
+   z-index, l'ordre DOM aurait fait passer cette 2e colonne par-dessus la 1re pendant le scroll. */
+.table-sticky-second-column > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
   width: var(--table-first-column-width, 2.5rem);
   min-width: var(--table-first-column-width, 2.5rem);
   max-width: var(--table-first-column-width, 2.5rem);
 }
 
-.table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):nth-child(2) {
+.table-sticky-second-column > :is(thead, tbody, tfoot) > tr > :is(th, td):nth-child(2) {
   position: sticky;
   inset-inline-start: var(--table-first-column-width, 2.5rem);
   z-index: 0;
@@ -119,7 +126,7 @@
 }
 
 @media (hover: hover) {
-  .table[data-sticky="first-column"] > tbody > tr:hover > :nth-child(2),
+  .table-sticky-second-column > tbody > tr:hover > :nth-child(2),
   .table[data-sticky="first-column"] > tbody > tr:hover > :last-child {
     background-color: var(--muted);
   }

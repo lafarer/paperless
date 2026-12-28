@@ -45,7 +45,7 @@
         </sl:alert-description>
     </sl:alert>
 
-    <sl:table th:if="${not #lists.isEmpty(rows)}" id="inbox-table" sticky-first-column>
+    <sl:table th:if="${not #lists.isEmpty(rows)}" id="inbox-table" sticky-first-column class="table-sticky-second-column">
         <thead>
         <tr>
             <th style="width:2.5rem;"><span class="sl-sr-only" th:text="#{common.table.state}">État</span></th>

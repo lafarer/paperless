@@ -32,7 +32,8 @@
 
             <th:block th:replace="~{fragments/usage :: citingRulesAlert(${citingRules})}"></th:block>
 
-            <sl:table id="categories-table" sticky-first-column style="--table-first-column-width:4.5rem;">
+            <sl:table id="categories-table" sticky-first-column class="table-sticky-second-column"
+                      style="--table-first-column-width:4.5rem;">
                 <thead>
                 <tr>
                     <th><span class="sl-sr-only" th:text="#{common.table.state}">État</span></th>
