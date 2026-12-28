@@ -9,6 +9,7 @@ import be.lafargue.paperless.core.dates.DateProposition;
 import be.lafargue.paperless.core.dates.DateResolution;
 import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
+import be.lafargue.paperless.core.definitions.RequestedCategories;
 import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
@@ -72,6 +73,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -465,7 +467,6 @@ public class InboxController {
                     activeTagsOfCategory, otherTagsOfCategory, effective.tagId(), effective.freeText(),
                     chosen.isPresent()));
         }
-        model.addAttribute("tagCategories", tagCategoryViews);
 
         Set<String> categoryIdsWithResolvedValue = effectiveTagChoices.entrySet().stream()
                 .filter(entry -> entry.getValue().isPresent())
@@ -480,6 +481,9 @@ public class InboxController {
                 analysis.chosenRuleIsFreeChoice(), analysis.noRuleChosen(), allRules);
         Optional<Rule> effectiveRule = effectiveRuleId == null ? Optional.empty()
                 : allRules.stream().filter(rule -> rule.id().equals(effectiveRuleId)).findFirst();
+
+        model.addAttribute("tagCategories",
+                relevantTagCategoryViews(tagCategoryViews, effectiveTypeId, effectiveType, effectiveRule, activeRules, allTypes));
 
         List<String> preferredDateLabels = DateDetector.resolvePreferredDateLabels(
                 effectiveRule.map(Rule::preferredDateLabels).orElse(List.of()),
@@ -534,6 +538,37 @@ public class InboxController {
                 })
                 .toList();
         model.addAttribute("extractedTextPages", extractedTextPages);
+    }
+
+    /**
+     * Limite les sélecteurs de tags affichés aux catégories dont le type ou la règle ont
+     * effectivement besoin (modèle de nom du type, chemin/nom de la règle — §3.1, §3.4) : montrer
+     * toute catégorie active, y compris celles qu'aucune règle ne pourrait utiliser pour ce type,
+     * ajoute du bruit sans aider la validation. Tant qu'aucune règle n'est encore résolue (plusieurs
+     * candidates valides, ambiguïté à trancher), toutes les catégories demandées par au moins une
+     * règle candidate du type restent visibles : masquer trop tôt retirerait justement la valeur qui
+     * permettrait de départager les candidates (ex. §8, habitation vs véhicule). Sans type résolu,
+     * rien n'est encore su : la liste complète reste affichée (comportement inchangé) plutôt que de
+     * tout masquer.
+     */
+    private static List<TagCategoryView> relevantTagCategoryViews(List<TagCategoryView> allViews,
+                                                                    String effectiveTypeId, Optional<Type> effectiveType,
+                                                                    Optional<Rule> effectiveRule, List<Rule> activeRules,
+                                                                    List<Type> allTypes) {
+        if (effectiveTypeId == null) {
+            return allViews;
+        }
+        Set<String> relevantCategoryIds = new HashSet<>(effectiveType.map(Type::requestedCategoryIds).orElse(List.of()));
+        if (effectiveRule.isPresent()) {
+            relevantCategoryIds.addAll(RequestedCategories.effectiveFor(effectiveRule.get(), allTypes));
+        } else {
+            activeRules.stream()
+                    .filter(rule -> rule.typeIds().contains(effectiveTypeId))
+                    .forEach(rule -> relevantCategoryIds.addAll(RequestedCategories.effectiveFor(rule, allTypes)));
+        }
+        return allViews.stream()
+                .filter(view -> relevantCategoryIds.contains(view.category().id()))
+                .toList();
     }
 
     public record ExtractedPageView(int number, boolean ocr, List<ExtractedWordView> words) {

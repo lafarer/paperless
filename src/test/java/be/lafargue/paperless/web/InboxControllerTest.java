@@ -6,6 +6,7 @@ import be.lafargue.paperless.core.definitions.Category;
 import be.lafargue.paperless.core.definitions.Definitions;
 import be.lafargue.paperless.core.definitions.KeywordMatch;
 import be.lafargue.paperless.core.definitions.MatchMode;
+import be.lafargue.paperless.core.definitions.Rule;
 import be.lafargue.paperless.core.definitions.Tag;
 import be.lafargue.paperless.core.definitions.Type;
 import be.lafargue.paperless.core.detection.TagChoice;
@@ -508,6 +509,40 @@ class InboxControllerTest {
 
         org.junit.jupiter.api.Assertions.assertTrue(body.indexOf("Alpha") < body.indexOf("Zebra"),
                 "Alpha (ordre alphabétique) devrait précéder Zebra dans la liste des autres types");
+    }
+
+    @Test
+    void onlyCategoriesRequestedByTheTypeOrTheRuleAreShown() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+
+        Category personne = new Category("personne", "Personne", null, "#f97316", true);
+        Category employeur = new Category("employeur", "Employeur", null, "#3b82f6", true);
+        Category habitation = new Category("habitation", "Habitation", null, "#22c55e", true);
+        Category emetteur = new Category("emetteur", "Emetteur", null, "#a855f7", true);
+        Category vehicule = new Category("vehicule", "Vehicule", null, "#ef4444", true);
+        Type ficheDePaie = new Type("fiche-de-paie", "Fiche de paie", null,
+                new KeywordMatch(List.of("fiche"), MatchMode.ANY), List.of("personne", "employeur"),
+                "{annee}-{mois}_{type}_{personne}_{employeur}", List.of(), true);
+        Rule rule = new Rule("r-fiche", "Fiche de paie", null, List.of("fiche-de-paie"), List.of(),
+                "Personnes/{personne}/emploi/fiche-de-paie/{annee}", null, List.of(), true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(ficheDePaie),
+                List.of(personne, employeur, habitation, emetteur, vehicule), List.of(), List.of(rule)));
+        when(analysisStore.find("hash-pdf"))
+                .thenReturn(Optional.of(extractedAnalysis("hash-pdf", "rien", "fiche-de-paie")));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
+
+        String body = mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.hamcrest.MatcherAssert.assertThat(body, org.hamcrest.Matchers.containsString("Personne"));
+        org.hamcrest.MatcherAssert.assertThat(body, org.hamcrest.Matchers.containsString("Employeur"));
+        org.hamcrest.MatcherAssert.assertThat(body, org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Habitation")));
+        org.hamcrest.MatcherAssert.assertThat(body, org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Emetteur")));
+        org.hamcrest.MatcherAssert.assertThat(body, org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Vehicule")));
     }
 
     @Test
