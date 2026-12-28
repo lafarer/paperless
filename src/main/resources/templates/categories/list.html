@@ -32,10 +32,10 @@
 
             <th:block th:replace="~{fragments/usage :: citingRulesAlert(${citingRules})}"></th:block>
 
-            <sl:table id="categories-table" sticky-first-column>
+            <sl:table id="categories-table" sticky-first-column style="--table-first-column-width:4.5rem;">
                 <thead>
                 <tr>
-                    <th style="width:2.5rem;"><span class="sl-sr-only" th:text="#{common.table.state}">État</span></th>
+                    <th><span class="sl-sr-only" th:text="#{common.table.state}">État</span></th>
                     <th th:text="#{category.columnHeader}">Catégorie</th>
                     <th th:text="#{nav.tags}">Tags</th>
                     <th th:text="#{common.createdAt}">Créé le</th>

@@ -78,8 +78,16 @@
 /* Listes (inbox, types, catégories, tags, règles) : la 2e colonne (nom) et la dernière (Actions)
    restent visibles quand la table défile latéralement (sl:table n'offre qu'un sticky-first-column,
    pas de 2e colonne ni de dernière colonne). La 1re colonne (icône d'état/d'alerte) est gérée par
-   sticky-first-column sur sl:table ; sa largeur fixe (2.5rem, voir les en-têtes) sert d'offset ici.
-   Toute table utilisant sticky-first-column en bénéficie automatiquement.
+   sticky-first-column sur sl:table. Toute table utilisant sticky-first-column en bénéficie
+   automatiquement.
+
+   --table-first-column-width (posée sur <sl:table>, défaut 2.5rem — une seule icône, ex. inbox) :
+   largeur FORCÉE (width/min/max) de la 1re colonne, pas seulement un indice de mise en page comme
+   le ferait un simple style="width" sur le <th> — sinon, en table-layout:auto, une colonne dont le
+   contenu dépasse l'indice (ex. deux icônes : active + invalide) s'élargit réellement au-delà, et
+   cette 2e colonne, figée à l'ancien offset, se retrouve sous la 1re au lieu de lui succéder
+   exactement. Les écrans avec deux icônes possibles (types, catégories, tags, règles) posent
+   --table-first-column-width:4.5rem sur leur <sl:table>.
 
    z-index volontairement sous celui (1) de la 1re colonne posé par Shadleaf : à égalité de
    z-index, l'ordre DOM aurait fait passer cette 2e colonne par-dessus la 1re pendant le scroll.
@@ -87,11 +95,14 @@
    dans une table border-collapse peut se faire recouvrir par sa voisine pendant le scroll. */
 .table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
   isolation: isolate;
+  width: var(--table-first-column-width, 2.5rem);
+  min-width: var(--table-first-column-width, 2.5rem);
+  max-width: var(--table-first-column-width, 2.5rem);
 }
 
 .table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):nth-child(2) {
   position: sticky;
-  inset-inline-start: 2.5rem;
+  inset-inline-start: var(--table-first-column-width, 2.5rem);
   z-index: 0;
   isolation: isolate;
   background-color: var(--background);
