@@ -80,6 +80,16 @@ public class JsonUsageStore implements UsageStore {
     }
 
     @Override
+    public synchronized void rename(String oldId, String newId) {
+        UsageStats existing = cache.remove(oldId);
+        if (existing == null) {
+            return;
+        }
+        cache.put(newId, new UsageStats(newId, existing.createdAt(), existing.lastUsedAt(), existing.usageCount()));
+        persist();
+    }
+
+    @Override
     public Optional<UsageStats> find(String definitionId) {
         return Optional.ofNullable(cache.get(definitionId));
     }

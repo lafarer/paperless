@@ -64,7 +64,19 @@ public class TypesController {
         model.addAttribute("usageStats", usageStore.all());
         model.addAttribute("sort", sort);
         model.addAttribute("staticErrorsByTypeId", staticErrorsByTypeId(types));
+        model.addAttribute("rulesByTypeId", rulesByTypeId());
         return "types/list";
+    }
+
+    private Map<String, List<Rule>> rulesByTypeId() {
+        List<Rule> rules = definitionsStore.current().rules();
+        Map<String, List<Rule>> rulesByTypeId = new HashMap<>();
+        for (Rule rule : rules) {
+            for (String typeId : rule.typeIds()) {
+                rulesByTypeId.computeIfAbsent(typeId, id -> new ArrayList<>()).add(rule);
+            }
+        }
+        return rulesByTypeId;
     }
 
     private Map<String, String> staticErrorsByTypeId(List<Type> types) {
@@ -136,8 +148,9 @@ public class TypesController {
     }
 
     @PostMapping
-    public String create(@ModelAttribute("form") TypeForm form, BindingResult bindingResult, Model model) {
-        return saveAndRedirect(form, bindingResult, model, "/types");
+    public String create(@ModelAttribute("form") TypeForm form, BindingResult bindingResult, Model model,
+                          RedirectAttributes redirectAttributes) {
+        return saveAndRedirect(form, bindingResult, model, "/types", redirectAttributes);
     }
 
     @GetMapping("/{id}/edit")
@@ -159,9 +172,9 @@ public class TypesController {
 
     @PostMapping("/{id}")
     public String update(@PathVariable String id, @ModelAttribute("form") TypeForm form,
-                          BindingResult bindingResult, Model model) {
+                          BindingResult bindingResult, Model model, RedirectAttributes redirectAttributes) {
         form.setId(id);
-        return saveAndRedirect(form, bindingResult, model, "/types/" + id);
+        return saveAndRedirect(form, bindingResult, model, "/types/" + id, redirectAttributes);
     }
 
     @PostMapping("/{id}/toggle-active")
@@ -183,7 +196,8 @@ public class TypesController {
         return "types/form :: deducedCategoriesContent";
     }
 
-    private String saveAndRedirect(TypeForm form, BindingResult bindingResult, Model model, String formAction) {
+    private String saveAndRedirect(TypeForm form, BindingResult bindingResult, Model model, String formAction,
+                                    RedirectAttributes redirectAttributes) {
         form.setFileNameTemplate(ArchiveNaming.stripSlashes(form.getFileNameTemplate()));
         List<String> keywords = splitKeywords(form.getKeywordsText());
         if (form.getName() == null || form.getName().isBlank()) {
@@ -196,11 +210,12 @@ public class TypesController {
             populateFormModel(model, formAction, form);
             return "types/form";
         }
+        Type saved;
         try {
             List<String> requestedCategoryIds = RequestedCategories
                     .deduceFromFileNameTemplate(form.getFileNameTemplate(), definitionsStore.current().categories())
                     .stream().map(Category::id).toList();
-            definitionsStore.saveType(form.getId(), form.getName(), form.getDescription(), keywords,
+            saved = definitionsStore.saveType(form.getId(), form.getName(), form.getDescription(), keywords,
                     form.getMode(), requestedCategoryIds, form.getFileNameTemplate(),
                     splitPreferredDateLabels(form.getPreferredDateLabelsText()), form.isActive());
         } catch (DuplicateTypeIdException e) {
@@ -214,7 +229,8 @@ public class TypesController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return "redirect:/types";
+        return RenameRedirect.resolve(form.getId(), saved.id(), saved.name(), "/types", definitionsStore,
+                messageSource, redirectAttributes);
     }
 
     private static void rejectStaticErrors(BindingResult bindingResult, List<ValidationError> errors,

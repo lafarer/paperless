@@ -69,7 +69,10 @@ public class YamlDefinitionsStore implements DefinitionsStore {
                                        MatchMode mode, List<String> requestedCategoryIds, String fileNameTemplate,
                                        List<String> preferredDateLabels, boolean active) throws IOException {
         List<TypeRecord> types = new ArrayList<>(typesStore.current());
+        List<Rule> rules = new ArrayList<>(rulesStore.current());
+        boolean rulesChanged = false;
         TypeRecord saved;
+        String previousId = null;
         if (id == null || id.isBlank()) {
             String newId = Slugifier.slugify(name);
             if (types.stream().anyMatch(existing -> existing.id().equals(newId))) {
@@ -80,14 +83,36 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             types.add(saved);
         } else {
             int index = indexOf(types, id, TypeRecord::id, TypeNotFoundException::new);
-            saved = new TypeRecord(id, name, description, keywords, mode, requestedCategoryIds, fileNameTemplate,
+            String newId = freeId(Slugifier.slugify(name), types, TypeRecord::id, id);
+            saved = new TypeRecord(newId, name, description, keywords, mode, requestedCategoryIds, fileNameTemplate,
                     preferredDateLabels, active);
             types.set(index, saved);
+            if (!newId.equals(id)) {
+                // Recalcul d'id au renommage (§3.1 de l'analyse) : répercuté sur les règles qui
+                // citent ce type par id. `Rule.path`/`fileNameTemplate` ne sont jamais touchés ici
+                // (les tokens `{nom-catégorie}` y sont appariés par nom slugifié courant, pas par
+                // id — tranche 12, mécanisme distinct et inchangé).
+                previousId = id;
+                for (int i = 0; i < rules.size(); i++) {
+                    Rule rule = rules.get(i);
+                    if (rule.typeIds().contains(previousId)) {
+                        rules.set(i, new Rule(rule.id(), rule.name(), rule.description(),
+                                replaceId(rule.typeIds(), previousId, newId), rule.additionalCategoryIds(),
+                                rule.path(), rule.fileNameTemplate(), rule.preferredDateLabels(), rule.active()));
+                        rulesChanged = true;
+                    }
+                }
+            }
         }
         validateOrThrow(StaticValidator.validate(saved.toType(), current()));
         typesStore.write(types);
+        if (rulesChanged) {
+            rulesStore.write(rules);
+        }
         if (id == null || id.isBlank()) {
             usageStore.recordCreated(saved.id());
+        } else if (previousId != null) {
+            usageStore.rename(previousId, saved.id());
         }
         return saved.toType();
     }
@@ -107,6 +132,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
                                        List<String> preferredDateLabels, boolean active) throws IOException {
         List<Rule> rules = new ArrayList<>(rulesStore.current());
         Rule saved;
+        String previousId = null;
         if (id == null || id.isBlank()) {
             String newId = Slugifier.slugify(name);
             if (rules.stream().anyMatch(existing -> existing.id().equals(newId))) {
@@ -117,14 +143,22 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             rules.add(saved);
         } else {
             int index = indexOf(rules, id, Rule::id, RuleNotFoundException::new);
-            saved = new Rule(id, name, description, typeIds, additionalCategoryIds, path, fileNameTemplate,
+            // Aucune autre définition ne référence une règle par id (§3.4) : recalcul simple,
+            // pas de cascade à répercuter ailleurs.
+            String newId = freeId(Slugifier.slugify(name), rules, Rule::id, id);
+            saved = new Rule(newId, name, description, typeIds, additionalCategoryIds, path, fileNameTemplate,
                     preferredDateLabels, active);
             rules.set(index, saved);
+            if (!newId.equals(id)) {
+                previousId = id;
+            }
         }
         validateOrThrow(StaticValidator.validate(saved, current()));
         rulesStore.write(rules);
         if (id == null || id.isBlank()) {
             usageStore.recordCreated(saved.id());
+        } else if (previousId != null) {
+            usageStore.rename(previousId, saved.id());
         }
         return saved;
     }
@@ -142,7 +176,14 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     public synchronized Category saveCategory(String id, String name, String description, String color,
                                                boolean active) throws IOException {
         List<Category> categories = new ArrayList<>(categoriesStore.current());
+        List<TagRecord> tags = new ArrayList<>(tagsStore.current());
+        List<TypeRecord> types = new ArrayList<>(typesStore.current());
+        List<Rule> rules = new ArrayList<>(rulesStore.current());
+        boolean tagsChanged = false;
+        boolean typesChanged = false;
+        boolean rulesChanged = false;
         Category saved;
+        String previousId = null;
         if (id == null || id.isBlank()) {
             String newId = Slugifier.slugify(name);
             if (categories.stream().anyMatch(existing -> existing.id().equals(newId))) {
@@ -152,12 +193,57 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             categories.add(saved);
         } else {
             int index = indexOf(categories, id, Category::id, CategoryNotFoundException::new);
-            saved = new Category(id, name, description, color, active);
+            String newId = freeId(Slugifier.slugify(name), categories, Category::id, id);
+            saved = new Category(newId, name, description, color, active);
             categories.set(index, saved);
+            if (!newId.equals(id)) {
+                // Recalcul d'id au renommage (§3.2) : répercuté partout où cette catégorie est
+                // référencée par id — jamais dans le texte des modèles de chemin/nom (tokens
+                // `{nom-catégorie}`, appariés par nom slugifié courant, tranche 12, inchangé : un
+                // renommage peut donc toujours en orpheliner un, signalé par l'écran de cohérence).
+                previousId = id;
+                for (int i = 0; i < tags.size(); i++) {
+                    TagRecord tag = tags.get(i);
+                    if (tag.categoryId().equals(previousId)) {
+                        tags.set(i, new TagRecord(tag.id(), tag.name(), tag.description(), newId,
+                                tag.searchValues(), tag.mode(), tag.active()));
+                        tagsChanged = true;
+                    }
+                }
+                for (int i = 0; i < types.size(); i++) {
+                    TypeRecord type = types.get(i);
+                    if (type.requestedCategoryIds().contains(previousId)) {
+                        types.set(i, new TypeRecord(type.id(), type.name(), type.description(), type.keywords(),
+                                type.mode(), replaceId(type.requestedCategoryIds(), previousId, newId),
+                                type.fileNameTemplate(), type.preferredDateLabels(), type.active()));
+                        typesChanged = true;
+                    }
+                }
+                for (int i = 0; i < rules.size(); i++) {
+                    Rule rule = rules.get(i);
+                    if (rule.additionalCategoryIds().contains(previousId)) {
+                        rules.set(i, new Rule(rule.id(), rule.name(), rule.description(), rule.typeIds(),
+                                replaceId(rule.additionalCategoryIds(), previousId, newId), rule.path(),
+                                rule.fileNameTemplate(), rule.preferredDateLabels(), rule.active()));
+                        rulesChanged = true;
+                    }
+                }
+            }
         }
         categoriesStore.write(categories);
+        if (tagsChanged) {
+            tagsStore.write(tags);
+        }
+        if (typesChanged) {
+            typesStore.write(types);
+        }
+        if (rulesChanged) {
+            rulesStore.write(rules);
+        }
         if (id == null || id.isBlank()) {
             usageStore.recordCreated(saved.id());
+        } else if (previousId != null) {
+            usageStore.rename(previousId, saved.id());
         }
         return saved;
     }
@@ -176,6 +262,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
                                      List<String> searchValues, MatchMode mode, boolean active) throws IOException {
         List<TagRecord> tags = new ArrayList<>(tagsStore.current());
         TagRecord saved;
+        String previousId = null;
         if (id == null || id.isBlank()) {
             String newId = Slugifier.slugify(name);
             if (tags.stream().anyMatch(existing -> existing.id().equals(newId))) {
@@ -185,12 +272,20 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             tags.add(saved);
         } else {
             int index = indexOf(tags, id, TagRecord::id, TagNotFoundException::new);
-            saved = new TagRecord(id, name, description, categoryId, searchValues, mode, active);
+            // Aucune autre définition ne référence un tag par id (§3.3) : recalcul simple, pas de
+            // cascade à répercuter ailleurs.
+            String newId = freeId(Slugifier.slugify(name), tags, TagRecord::id, id);
+            saved = new TagRecord(newId, name, description, categoryId, searchValues, mode, active);
             tags.set(index, saved);
+            if (!newId.equals(id)) {
+                previousId = id;
+            }
         }
         tagsStore.write(tags);
         if (id == null || id.isBlank()) {
             usageStore.recordCreated(saved.id());
+        } else if (previousId != null) {
+            usageStore.rename(previousId, saved.id());
         }
         return saved.toTag();
     }
@@ -236,5 +331,32 @@ public class YamlDefinitionsStore implements DefinitionsStore {
             }
         }
         throw notFound.apply(id);
+    }
+
+    /**
+     * {@code candidateId} s'il est libre parmi {@code items} (en ignorant {@code excludeId}, la
+     * définition en cours de renommage elle-même), sinon suffixé {@code -2}, {@code -3}... — même
+     * convention que pour un nom de fichier archivé.
+     */
+    private static <T> String freeId(String candidateId, List<T> items, Function<T, String> idOf,
+                                      String excludeId) {
+        if (items.stream().noneMatch(item -> !idOf.apply(item).equals(excludeId) && idOf.apply(item).equals(candidateId))) {
+            return candidateId;
+        }
+        int suffix = 2;
+        while (true) {
+            String candidate = candidateId + "-" + suffix;
+            boolean taken = items.stream()
+                    .anyMatch(item -> !idOf.apply(item).equals(excludeId) && idOf.apply(item).equals(candidate));
+            if (!taken) {
+                return candidate;
+            }
+            suffix++;
+        }
+    }
+
+    /** Remplace {@code oldId} par {@code newId} dans {@code ids}, s'il y figure. */
+    private static List<String> replaceId(List<String> ids, String oldId, String newId) {
+        return ids.stream().map(existing -> existing.equals(oldId) ? newId : existing).toList();
     }
 }

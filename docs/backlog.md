@@ -84,6 +84,12 @@ Réfs : analyse §3.1, §3.5, §5.3 point 1, §5.4, §6.2 (choix type) · archit
   attente » et à un redémarrage.
 - « Revenir aux propositions » efface le choix et revient à la détection.
 
+**Extension demandée après coup :** l'identifiant d'un type n'est plus figé à la création — il est
+**recalculé au renommage** si le nouveau nom slugifie différemment, avec mise à jour en cascade des
+règles qui le référencent (`Rule.typeIds()`). Même mécanisme pour les catégories (tranche 7) et,
+sans cascade, pour les tags et les règles. Voir analyse §16 pour le détail (déclenchement, cascade
+par sorte, redirection vers l'écran de cohérence si une incohérence apparaît).
+
 ## 5. Règles sans tags — statut : fait
 
 Définition, évaluation, choix, création depuis la review avec test.
@@ -103,6 +109,10 @@ Réfs : analyse §3.4, §5.3 point 4, §5.4, §6.2 (choix règle, créer une rè
 - Un choix de règle parmi les candidates reste valable tant qu'il en fait encore partie après
   recalcul ; un choix en dehors des candidates (recherche libre) prime sans être revérifié ;
   « Aucune règle » reste respecté même s'il ne reste qu'une seule candidate après recalcul.
+
+**Extension demandée après coup :** l'identifiant d'une règle est lui aussi recalculé au
+renommage — sans cascade, puisque rien d'autre ne référence une règle par id (voir note de la
+tranche 4, analyse §16).
 
 ## 6. Dates — statut : fait
 
@@ -152,6 +162,12 @@ Réfs : analyse §3.2, §3.3, §3.5, §5.3 point 2, §6.2 (choix tags) · archit
   la volée).
 - Un tag désactivé n'est plus détecté ; les règles qui demandent sa catégorie fonctionnent avec
   les autres tags actifs.
+
+**Extension demandée après coup :** l'identifiant d'une catégorie est lui aussi recalculé au
+renommage, avec mise à jour en cascade des tags de cette catégorie (`Tag.categoryId()`), des types
+qui la demandent (`Type.requestedCategoryIds()`) et des règles qui l'ajoutent
+(`Rule.additionalCategoryIds()`). L'identifiant d'un tag suit le même recalcul, sans cascade (voir
+note de la tranche 4, analyse §16).
 
 ## 8. Catégories demandées — statut : fait
 

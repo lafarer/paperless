@@ -124,6 +124,11 @@ type effectivement retenu, et applique dans l'ordre le modèle de la règle, pui
 puis le modèle par défaut global. Cette résolution est une fonction pure du cœur, testée
 indépendamment des deux autres paliers.
 
+**`{type}` et l'id du type retenu.** Le jeton réservé `{type}` ne résout pas sur le nom courant du
+type mais sur son identifiant stable (D17) — un type renommé continue donc à classer ses
+documents sous le même segment d'archive tant que son id n'a pas lui-même changé (voir §3.1-§3.4
+de l'analyse, recalcul de l'id au renommage).
+
 ### 4.5 Validation statique
 
 ```
@@ -147,6 +152,13 @@ Fonction pure, recalculée à la demande (pas de cache nécessaire : la liste de
 petite). Compare chaque paire de règles actives pour les recouvrements totaux, vérifie les
 références à des types/catégories désactivés ou supprimés, et repère les catégories demandées
 inutilisées ou sans tag actif (§6.5 de l'analyse). Purement informatif : ne modifie rien.
+
+**Redirection après un renommage (D17).** `RenameRedirect` (`web`), appelé par les 4 contrôleurs
+de définitions après chaque sauvegarde : si l'id a changé, rappelle `RuleLinter.lint` sur l'état
+tout juste écrit et redirige vers `/rules/lint` (avec un message nommant la définition renommée)
+dès qu'un constat apparaît, plutôt que vers la liste habituelle — le plus souvent un token de
+modèle de chemin/nom devenu orphelin suite au renommage d'une catégorie (tranche 12, mécanisme
+distinct de la cascade d'id elle-même, qui ne touche jamais ce texte).
 
 ## 5. Ports et adaptateurs
 
@@ -474,3 +486,4 @@ l'autre) : en conteneur, l'orchestrateur garantit déjà une seule instance, et 
 | D14 | Détection du profil « local » par lecture directe de la propriété système / variable d'environnement en tout début de `main()`, pas via `Environment` | le contexte Spring n'existe pas encore à ce stade (`main()` décide du mode headless et du verrou avant `SpringApplication.run`) |
 | D15 | Verrou d'instance et icône système désactivés quand Spring DevTools est présent sur le classpath | DevTools ré-exécute `main()` dans la même JVM à chaque redémarrage ; sans cette exclusion, le verrou se verrait détenu par lui-même et une icône de tray s'ajouterait à chaque redémarrage |
 | D16 | Tout paramètre de retour (« revenir à la page précédente » après une création/modification) est validé avant réutilisation en redirection, rejeté au profit de la page par défaut s'il ne pointe pas vers l'application elle-même | une valeur comme `//exemple.com` fournie telle quelle à une redirection serait une redirection ouverte (l'utilisateur quitte l'application sans s'en rendre compte) |
+| D17 | L'identifiant stable d'un type/catégorie/tag/règle est recalculé au renommage (si le nouveau nom slugifie différemment), avec cascade sur les références stockées par id ailleurs (`Rule.typeIds()`, `Tag.categoryId()`, `Type.requestedCategoryIds()`, `Rule.additionalCategoryIds()`) et sur `UsageStore` ; redirection vers `/rules/lint` si une incohérence apparaît | l'id est substitué tel quel partout où `{type}` est utilisé dans un chemin/nom (§4.4) : un renommage qui laisse l'id figé ferait durablement diverger le nom affiché et le segment d'archive réellement produit |

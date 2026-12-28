@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -111,8 +112,9 @@ public class TagsController {
     }
 
     @PostMapping
-    public String create(@ModelAttribute("form") TagForm form, BindingResult bindingResult, Model model) {
-        return saveAndRedirect(form, bindingResult, model, "/tags");
+    public String create(@ModelAttribute("form") TagForm form, BindingResult bindingResult, Model model,
+                          RedirectAttributes redirectAttributes) {
+        return saveAndRedirect(form, bindingResult, model, "/tags", redirectAttributes);
     }
 
     @GetMapping("/{id}/edit")
@@ -127,9 +129,9 @@ public class TagsController {
 
     @PostMapping("/{id}")
     public String update(@PathVariable String id, @ModelAttribute("form") TagForm form,
-                          BindingResult bindingResult, Model model) {
+                          BindingResult bindingResult, Model model, RedirectAttributes redirectAttributes) {
         form.setId(id);
-        return saveAndRedirect(form, bindingResult, model, "/tags/" + id);
+        return saveAndRedirect(form, bindingResult, model, "/tags/" + id, redirectAttributes);
     }
 
     @PostMapping("/{id}/toggle-active")
@@ -140,7 +142,8 @@ public class TagsController {
         return "redirect:/tags";
     }
 
-    private String saveAndRedirect(TagForm form, BindingResult bindingResult, Model model, String formAction) {
+    private String saveAndRedirect(TagForm form, BindingResult bindingResult, Model model, String formAction,
+                                    RedirectAttributes redirectAttributes) {
         List<String> searchValues = splitValues(form.getSearchValuesText());
         if (form.getName() == null || form.getName().isBlank()) {
             bindingResult.rejectValue("name", "required", "Le nom est obligatoire.");
@@ -155,9 +158,10 @@ public class TagsController {
             populateFormModel(model, formAction);
             return "tags/form";
         }
+        Tag saved;
         try {
-            definitionsStore.saveTag(form.getId(), form.getName(), form.getDescription(), form.getCategoryId(),
-                    searchValues, form.getMode(), form.isActive());
+            saved = definitionsStore.saveTag(form.getId(), form.getName(), form.getDescription(),
+                    form.getCategoryId(), searchValues, form.getMode(), form.isActive());
         } catch (DuplicateTagIdException e) {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());
             populateFormModel(model, formAction);
@@ -165,7 +169,8 @@ public class TagsController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return "redirect:/tags";
+        return RenameRedirect.resolve(form.getId(), saved.id(), saved.name(), "/tags", definitionsStore,
+                messageSource, redirectAttributes);
     }
 
     private Tag findOrThrow(String id) {

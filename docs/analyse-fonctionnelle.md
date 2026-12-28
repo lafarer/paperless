@@ -61,8 +61,9 @@ détection, qui aide à se rappeler pourquoi la définition existe.
 
 ### 3.1 Type
 
-- **Identifiant stable** : les règles désignent le type par cet identifiant, donc un renommage ne
-  casse rien ;
+- **Identifiant stable** : les règles désignent le type par cet identifiant — recalculé au
+  renommage si le nom slugifie différemment, avec mise à jour en cascade des règles qui le
+  référencent (voir §16) ;
 - **Nom** (par exemple « Fiche de paie », qui donne `fiche-de-paie` dans les noms) ;
 - **description** (facultative) ;
 - **mots-clés et mode de correspondance** (voir §3.5, mécanisme commun avec les tags) ;
@@ -81,8 +82,11 @@ d'eau » n'en est pas un : l'eau se distingue dans la règle.
 
 ### 3.2 Catégorie de tag
 
-- **Identifiant stable** : les règles désignent la catégorie par cet identifiant, donc un
-  renommage ne casse rien ;
+- **Identifiant stable** : tags, types et règles désignent la catégorie par cet identifiant —
+  recalculé au renommage si le nom slugifie différemment, avec mise à jour en cascade partout où
+  il est référencé (voir §16). Le texte des modèles de chemin/nom (`{vehicule}`), lui, s'apparie
+  au nom slugifié **courant** de la catégorie, pas à son id : un renommage peut donc toujours
+  laisser un token orphelin, signalé par l'écran de cohérence (§6.5) ;
 - **Nom** : il devient le nom de la variable dans les chemins (`{vehicule}`) ;
 - **description** (facultative) ;
 - **couleur** de surlignage dans la prévisualisation ;
@@ -92,8 +96,8 @@ Catégories de départ : personne, habitation, véhicule, compte-bancaire, émet
 
 ### 3.3 Tag
 
-- **Identifiant stable** : les règles désignent le tag par cet identifiant, donc un renommage ne
-  casse rien ;
+- **Identifiant stable** : recalculé au renommage si le nom slugifie différemment (§16) — aucune
+  autre définition ne référence un tag par id, rien à répercuter ailleurs ;
 - **nom** : sa forme slugifiée sert dans les chemins (`Kia EV6` → `kia-ev6`) ;
 - **description** (facultative) ;
 - **catégorie** ;
@@ -107,8 +111,8 @@ désigner. Ils ne servent ni aux domaines, ni aux catégories, ni aux contrats.
 
 ### 3.4 Règle
 
-- **Identifiant stable** : les chemins et les écrans désignent la règle par cet identifiant, donc
-  un renommage ne casse rien ;
+- **Identifiant stable** : recalculé au renommage si le nom slugifie différemment (§16) — aucune
+  autre définition ne référence une règle par id, rien à répercuter ailleurs ;
 - **Nom** (par exemple « Fiches de paie Acme ») ;
 - **description** (facultative) ;
 - **conditions** (toutes doivent être vraies) :
@@ -745,3 +749,31 @@ la review.
   architecture §8) — un preset exporté puis importé ailleurs redonne exactement le même contenu.
   Un import est validé comme n'importe quelle définition avant d'être accepté (tokens de catégorie
   connus, chemins de règle qui ne sortent pas de l'archive — §4.3).
+
+## 16. Recalcul de l'identifiant au renommage
+
+Demande hors découpage initial (§12), ajoutée après coup — notes de tranches 4/5/7 du backlog.
+L'identifiant d'un type, d'une catégorie, d'un tag ou d'une règle n'est pas figé à la création : il
+est **recalculé au renommage** si le nouveau nom slugifie différemment, avec mise à jour en
+cascade de toute référence stockée par id. Avant ce choix, l'identifiant restait celui de la
+création pour toujours ; problème repéré à l'usage, en renommant un type sans que le segment de
+chemin obtenu par `{type}` ne change jamais en conséquence (voir §4.4).
+
+- **Déclenchement** : seulement si le nom slugifié change (`Slugifier.slugify(nouveau nom)` diffère
+  de l'id actuel) — une casse ou des accents qui slugifient pareil ne changent rien. En cas de
+  collision avec un id existant, même convention de suffixe `_2`/`_3` qu'à la création.
+- **Cascade, par sorte** :
+  - Type renommé → les règles qui le citent (leur liste de types) suivent sur le nouvel id.
+  - Catégorie renommée → les tags de cette catégorie, les types qui la demandent, et les règles qui
+    l'ajoutent, suivent tous sur le nouvel id.
+  - Tag ou règle renommé → rien à répercuter : aucune autre définition ne les référence par id.
+  - Dans tous les cas, les statistiques d'utilisation suivent sur le nouvel id (elles ne sont ni
+    réinitialisées, ni perdues).
+- **Ce que la cascade ne touche jamais** : le texte des modèles de chemin/nom (`{vehicule}`), qui
+  s'apparie au nom slugifié **courant** de la catégorie, pas à son id (§3.2, §4.4 — mécanisme
+  distinct, déjà existant). Un renommage de catégorie peut donc toujours laisser un token orphelin
+  dans un modèle, indépendamment de la cascade d'id : signalé par l'écran de cohérence (§6.5), pas
+  corrigé automatiquement.
+- **Si la cascade — ou un token devenu orphelin — laisse l'état incohérent**, le renommage redirige
+  vers l'écran de cohérence des règles plutôt que vers la liste habituelle, avec un message
+  expliquant que le renommage en est la cause. Sans incohérence, redirection normale.

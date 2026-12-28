@@ -23,6 +23,7 @@ import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
 import be.lafargue.paperless.storage.UsageStore;
 import be.lafargue.paperless.storage.UserChoices;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -66,6 +67,20 @@ class RulesControllerTest {
 
     @MockitoBean
     private UsageStore usageStore;
+
+    @BeforeEach
+    void defaultSaveRuleEchoesItsInput() throws java.io.IOException {
+        // Écho par défaut (id inchangé, donc pas de redirection vers /rules/lint) : les tests qui
+        // veulent exercer un renommage effectif stubbent saveRule eux-mêmes.
+        when(definitionsStore.saveRule(any(), any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
+                .thenAnswer(invocation -> {
+                    String id = invocation.getArgument(0);
+                    return new Rule(id == null || id.isBlank() ? "generated" : id, invocation.getArgument(1),
+                            invocation.getArgument(2), invocation.getArgument(3), invocation.getArgument(4),
+                            invocation.getArgument(5), invocation.getArgument(6), invocation.getArgument(7),
+                            invocation.getArgument(8));
+                });
+    }
 
     @Test
     void listRendersExistingRules() throws Exception {

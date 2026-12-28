@@ -142,4 +142,30 @@ class JsonUsageStoreTest {
 
         assertThat(sorted).containsExactly("used", "never-used");
     }
+
+    @Test
+    void renameMovesTheEntryKeepingItsStats(@TempDir Path tempDir) throws IOException {
+        JsonUsageStore store = new JsonUsageStore(tempDir.resolve("usage.json"));
+        store.recordUsed("facture");
+        store.recordUsed("facture");
+        UsageStats before = store.find("facture").orElseThrow();
+
+        store.rename("facture", "factures-edf");
+
+        assertThat(store.find("facture")).isEmpty();
+        UsageStats after = store.find("factures-edf").orElseThrow();
+        assertThat(after.createdAt()).isEqualTo(before.createdAt());
+        assertThat(after.lastUsedAt()).isEqualTo(before.lastUsedAt());
+        assertThat(after.usageCount()).isEqualTo(before.usageCount());
+    }
+
+    @Test
+    void renameOfAnUnknownDefinitionIsANoop(@TempDir Path tempDir) throws IOException {
+        JsonUsageStore store = new JsonUsageStore(tempDir.resolve("usage.json"));
+
+        store.rename("inconnu", "nouveau");
+
+        assertThat(store.find("inconnu")).isEmpty();
+        assertThat(store.find("nouveau")).isEmpty();
+    }
 }

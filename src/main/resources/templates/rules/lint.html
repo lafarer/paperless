@@ -18,6 +18,11 @@
             </sl:slot>
         </sl:site-header>
         <main class="p-6">
+            <sl:alert variant="info" class="mb-4" th:if="${renameNotice != null}">
+                <sl:icon name="info"/>
+                <sl:alert-description th:text="${renameNotice}">Renommage</sl:alert-description>
+            </sl:alert>
+
             <sl:alert variant="info" class="mb-4" th:if="${#lists.isEmpty(diagnostics)}">
                 <sl:icon name="info"/>
                 <sl:alert-description th:text="#{lint.noIssues}">Aucune incohérence détectée.</sl:alert-description>

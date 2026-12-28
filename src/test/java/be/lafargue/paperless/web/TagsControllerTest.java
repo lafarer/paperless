@@ -16,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.IOException;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -46,9 +47,19 @@ class TagsControllerTest {
     private UsageStore usageStore;
 
     @BeforeEach
-    void noDefinitionsByDefault() {
+    void noDefinitionsByDefault() throws IOException {
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
         when(scanner.currentDocuments()).thenReturn(List.of());
+        // Écho par défaut (id inchangé, donc pas de redirection vers /rules/lint) : les tests qui
+        // veulent exercer un renommage effectif stubbent saveTag eux-mêmes.
+        when(definitionsStore.saveTag(any(), any(), any(), any(), any(), any(), anyBoolean()))
+                .thenAnswer(invocation -> {
+                    String id = invocation.getArgument(0);
+                    return new Tag(id == null || id.isBlank() ? "generated" : id, invocation.getArgument(1),
+                            invocation.getArgument(2), invocation.getArgument(3),
+                            new KeywordMatch(invocation.getArgument(4), invocation.getArgument(5)),
+                            invocation.getArgument(6));
+                });
     }
 
     @Test

@@ -19,6 +19,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.IOException;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -50,9 +51,21 @@ class TypesControllerTest {
     private UsageStore usageStore;
 
     @BeforeEach
-    void noDefinitionsByDefault() {
+    void noDefinitionsByDefault() throws IOException {
         when(definitionsStore.current()).thenReturn(new Definitions(List.of(), List.of(), List.of(), List.of()));
         when(scanner.currentDocuments()).thenReturn(List.of());
+        // Écho par défaut (id inchangé, donc pas de redirection vers /rules/lint) : les tests qui
+        // veulent exercer un renommage effectif stubbent saveType eux-mêmes avec un id différent.
+        when(definitionsStore.saveType(any(), any(), any(), any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenAnswer(invocation -> {
+                    String id = invocation.getArgument(0);
+                    return new Type(id == null || id.isBlank() ? "generated" : id, invocation.getArgument(1),
+                            invocation.getArgument(2),
+                            new KeywordMatch(invocation.getArgument(3), invocation.getArgument(4)),
+                            invocation.getArgument(5), invocation.getArgument(6), invocation.getArgument(7),
+                            invocation.getArgument(8));
+                });
     }
 
     @Test
@@ -164,6 +177,49 @@ class TypesControllerTest {
     }
 
     @Test
+    void renamingATypeRedirectsToTheListWhenNothingBecomesInconsistent() throws Exception {
+        Type facture = new Type("facture", "Facture", null, new KeywordMatch(List.of("facture"), MatchMode.ANY),
+                List.of(), null, List.of(), true);
+        Type renamed = new Type("factures-edf", "Factures EDF", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
+        // Après la sauvegarde (id recalculé côté store, ici simulé), plus aucune règle ne cite
+        // l'ancien id : rien d'incohérent pour RuleLinter.
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(renamed), List.of(), List.of(), List.of()));
+        when(definitionsStore.saveType(eq("facture"), any(), any(), any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(renamed);
+
+        mockMvc.perform(post("/types/{id}", "facture")
+                        .param("name", "Factures EDF")
+                        .param("keywordsText", "facture")
+                        .param("mode", "ANY"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/types"));
+    }
+
+    @Test
+    void renamingATypeRedirectsToTheLintScreenWhenAnInconsistencyAppears() throws Exception {
+        Type renamed = new Type("factures-edf", "Factures EDF", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
+        // Une règle active dont le chemin référence un token de catégorie inconnu : RuleLinter le
+        // relève — pas causé par le renommage lui-même (déjà là avant), juste pour vérifier que
+        // la redirection en tient compte quand quelque chose est à signaler après le renommage.
+        Rule staleRule = new Rule("r-facture", "Facture", null, List.of("factures-edf"), List.of(),
+                "divers/{inconnu}", null, List.of(), true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(renamed), List.of(), List.of(), List.of(staleRule)));
+        when(definitionsStore.saveType(eq("facture"), any(), any(), any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(renamed);
+
+        mockMvc.perform(post("/types/{id}", "facture")
+                        .param("name", "Factures EDF")
+                        .param("keywordsText", "facture")
+                        .param("mode", "ANY"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rules/lint"))
+                .andExpect(flash().attributeExists("renameNotice"));
+    }
+
+    @Test
     void deletingATypeCitedByARuleIsBlocked() throws Exception {
         Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), List.of(), "divers", null,
                 null, true);
@@ -239,6 +295,20 @@ class TypesControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("n&#39;est plus valide")))
                 .andExpect(content().string(containsString("Jeton(s) inconnu(s) : vehicule")));
+    }
+
+    @Test
+    void listShowsTheRuleThatCitesAType() throws Exception {
+        Type facture = new Type("facture", "Facture", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
+        Rule rule = new Rule("r-facture", "Facture Engie", null, List.of("facture"), List.of(), "divers", null,
+                null, true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(facture), List.of(), List.of(), List.of(rule)));
+
+        mockMvc.perform(get("/types"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Facture Engie")));
     }
 
     @Test

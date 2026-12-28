@@ -28,6 +28,13 @@ public interface UsageStore {
     /** Supprime toute trace de la définition (appelé quand la définition elle-même est supprimée). */
     void delete(String definitionId);
 
+    /**
+     * Déplace l'entrée vers un nouvel identifiant (renommage avec recalcul d'id, §3.1-§3.4 de
+     * l'analyse) : {@code createdAt}/{@code lastUsedAt}/{@code usageCount} conservés. Sans effet
+     * si {@code oldId} n'a aucune entrée.
+     */
+    void rename(String oldId, String newId);
+
     Optional<UsageStats> find(String definitionId);
 
     Map<String, UsageStats> all();

@@ -123,8 +123,9 @@ public class CategoriesController {
     }
 
     @PostMapping
-    public String create(@ModelAttribute("form") CategoryForm form, BindingResult bindingResult, Model model) {
-        return saveAndRedirect(form, bindingResult, model, "/categories");
+    public String create(@ModelAttribute("form") CategoryForm form, BindingResult bindingResult, Model model,
+                          RedirectAttributes redirectAttributes) {
+        return saveAndRedirect(form, bindingResult, model, "/categories", redirectAttributes);
     }
 
     @GetMapping("/{id}/edit")
@@ -139,12 +140,13 @@ public class CategoriesController {
 
     @PostMapping("/{id}")
     public String update(@PathVariable String id, @ModelAttribute("form") CategoryForm form,
-                          BindingResult bindingResult, Model model) {
+                          BindingResult bindingResult, Model model, RedirectAttributes redirectAttributes) {
         form.setId(id);
-        return saveAndRedirect(form, bindingResult, model, "/categories/" + id);
+        return saveAndRedirect(form, bindingResult, model, "/categories/" + id, redirectAttributes);
     }
 
-    private String saveAndRedirect(CategoryForm form, BindingResult bindingResult, Model model, String formAction) {
+    private String saveAndRedirect(CategoryForm form, BindingResult bindingResult, Model model, String formAction,
+                                    RedirectAttributes redirectAttributes) {
         if (form.getName() == null || form.getName().isBlank()) {
             bindingResult.rejectValue("name", "required", "Le nom est obligatoire.");
         }
@@ -152,9 +154,10 @@ public class CategoriesController {
             populateFormModel(model, formAction);
             return "categories/form";
         }
+        Category saved;
         try {
-            definitionsStore.saveCategory(form.getId(), form.getName(), form.getDescription(), form.getColor(),
-                    form.isActive());
+            saved = definitionsStore.saveCategory(form.getId(), form.getName(), form.getDescription(),
+                    form.getColor(), form.isActive());
         } catch (DuplicateCategoryIdException e) {
             bindingResult.rejectValue("name", "duplicate", e.getMessage());
             populateFormModel(model, formAction);
@@ -162,7 +165,8 @@ public class CategoriesController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return "redirect:/categories";
+        return RenameRedirect.resolve(form.getId(), saved.id(), saved.name(), "/categories", definitionsStore,
+                messageSource, redirectAttributes);
     }
 
     @GetMapping("/slug-preview")

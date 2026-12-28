@@ -53,6 +53,15 @@ class YamlDefinitionsStoreTest {
         }
 
         @Override
+        public void rename(String oldId, String newId) {
+            UsageStats existing = entries.remove(oldId);
+            if (existing != null) {
+                entries.put(newId, new UsageStats(newId, existing.createdAt(), existing.lastUsedAt(),
+                        existing.usageCount()));
+            }
+        }
+
+        @Override
         public Optional<UsageStats> find(String definitionId) {
             return Optional.ofNullable(entries.get(definitionId));
         }
@@ -98,17 +107,58 @@ class YamlDefinitionsStoreTest {
     }
 
     @Test
-    void updatingAnExistingTypeKeepsItsId(@TempDir Path tempDir) throws IOException {
+    void updatingAnExistingTypeWithoutChangingTheSlugKeepsItsId(@TempDir Path tempDir) throws IOException {
         YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"), new FakeUsageStore());
         Type created = store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, List.of(), null, List.of(), true);
 
-        Type updated = store.saveType(created.id(), "Facture (renommé)", "nouvelle desc",
+        // "FACTURE" slugifie pareil que "Facture" : l'id ne doit pas bouger.
+        Type updated = store.saveType(created.id(), "FACTURE", "nouvelle desc",
                 List.of("facture", "invoice"), MatchMode.ALL, List.of(), null, List.of(), false);
 
         assertThat(updated.id()).isEqualTo(created.id());
-        assertThat(updated.name()).isEqualTo("Facture (renommé)");
+        assertThat(updated.name()).isEqualTo("FACTURE");
         assertThat(updated.active()).isFalse();
         assertThat(store.current().types()).containsExactly(updated);
+    }
+
+    @Test
+    void renamingATypeRecomputesItsIdAndUpdatesCitingRules(@TempDir Path tempDir) throws IOException {
+        FakeUsageStore usageStore = new FakeUsageStore();
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"), usageStore);
+        Type created = store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, List.of(), null,
+                List.of(), true);
+        Rule citing = store.saveRule(null, "Facture Engie", null, List.of(created.id()), List.of(), "divers", null,
+                List.of(), true);
+        Rule other = store.saveRule(null, "Autre règle", null, List.of(), List.of(), "ailleurs", null, List.of(),
+                true);
+        usageStore.recordUsed(created.id());
+
+        Type renamed = store.saveType(created.id(), "Factures EDF", null, List.of("facture"), MatchMode.ANY,
+                List.of(), null, List.of(), true);
+
+        assertThat(renamed.id()).isEqualTo("factures-edf");
+        assertThat(renamed.id()).isNotEqualTo(created.id());
+        Rule reloadedCiting = store.current().rules().stream().filter(rule -> rule.id().equals(citing.id()))
+                .findFirst().orElseThrow();
+        assertThat(reloadedCiting.typeIds()).containsExactly("factures-edf");
+        Rule reloadedOther = store.current().rules().stream().filter(rule -> rule.id().equals(other.id()))
+                .findFirst().orElseThrow();
+        assertThat(reloadedOther.typeIds()).isEmpty();
+        assertThat(usageStore.find("factures-edf")).isPresent();
+        assertThat(usageStore.find(created.id())).isEmpty();
+    }
+
+    @Test
+    void renamingATypeToAnAlreadyTakenSlugGetsASuffixedId(@TempDir Path tempDir) throws IOException {
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"), new FakeUsageStore());
+        store.saveType(null, "Avis", null, List.of("avis"), MatchMode.ANY, List.of(), null, List.of(), true);
+        Type created = store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, List.of(), null,
+                List.of(), true);
+
+        Type renamed = store.saveType(created.id(), "Avis", null, List.of("facture"), MatchMode.ANY, List.of(), null,
+                List.of(), true);
+
+        assertThat(renamed.id()).isEqualTo("avis-2");
     }
 
     @Test
@@ -251,6 +301,21 @@ class YamlDefinitionsStoreTest {
     }
 
     @Test
+    void renamingARuleRecomputesItsIdAndMovesItsUsageStats(@TempDir Path tempDir) throws IOException {
+        FakeUsageStore usageStore = new FakeUsageStore();
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"), usageStore);
+        Rule created = store.saveRule(null, "Facture Engie", null, List.of("facture"), List.of(), "divers", null,
+                List.of(), true);
+
+        Rule renamed = store.saveRule(created.id(), "Facture SWDE", null, List.of("facture"), List.of(), "divers",
+                null, List.of(), true);
+
+        assertThat(renamed.id()).isEqualTo("facture-swde");
+        assertThat(usageStore.find("facture-swde")).isPresent();
+        assertThat(usageStore.find(created.id())).isEmpty();
+    }
+
+    @Test
     void creatingACategoryGeneratesIdFromNameAndPersists(@TempDir Path tempDir) throws IOException {
         Path dir = tempDir.resolve("definitions");
         YamlDefinitionsStore store = new YamlDefinitionsStore(dir, new FakeUsageStore());
@@ -273,15 +338,43 @@ class YamlDefinitionsStoreTest {
     }
 
     @Test
-    void updatingAnExistingCategoryKeepsItsId(@TempDir Path tempDir) throws IOException {
+    void updatingAnExistingCategoryWithoutChangingTheSlugKeepsItsId(@TempDir Path tempDir) throws IOException {
         YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"), new FakeUsageStore());
         Category created = store.saveCategory(null, "Personne", null, null, true);
 
-        Category updated = store.saveCategory(created.id(), "Personne (renommée)", "desc", "#ff0000", false);
+        // "PERSONNE" slugifie pareil que "Personne" : l'id ne doit pas bouger.
+        Category updated = store.saveCategory(created.id(), "PERSONNE", "desc", "#ff0000", false);
 
         assertThat(updated.id()).isEqualTo(created.id());
         assertThat(updated.active()).isFalse();
         assertThat(store.current().categories()).containsExactly(updated);
+    }
+
+    @Test
+    void renamingACategoryRecomputesItsIdAndUpdatesTagsTypesAndRules(@TempDir Path tempDir) throws IOException {
+        FakeUsageStore usageStore = new FakeUsageStore();
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"), usageStore);
+        Category created = store.saveCategory(null, "Vehicule", null, null, true);
+        Tag tag = store.saveTag(null, "Kia", null, created.id(), List.of("kia"), MatchMode.ANY, true);
+        Type type = store.saveType(null, "Facture", null, List.of("facture"), MatchMode.ANY, List.of(created.id()),
+                "{vehicule}_{date}", List.of(), true);
+        Rule rule = store.saveRule(null, "Recharge", null, List.of(type.id()), List.of(created.id()), "vehicules",
+                null, List.of(), true);
+
+        Category renamed = store.saveCategory(created.id(), "Voiture", null, null, true);
+
+        assertThat(renamed.id()).isEqualTo("voiture");
+        Tag reloadedTag = store.current().tags().stream().filter(t -> t.id().equals(tag.id())).findFirst()
+                .orElseThrow();
+        assertThat(reloadedTag.categoryId()).isEqualTo("voiture");
+        Type reloadedType = store.current().types().stream().filter(t -> t.id().equals(type.id())).findFirst()
+                .orElseThrow();
+        assertThat(reloadedType.requestedCategoryIds()).containsExactly("voiture");
+        Rule reloadedRule = store.current().rules().stream().filter(r -> r.id().equals(rule.id())).findFirst()
+                .orElseThrow();
+        assertThat(reloadedRule.additionalCategoryIds()).containsExactly("voiture");
+        assertThat(usageStore.find("voiture")).isPresent();
+        assertThat(usageStore.find(created.id())).isEmpty();
     }
 
     @Test
@@ -303,6 +396,20 @@ class YamlDefinitionsStoreTest {
         assertThat(dir.resolve("tags.yaml")).exists();
         YamlDefinitionsStore reloaded = new YamlDefinitionsStore(dir, new FakeUsageStore());
         assertThat(reloaded.current().tags()).containsExactly(saved);
+    }
+
+    @Test
+    void renamingATagRecomputesItsIdAndMovesItsUsageStats(@TempDir Path tempDir) throws IOException {
+        FakeUsageStore usageStore = new FakeUsageStore();
+        YamlDefinitionsStore store = new YamlDefinitionsStore(tempDir.resolve("definitions"), usageStore);
+        Tag created = store.saveTag(null, "Jean", null, "personne", List.of("jean"), MatchMode.ANY, true);
+
+        Tag renamed = store.saveTag(created.id(), "Jean-Pierre", null, "personne", List.of("jean-pierre"),
+                MatchMode.ANY, true);
+
+        assertThat(renamed.id()).isEqualTo("jean-pierre");
+        assertThat(usageStore.find("jean-pierre")).isPresent();
+        assertThat(usageStore.find(created.id())).isEmpty();
     }
 
     @Test

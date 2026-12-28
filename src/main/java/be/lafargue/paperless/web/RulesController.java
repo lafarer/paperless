@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -170,8 +171,9 @@ public class RulesController {
     }
 
     @PostMapping
-    public String create(@ModelAttribute("form") RuleForm form, BindingResult bindingResult, Model model) {
-        return saveAndRedirect(form, bindingResult, model, "/rules");
+    public String create(@ModelAttribute("form") RuleForm form, BindingResult bindingResult, Model model,
+                          RedirectAttributes redirectAttributes) {
+        return saveAndRedirect(form, bindingResult, model, "/rules", redirectAttributes);
     }
 
     @GetMapping("/{id}/edit")
@@ -193,9 +195,9 @@ public class RulesController {
 
     @PostMapping("/{id}")
     public String update(@PathVariable String id, @ModelAttribute("form") RuleForm form,
-                          BindingResult bindingResult, Model model) {
+                          BindingResult bindingResult, Model model, RedirectAttributes redirectAttributes) {
         form.setId(id);
-        return saveAndRedirect(form, bindingResult, model, "/rules/" + id);
+        return saveAndRedirect(form, bindingResult, model, "/rules/" + id, redirectAttributes);
     }
 
     /**
@@ -243,7 +245,8 @@ public class RulesController {
         }
     }
 
-    private String saveAndRedirect(RuleForm form, BindingResult bindingResult, Model model, String formAction) {
+    private String saveAndRedirect(RuleForm form, BindingResult bindingResult, Model model, String formAction,
+                                    RedirectAttributes redirectAttributes) {
         form.setPath(ArchiveNaming.stripSlashes(form.getPath()));
         form.setFileNameTemplate(ArchiveNaming.stripSlashes(form.getFileNameTemplate()));
         List<String> typeIds = form.getTypeIds() == null ? List.of() : form.getTypeIds();
@@ -260,12 +263,13 @@ public class RulesController {
             populateFormModel(model, formAction, form);
             return "rules/form";
         }
+        Rule saved;
         try {
             List<String> additionalCategoryIds = RequestedCategories
                     .deduceFromPathAndFileNameTemplate(form.getPath(), form.getFileNameTemplate(),
                             definitionsStore.current().categories())
                     .stream().map(Category::id).toList();
-            definitionsStore.saveRule(form.getId(), form.getName(), form.getDescription(), typeIds,
+            saved = definitionsStore.saveRule(form.getId(), form.getName(), form.getDescription(), typeIds,
                     additionalCategoryIds, form.getPath(), form.getFileNameTemplate(),
                     splitPreferredDateLabels(form.getPreferredDateLabelsText()), form.isActive());
         } catch (DuplicateRuleIdException e) {
@@ -279,7 +283,8 @@ public class RulesController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return "redirect:/rules";
+        return RenameRedirect.resolve(form.getId(), saved.id(), saved.name(), "/rules", definitionsStore,
+                messageSource, redirectAttributes);
     }
 
     private static void rejectStaticErrors(BindingResult bindingResult, List<ValidationError> errors,

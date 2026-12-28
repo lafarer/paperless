@@ -40,6 +40,7 @@
                     <th th:text="#{common.mode}">Mode</th>
                     <th th:text="#{type.keywordsLabel}">Mots-clés</th>
                     <th th:text="#{nav.categories}">Catégories</th>
+                    <th th:text="#{type.rulesColumnHeader}">Règles</th>
                     <th th:text="#{common.createdAt}">Créé le</th>
                     <th><a th:href="@{/types(sort='lastUsed')}" th:text="#{common.lastUsed}">Dernière utilisation</a></th>
                     <th th:text="#{common.usageCount}">Utilisations</th>
@@ -79,6 +80,14 @@
                             </th:block>
                         </div>
                     </td>
+                    <td>
+                        <div class="flex flex-wrap gap-1">
+                            <a th:each="rule : ${rulesByTypeId.get(type.id)}"
+                               th:href="@{/rules/{id}/edit(id=${rule.id})}"
+                               th:text="${rule.name}"
+                               class="text-xs underline">Règle</a>
+                        </div>
+                    </td>
                     <th:block th:replace="~{fragments/usage :: statsCells(${usageStats.get(type.id)})}"></th:block>
                     <td data-align="end">
                         <form th:id="|type-${type.id}-toggle-active|" method="post"
@@ -114,7 +123,7 @@
                 <th:block th:replace="~{fragments/usage :: deleteDialog('type', ${type.id}, ${type.name})}"></th:block>
                 <th:block th:replace="~{fragments/usage :: resetStatsDialog('type', ${type.id}, ${type.name})}"></th:block>
                 </th:block>
-                <sl:table-empty colspan="10" th:if="${#lists.isEmpty(types)}"/>
+                <sl:table-empty colspan="11" th:if="${#lists.isEmpty(types)}"/>
                 </tbody>
             </sl:table>
         </main>

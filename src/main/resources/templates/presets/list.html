@@ -4,6 +4,24 @@
     <meta charset="UTF-8"/>
     <title>Paperless — Presets</title>
     <th:block th:replace="~{fragments/shell :: head}"></th:block>
+    <!-- Seules la 1re colonne (Nom) et la dernière (Actions) doivent rester visibles au défilement
+         ici : pas de 2e colonne "nom" distincte de la 1re comme dans les autres listes (icône
+         d'état + nom), donc on annule par id la règle partagée qui fixe systématiquement la 2e
+         colonne de toute table sticky-first-column (paperless-utilities.css). -->
+    <style>
+        #presets-table > :is(thead, tbody, tfoot) > tr > :is(th, td):nth-child(2) {
+            position: static;
+            background-color: transparent;
+            border-inline-end: none;
+            z-index: auto;
+        }
+
+        @media (hover: hover) {
+            #presets-table > tbody > tr:hover > :nth-child(2) {
+                background-color: transparent;
+            }
+        }
+    </style>
 </head>
 <body>
 <sl:skip-link/>
@@ -61,21 +79,24 @@
                               th:action="@{/presets/{id}/apply(id=${preset.id})}"></form>
                         <form th:unless="${preset.builtIn}" th:id="|preset-${preset.id}-delete|" method="post"
                               th:action="@{/presets/{id}/delete(id=${preset.id})}"></form>
-                        <div class="flex items-center gap-1 justify-end">
-                            <sl:button variant="outline" size="sm" th:attr="commandfor=|apply-${preset.id}|" command="show-modal"
-                                       th:text="#{preset.applyAction}">
-                                Appliquer
-                            </sl:button>
-                            <sl:button as="a" th:href="@{/presets/{id}/export(id=${preset.id})}" variant="ghost" size="icon-sm"
-                                       th:aria-label="#{preset.exportAction}">
-                                <sl:icon name="download"/>
-                            </sl:button>
-                            <sl:button th:unless="${preset.builtIn}" variant="ghost" size="icon-sm"
-                                       th:attr="commandfor=|delete-${preset.id}|" command="show-modal"
-                                       th:aria-label="#{common.delete}">
-                                <sl:icon name="trash"/>
-                            </sl:button>
-                        </div>
+                        <sl:dropdown-menu th:id="|preset-${preset.id}-actions|">
+                            <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
+                                                       th:aria-label="#{common.actionsFor(${preset.name})}">
+                                <sl:icon name="ellipsis"/>
+                            </sl:dropdown-menu-trigger>
+                            <sl:dropdown-menu-content align="end">
+                                <sl:dropdown-menu-item th:attr="commandfor=|apply-${preset.id}|" command="show-modal">
+                                    <sl:icon name="play"/>[[#{preset.applyAction}]]
+                                </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item as="a" th:href="@{/presets/{id}/export(id=${preset.id})}">
+                                    <sl:icon name="download"/>[[#{preset.exportAction}]]
+                                </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item th:unless="${preset.builtIn}" variant="destructive"
+                                                        th:attr="commandfor=|delete-${preset.id}|" command="show-modal">
+                                    <sl:icon name="trash"/>[[#{common.delete}]]
+                                </sl:dropdown-menu-item>
+                            </sl:dropdown-menu-content>
+                        </sl:dropdown-menu>
                     </td>
                 </tr>
                 <sl:table-empty colspan="4" th:if="${#lists.isEmpty(presets)}"/>
