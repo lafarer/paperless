@@ -186,7 +186,8 @@
                                 </p>
                             </div>
                             <p th:if="${chosenRuleDescription != null and not #strings.isEmpty(chosenRuleDescription)}"
-                               class="text-sm text-muted-foreground" th:text="${chosenRuleDescription}">
+                               class="text-sm text-muted-foreground" style="white-space:pre-wrap;"
+                               th:text="${chosenRuleDescription}">
                                 Description de la règle.
                             </p>
 
@@ -225,7 +226,8 @@
                                 </sl:toggle>
                             </div>
                             <p th:if="${chosenTypeDescription != null and not #strings.isEmpty(chosenTypeDescription)}"
-                               class="text-sm text-muted-foreground" th:text="${chosenTypeDescription}">
+                               class="text-sm text-muted-foreground" style="white-space:pre-wrap;"
+                               th:text="${chosenTypeDescription}">
                                 Description du type.
                             </p>
 
