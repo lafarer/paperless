@@ -35,6 +35,15 @@ class DateTextParserTest {
             "03/2003, 2003-03-01",
             "'mars 2003', 2003-03-01",
             "'maart 2003', 2003-03-01",
+            // Mot "année"/"jaar"/"year" et année -> dernier jour de l'année
+            "'annee 2026', 2026-12-31",
+            "'année 2026', 2026-12-31",
+            "'jaar 2026', 2026-12-31",
+            "'year 2026', 2026-12-31",
+            // Élision : un seul token à l'extraction (l'apostrophe n'est pas une limite de mot)
+            "'l’année 2020', 2020-12-31",
+            "'l''année 2020', 2020-12-31",
+            "'d’année 2020', 2020-12-31",
     })
     void findsExpectedDate(String line, String expectedIsoDate) {
         List<DateSpan> spans = DateTextParser.findIn(tokens(line));

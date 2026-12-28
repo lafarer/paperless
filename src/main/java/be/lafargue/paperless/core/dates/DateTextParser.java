@@ -6,6 +6,7 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,6 +24,8 @@ public final class DateTextParser {
     private static final Pattern NUMERIC_MONTH_YEAR = Pattern.compile("(\\d{1,2})([/.-])(\\d{4})");
     private static final Pattern DAY_TOKEN = Pattern.compile("(\\d{1,2})(?:er|,)?");
     private static final Pattern YEAR_TOKEN = Pattern.compile("\\d{4}");
+    /** fr, nl, en (« année yyyy » -> dernier jour de l'année). */
+    private static final Set<String> YEAR_WORDS = Set.of("annee", "jaar", "year");
 
     private DateTextParser() {
     }
@@ -37,6 +40,9 @@ public final class DateTextParser {
             }
             if (span == null) {
                 span = matchLetteredMonthYear(originalTokens, i);
+            }
+            if (span == null) {
+                span = matchYearWord(originalTokens, i);
             }
             if (span == null) {
                 span = matchSingleToken(originalTokens, i);
@@ -110,6 +116,28 @@ public final class DateTextParser {
             return null;
         }
         return dateSpan(i, i + 2, Integer.parseInt(year.group()), month, 1);
+    }
+
+    /**
+     * Comparaison en suffixe, pas en égalité stricte : une élision (« l'année », « d'année ») reste
+     * un seul token (l'apostrophe n'est pas une limite de mot à l'extraction), et
+     * {@link TextNormalizer#normalizeWord} retire l'apostrophe sans séparer — « l’année » normalise
+     * en {@code "lannee"}, pas {@code "l"} + {@code "annee"}.
+     */
+    private static DateSpan matchYearWord(List<String> tokens, int i) {
+        if (i + 1 >= tokens.size()) {
+            return null;
+        }
+        String normalized = TextNormalizer.normalizeWord(tokens.get(i));
+        if (YEAR_WORDS.stream().noneMatch(normalized::endsWith)) {
+            return null;
+        }
+        Matcher year = exactMatch(YEAR_TOKEN, tokens.get(i + 1));
+        if (year == null) {
+            return null;
+        }
+        int yearValue = Integer.parseInt(year.group());
+        return dateSpan(i, i + 2, yearValue, 12, 31);
     }
 
     private static int parseYear(String group) {
