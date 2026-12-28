@@ -431,5 +431,10 @@
         </sl:button>
     </sl:alert-dialog-footer>
 </sl:alert-dialog>
+
+<sl:toaster>
+    <sl:toast th:each="toast : ${toasts}" th:title="${toast.title}" th:description="${toast.description}"
+              th:variant="${toast.variant}" th:duration="${toast.duration}"/>
+</sl:toaster>
 </body>
 </html>

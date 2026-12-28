@@ -60,6 +60,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -307,6 +308,26 @@ class InboxControllerTest {
 
         verify(validationService).validate(document);
         verify(scanner).scan();
+    }
+
+    @Test
+    void validatingWithANextDocumentRedirectsWithTheArchivedPathAsAToastQueryParam() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        InboxDocument nextDocument = new InboxDocument(Path.of("salaire.pdf"), new SupportedFormat(DocumentFormat.PDF), "hash-salaire");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        when(scanner.currentDocuments()).thenReturn(List.of(document, nextDocument));
+        when(validationService.summarize(document))
+                .thenReturn(summaryFor(Path.of("habitations/rue-de-la-paix/energie/engie/facture.pdf")));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/inbox/{id}/validate", documentId))
+                .andExpect(status().isOk())
+                .andExpect(header().string("HX-Redirect", org.hamcrest.Matchers.containsString(
+                        "validatedPath=habitations%2Frue-de-la-paix%2Fenergie%2Fengie%2Ffacture.pdf")));
+
+        verify(validationService).validate(document);
     }
 
     @Test
@@ -583,6 +604,32 @@ class InboxControllerTest {
         mockMvc.perform(get("/inbox/{id}", documentId))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Paie mensuelle versée par l&#39;employeur")));
+    }
+
+    @Test
+    void documentPageWithAValidatedPathParamShowsAConfirmationToast() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
+
+        mockMvc.perform(get("/inbox/{id}", documentId).param("validatedPath", "habitations/engie/facture.pdf"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("habitations/engie/facture.pdf")));
+    }
+
+    @Test
+    void documentPageWithoutAValidatedPathParamShowsNoToast() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
+
+        mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Document validé"))));
     }
 
     @Test

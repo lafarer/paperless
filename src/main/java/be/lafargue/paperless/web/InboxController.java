@@ -44,7 +44,9 @@ import be.lafargue.paperless.storage.AnalysisStore;
 import be.lafargue.paperless.storage.StoredAnalysis;
 import be.lafargue.paperless.storage.UsageStore;
 import be.lafargue.paperless.storage.ValidatedCountStore;
+import io.github.wimdeblauwe.shadleaf.toast.Toast;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.MessageSource;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -69,6 +71,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -96,12 +99,14 @@ public class InboxController {
     private final DefinitionsStore definitionsStore;
     private final UsageStore usageStore;
     private final ValidatedCountStore validatedCountStore;
+    private final MessageSource messageSource;
 
     public InboxController(InboxScanner scanner, InboxFiles inboxFiles, PaperlessProperties properties,
                             AnalysisStore analysisStore, ExtractionQueue extractionQueue,
                             ExtractionTask extractionTask, TesseractAvailabilityChecker tesseractAvailabilityChecker,
                             ValidationService validationService, DefinitionsStore definitionsStore,
-                            UsageStore usageStore, ValidatedCountStore validatedCountStore) {
+                            UsageStore usageStore, ValidatedCountStore validatedCountStore,
+                            MessageSource messageSource) {
         this.scanner = scanner;
         this.inboxFiles = inboxFiles;
         this.properties = properties;
@@ -113,6 +118,7 @@ public class InboxController {
         this.definitionsStore = definitionsStore;
         this.usageStore = usageStore;
         this.validatedCountStore = validatedCountStore;
+        this.messageSource = messageSource;
     }
 
     @PostMapping("/reset-all-stats")
@@ -147,11 +153,16 @@ public class InboxController {
     public String document(@PathVariable String documentId,
                             @RequestParam(defaultValue = "all") String filter,
                             @RequestParam(defaultValue = "preview") String tab,
+                            @RequestParam(required = false) String validatedPath,
                             Model model) {
         InboxDocument found = findOrThrow(documentId);
         model.addAttribute("document", InboxDocumentView.of(found, analysisStore, extractionQueue));
         model.addAttribute("filter", filter);
         model.addAttribute("tab", tab);
+        model.addAttribute("toasts", validatedPath == null || validatedPath.isBlank() ? List.of()
+                : List.of(Toast.success(Messages.resolve(messageSource, "document.validatedToast.title", List.of()))
+                        .withDescription(validatedPath)
+                        .withDuration(Duration.ofSeconds(3))));
         List<String> ids = filteredDocumentIds(buildSnapshot(), filter);
         int index = ids.indexOf(documentId);
         model.addAttribute("previousDocumentId", index > 0 ? ids.get(index - 1) : null);
@@ -386,14 +397,26 @@ public class InboxController {
         }
 
         String nextDocumentId = "inbox-list".equals(hxTarget) ? null : nextDocumentId(documentId, filter);
+        // Calculé avant validate() (le document sort alors de l'inbox) ; seulement quand il sert
+        // vraiment (passage au document suivant), pas depuis la liste (hxTarget="inbox-list").
+        String archivedPath = nextDocumentId != null
+                ? toDisplayPath(validationService.summarize(document).relativePath()) : null;
 
         validationService.validate(document);
         scanner.scan();
 
         if (!"inbox-list".equals(hxTarget)) {
-            response.setHeader("HX-Redirect", nextDocumentId != null
+            String target = nextDocumentId != null
                     ? "/inbox/" + nextDocumentId + redirectQuery(filter, tab)
-                    : "/inbox" + redirectQuery(filter, tab));
+                    // Pas de toast en revenant à la liste (dernier document du filtre) : pas
+                    // d'écran suivant où un nouveau contenu pourrait faire croire, à tort, que la
+                    // validation précédente n'a pas été prise en compte (voir nextDocumentId != null).
+                    : "/inbox" + redirectQuery(filter, tab);
+            if (archivedPath != null) {
+                target += (target.contains("?") ? "&" : "?")
+                        + "validatedPath=" + URLEncoder.encode(archivedPath, StandardCharsets.UTF_8);
+            }
+            response.setHeader("HX-Redirect", target);
         }
         populateList(model, filter);
         return "inbox/documents :: list";
