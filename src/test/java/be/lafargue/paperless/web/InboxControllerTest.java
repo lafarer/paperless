@@ -488,6 +488,29 @@ class InboxControllerTest {
     }
 
     @Test
+    void otherActiveTypesAreListedAlphabeticallyInTheCombobox() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        Type zebra = new Type("zebra", "Zebra", null,
+                new KeywordMatch(List.of("inconnu"), MatchMode.ANY), List.of(), null, List.of(), true);
+        Type alpha = new Type("alpha", "Alpha", null,
+                new KeywordMatch(List.of("inconnu"), MatchMode.ANY), List.of(), null, List.of(), true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(zebra, alpha), List.of(), List.of(), List.of()));
+        when(analysisStore.find("hash-pdf")).thenReturn(Optional.of(extractedAnalysis("hash-pdf", "facture", null)));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
+
+        String body = mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.junit.jupiter.api.Assertions.assertTrue(body.indexOf("Alpha") < body.indexOf("Zebra"),
+                "Alpha (ordre alphabétique) devrait précéder Zebra dans la liste des autres types");
+    }
+
+    @Test
     void documentPageShowsDetectedDateCandidate() throws Exception {
         Path relativePath = Path.of("facture.pdf");
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");

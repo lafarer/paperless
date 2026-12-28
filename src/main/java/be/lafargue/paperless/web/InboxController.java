@@ -70,6 +70,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -432,7 +433,8 @@ public class InboxController {
                 .map(candidate -> candidate.type().id()).collect(Collectors.toSet());
         model.addAttribute("typeCandidates", typeProposition.candidates());
         model.addAttribute("otherActiveTypes",
-                activeTypes.stream().filter(type -> !candidateTypeIds.contains(type.id())).toList());
+                activeTypes.stream().filter(type -> !candidateTypeIds.contains(type.id()))
+                        .sorted(Comparator.comparing(Type::name)).toList());
         model.addAttribute("chosenTypeId", effectiveTypeId);
 
         List<Type> allTypes = definitionsStore.current().types();
@@ -457,6 +459,7 @@ public class InboxController {
                     .map(candidate -> candidate.tag().id()).collect(Collectors.toSet());
             List<Tag> otherTagsOfCategory = activeTagsOfCategory.stream()
                     .filter(tag -> !candidateTagIds.contains(tag.id()))
+                    .sorted(Comparator.comparing(Tag::name))
                     .toList();
             tagCategoryViews.add(new TagCategoryView(proposition.category(), proposition.candidates(),
                     activeTagsOfCategory, otherTagsOfCategory, effective.tagId(), effective.freeText(),
@@ -499,7 +502,8 @@ public class InboxController {
 
         Set<String> candidateRuleIds = candidateViews.stream().map(RuleCandidateView::id).collect(Collectors.toSet());
         model.addAttribute("ruleCandidates", candidateViews);
-        model.addAttribute("otherRules", allRules.stream().filter(rule -> !candidateRuleIds.contains(rule.id())).toList());
+        model.addAttribute("otherRules", allRules.stream().filter(rule -> !candidateRuleIds.contains(rule.id()))
+                .sorted(Comparator.comparing(Rule::name)).toList());
         model.addAttribute("chosenRuleId", effectiveRuleId);
 
         HighlightsResponse highlights = computeHighlights(analysis, preferredDateLabels);
