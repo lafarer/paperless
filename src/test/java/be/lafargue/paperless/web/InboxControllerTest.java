@@ -567,6 +567,38 @@ class InboxControllerTest {
     }
 
     @Test
+    void categoriesInheritedFromOtherTypesOfAMultiTypeRuleAreNotShownUnlessInThePathOrFileName() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+
+        Category habitation = new Category("habitation", "Habitation", null, "#22c55e", true);
+        Category vehicule = new Category("vehicule", "Vehicule", null, "#ef4444", true);
+        Type facture = new Type("facture", "Facture", null,
+                new KeywordMatch(List.of("facture"), MatchMode.ANY), List.of(), null, List.of(), true);
+        // Ce type n'est pas celui retenu pour ce document, mais partage la même règle (ex. §3.4
+        // "Gaz Engie" : facture + avis d'échéance vers le même chemin). Sa catégorie demandée
+        // (vehicule) ne doit pas apparaître pour autant.
+        Type avisEcheance = new Type("avis-echeance", "Avis d'echeance", null,
+                new KeywordMatch(List.of("echeance"), MatchMode.ANY), List.of("vehicule"), "{vehicule}", List.of(), true);
+        Rule rule = new Rule("r-gaz", "Gaz Engie", null, List.of("facture", "avis-echeance"), List.of("habitation"),
+                "habitations/{habitation}/energie/gaz", null, List.of(), true);
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(facture, avisEcheance),
+                List.of(habitation, vehicule), List.of(), List.of(rule)));
+        when(analysisStore.find("hash-pdf"))
+                .thenReturn(Optional.of(extractedAnalysis("hash-pdf", "rien", "facture")));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
+
+        String body = mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.hamcrest.MatcherAssert.assertThat(body, org.hamcrest.Matchers.containsString("Habitation"));
+        org.hamcrest.MatcherAssert.assertThat(body, org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Vehicule")));
+    }
+
+    @Test
     void documentPageShowsTheChosenRuleDescription() throws Exception {
         Path relativePath = Path.of("facture.pdf");
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");

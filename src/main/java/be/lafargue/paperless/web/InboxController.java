@@ -507,7 +507,7 @@ public class InboxController {
                 : allRules.stream().filter(rule -> rule.id().equals(effectiveRuleId)).findFirst();
 
         model.addAttribute("tagCategories",
-                relevantTagCategoryViews(tagCategoryViews, effectiveTypeId, effectiveType, effectiveRule, activeRules, allTypes));
+                relevantTagCategoryViews(tagCategoryViews, effectiveTypeId, effectiveType, effectiveRule, activeRules));
 
         List<String> preferredDateLabels = DateDetector.resolvePreferredDateLabels(
                 effectiveRule.map(Rule::preferredDateLabels).orElse(List.of()),
@@ -575,21 +575,28 @@ public class InboxController {
      * permettrait de départager les candidates (ex. §8, habitation vs véhicule). Sans type résolu,
      * rien n'est encore su : la liste complète reste affichée (comportement inchangé) plutôt que de
      * tout masquer.
+     *
+     * {@code rule.additionalCategoryIds()} seul (pas {@link RequestedCategories#effectiveFor}) :
+     * cette dernière inclut aussi les catégories héritées de TOUS les types de la règle
+     * ({@code rule.typeIds()}), pas seulement du type effectivement retenu — déjà couvert
+     * séparément par {@code effectiveType.requestedCategoryIds()} ci-dessous. Une règle à plusieurs
+     * types (ex. §3.4 « Facture, Avis d'échéance » vers le même chemin) ne doit pas faire apparaître
+     * les catégories propres à l'AUTRE type si elles ne sont pas aussi dans le chemin/nom de la
+     * règle elle-même.
      */
     private static List<TagCategoryView> relevantTagCategoryViews(List<TagCategoryView> allViews,
                                                                     String effectiveTypeId, Optional<Type> effectiveType,
-                                                                    Optional<Rule> effectiveRule, List<Rule> activeRules,
-                                                                    List<Type> allTypes) {
+                                                                    Optional<Rule> effectiveRule, List<Rule> activeRules) {
         if (effectiveTypeId == null) {
             return allViews;
         }
         Set<String> relevantCategoryIds = new HashSet<>(effectiveType.map(Type::requestedCategoryIds).orElse(List.of()));
         if (effectiveRule.isPresent()) {
-            relevantCategoryIds.addAll(RequestedCategories.effectiveFor(effectiveRule.get(), allTypes));
+            relevantCategoryIds.addAll(effectiveRule.get().additionalCategoryIds());
         } else {
             activeRules.stream()
                     .filter(rule -> rule.typeIds().contains(effectiveTypeId))
-                    .forEach(rule -> relevantCategoryIds.addAll(RequestedCategories.effectiveFor(rule, allTypes)));
+                    .forEach(rule -> relevantCategoryIds.addAll(rule.additionalCategoryIds()));
         }
         return allViews.stream()
                 .filter(view -> relevantCategoryIds.contains(view.category().id()))
