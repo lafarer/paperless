@@ -102,6 +102,26 @@ public class FilesystemPresetStore implements PresetStore {
     }
 
     @Override
+    public synchronized PresetSummary overwrite(String id, PresetContent content) throws IOException {
+        if (isBuiltIn(id)) {
+            throw new BuiltInPresetException(id);
+        }
+        Path dir = presetsDir.resolve(id);
+        Path manifestFile = dir.resolve("manifest.yaml");
+        if (!Files.isDirectory(dir) || !Files.exists(manifestFile)) {
+            throw new PresetNotFoundException(id);
+        }
+        PresetManifestFile manifest = mapper.readValue(manifestFile.toFile(), PresetManifestFile.class);
+        mapper.writeValue(dir.resolve("types.yaml").toFile(),
+                content.types().stream().map(TypeRecord::from).toList());
+        mapper.writeValue(dir.resolve("categories.yaml").toFile(), content.categories());
+        mapper.writeValue(dir.resolve("tags.yaml").toFile(),
+                content.tags().stream().map(TagRecord::from).toList());
+        mapper.writeValue(dir.resolve("rules.yaml").toFile(), content.rules());
+        return new PresetSummary(id, manifest.name(), manifest.description(), false);
+    }
+
+    @Override
     public synchronized void delete(String id) throws IOException {
         if (isBuiltIn(id)) {
             throw new BuiltInPresetException(id);

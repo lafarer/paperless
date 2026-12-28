@@ -23,6 +23,13 @@ public interface PresetStore {
      */
     PresetSummary save(String name, String description, PresetContent content) throws IOException;
 
+    /**
+     * Remplace le contenu (types/catégories/tags/règles) d'un preset personnel existant, sous le
+     * même id, nom et description — plus rapide que de le supprimer puis d'en resauvegarder un du
+     * même nom. Erreur si {@code id} est un preset intégré ou n'existe pas.
+     */
+    PresetSummary overwrite(String id, PresetContent content) throws IOException;
+
     /** Erreur si {@code id} est un preset intégré. */
     void delete(String id) throws IOException;
 

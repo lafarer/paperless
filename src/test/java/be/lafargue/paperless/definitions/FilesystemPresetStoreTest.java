@@ -67,6 +67,39 @@ class FilesystemPresetStoreTest {
     }
 
     @Test
+    void overwritingAPersonalPresetReplacesItsContentUnderTheSameIdNameAndDescription(@TempDir Path tempDir)
+            throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+        PresetSummary saved = store.save("Mon preset", "desc",
+                new PresetContent(List.of(facture()), List.of(), List.of(), List.of()));
+        Type salaire = new Type("salaire", "Salaire", null, new KeywordMatch(List.of("salaire"), MatchMode.ANY),
+                List.of(), null, List.of(), true);
+
+        PresetSummary overwritten = store.overwrite(saved.id(), new PresetContent(List.of(salaire), List.of(), List.of(), List.of()));
+
+        assertThat(overwritten.id()).isEqualTo(saved.id());
+        assertThat(overwritten.name()).isEqualTo("Mon preset");
+        assertThat(overwritten.description()).isEqualTo("desc");
+        assertThat(store.read(saved.id()).types()).containsExactly(salaire);
+    }
+
+    @Test
+    void overwritingABuiltInPresetThrows(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+
+        assertThatThrownBy(() -> store.overwrite("fixture-builtin", new PresetContent(List.of(), List.of(), List.of(), List.of())))
+                .isInstanceOf(BuiltInPresetException.class);
+    }
+
+    @Test
+    void overwritingAnUnknownPresetThrows(@TempDir Path tempDir) throws IOException {
+        FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
+
+        assertThatThrownBy(() -> store.overwrite("inconnu", new PresetContent(List.of(), List.of(), List.of(), List.of())))
+                .isInstanceOf(PresetNotFoundException.class);
+    }
+
+    @Test
     void deletingAPersonalPresetRemovesIt(@TempDir Path tempDir) throws IOException {
         FilesystemPresetStore store = new FilesystemPresetStore(tempDir.resolve("presets"));
         PresetSummary saved = store.save("Mon preset", null, new PresetContent(List.of(), List.of(), List.of(), List.of()));

@@ -79,6 +79,8 @@
                               th:action="@{/presets/{id}/apply(id=${preset.id})}"></form>
                         <form th:unless="${preset.builtIn}" th:id="|preset-${preset.id}-delete|" method="post"
                               th:action="@{/presets/{id}/delete(id=${preset.id})}"></form>
+                        <form th:unless="${preset.builtIn}" th:id="|preset-${preset.id}-overwrite|" method="post"
+                              th:action="@{/presets/{id}/overwrite(id=${preset.id})}"></form>
                         <sl:dropdown-menu th:id="|preset-${preset.id}-actions|">
                             <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
                                                        th:aria-label="#{common.actionsFor(${preset.name})}">
@@ -87,6 +89,10 @@
                             <sl:dropdown-menu-content align="end">
                                 <sl:dropdown-menu-item th:attr="commandfor=|apply-${preset.id}|" command="show-modal">
                                     <sl:icon name="play"/>[[#{preset.applyAction}]]
+                                </sl:dropdown-menu-item>
+                                <sl:dropdown-menu-item th:unless="${preset.builtIn}"
+                                                        th:attr="commandfor=|overwrite-${preset.id}|" command="show-modal">
+                                    <sl:icon name="save"/>[[#{preset.overwriteAction}]]
                                 </sl:dropdown-menu-item>
                                 <sl:dropdown-menu-item as="a" th:href="@{/presets/{id}/export(id=${preset.id})}">
                                     <sl:icon name="download"/>[[#{preset.exportAction}]]
@@ -116,6 +122,24 @@
                         <sl:alert-dialog-cancel/>
                         <sl:button type="submit" th:attr="form=|preset-${preset.id}-apply|" th:text="#{preset.applyAction}">
                             Appliquer
+                        </sl:button>
+                    </sl:alert-dialog-footer>
+                </sl:alert-dialog>
+                <sl:alert-dialog th:unless="${preset.builtIn}" th:id="|overwrite-${preset.id}|" size="sm">
+                    <sl:alert-dialog-header>
+                        <sl:alert-dialog-title th:text="#{preset.overwriteConfirmTitle(${preset.name})}">Remplacer ce preset ?</sl:alert-dialog-title>
+                        <sl:alert-dialog-description th:text="#{preset.overwriteConfirmDescription}">
+                            Remplace le contenu de ce preset par les types, catégories, tags et règles actuels.
+                        </sl:alert-dialog-description>
+                    </sl:alert-dialog-header>
+                    <div class="flex items-center gap-2 px-6 pb-2">
+                        <sl:switch th:attr="form=|preset-${preset.id}-overwrite|" name="includeTags" value="true" checked/>
+                        <span class="text-sm" th:text="#{preset.includeTagsLabel}">Inclure les tags</span>
+                    </div>
+                    <sl:alert-dialog-footer>
+                        <sl:alert-dialog-cancel/>
+                        <sl:button type="submit" th:attr="form=|preset-${preset.id}-overwrite|" th:text="#{preset.overwriteAction}">
+                            Remplacer
                         </sl:button>
                     </sl:alert-dialog-footer>
                 </sl:alert-dialog>

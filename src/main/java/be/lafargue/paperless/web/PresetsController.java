@@ -82,6 +82,15 @@ public class PresetsController {
         return "redirect:/presets";
     }
 
+    @PostMapping("/{id}/overwrite")
+    public String overwrite(@PathVariable String id, @RequestParam(defaultValue = "false") boolean includeTags)
+            throws IOException {
+        Definitions current = definitionsStore.current();
+        PresetContent content = includeTags ? PresetContent.from(current) : PresetContent.withoutTags(current);
+        presetStore.overwrite(id, content);
+        return "redirect:/presets";
+    }
+
     @PostMapping("/{id}/apply")
     public String apply(@PathVariable String id) throws IOException {
         PresetContent content = presetStore.read(id);

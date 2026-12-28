@@ -114,6 +114,44 @@ class PresetsControllerTest {
     }
 
     @Test
+    void overwritingAPresetIncludesTagsWhenChecked() throws Exception {
+        Type type = facture();
+        Tag tag = jean();
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(), List.of(tag), List.of()));
+
+        mockMvc.perform(post("/presets/{id}/overwrite", "mon-preset").param("includeTags", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/presets"));
+
+        verify(presetStore).overwrite(eq("mon-preset"),
+                eq(new PresetContent(List.of(type), List.of(), List.of(tag), List.of())));
+    }
+
+    @Test
+    void overwritingAPresetExcludesTagsWhenUnchecked() throws Exception {
+        Type type = facture();
+        Tag tag = jean();
+        when(definitionsStore.current()).thenReturn(new Definitions(List.of(type), List.of(), List.of(tag), List.of()));
+
+        mockMvc.perform(post("/presets/{id}/overwrite", "mon-preset"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(presetStore).overwrite(eq("mon-preset"),
+                eq(new PresetContent(List.of(type), List.of(), List.of(), List.of())));
+    }
+
+    @Test
+    void overwritingABuiltInPresetRedirectsWithAnErrorMessage() throws Exception {
+        org.mockito.Mockito.doThrow(new BuiltInPresetException("documents-belges-fr")).when(presetStore)
+                .overwrite(eq("documents-belges-fr"), any());
+
+        mockMvc.perform(post("/presets/{id}/overwrite", "documents-belges-fr"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/presets"))
+                .andExpect(flash().attributeExists("presetError"));
+    }
+
+    @Test
     void applyingAPresetBacksUpCurrentDefinitionsResetsStatsAndReplaces() throws Exception {
         Type presetType = new Type("salaire", "Salaire", null, new KeywordMatch(List.of("salaire"), MatchMode.ANY),
                 List.of(), null, List.of(), true);
