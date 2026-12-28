@@ -511,6 +511,7 @@ public class InboxController {
         model.addAttribute("otherRules", allRules.stream().filter(rule -> !candidateRuleIds.contains(rule.id()))
                 .sorted(Comparator.comparing(Rule::name)).toList());
         model.addAttribute("chosenRuleId", effectiveRuleId);
+        model.addAttribute("chosenRuleDescription", effectiveRule.map(Rule::description).orElse(null));
 
         HighlightsResponse highlights = computeHighlights(analysis, preferredDateLabels);
         model.addAttribute("highlightRects", highlights.rects());

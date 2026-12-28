@@ -546,6 +546,27 @@ class InboxControllerTest {
     }
 
     @Test
+    void documentPageShowsTheChosenRuleDescription() throws Exception {
+        Path relativePath = Path.of("facture.pdf");
+        InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");
+        String documentId = DocumentId.encode(relativePath);
+        when(scanner.find(relativePath)).thenReturn(Optional.of(document));
+        Type ficheDePaie = new Type("fiche-de-paie", "Fiche de paie", null,
+                new KeywordMatch(List.of("fiche"), MatchMode.ANY), List.of(), null, List.of(), true);
+        Rule rule = new Rule("r-fiche", "Fiche de paie Acme", "Paie mensuelle, employeur Acme",
+                List.of("fiche-de-paie"), List.of(), "divers", null, List.of(), true);
+        when(definitionsStore.current())
+                .thenReturn(new Definitions(List.of(ficheDePaie), List.of(), List.of(), List.of(rule)));
+        when(analysisStore.find("hash-pdf"))
+                .thenReturn(Optional.of(extractedAnalysis("hash-pdf", "rien", "fiche-de-paie")));
+        when(validationService.summarize(document)).thenReturn(summaryFor(Path.of("divers/a-classer/facture.pdf")));
+
+        mockMvc.perform(get("/inbox/{id}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Paie mensuelle, employeur Acme")));
+    }
+
+    @Test
     void documentPageShowsTheChosenTypeDescription() throws Exception {
         Path relativePath = Path.of("facture.pdf");
         InboxDocument document = new InboxDocument(relativePath, new SupportedFormat(DocumentFormat.PDF), "hash-pdf");

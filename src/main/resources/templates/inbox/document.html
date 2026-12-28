@@ -185,6 +185,10 @@
                                     Aucune règle définie.
                                 </p>
                             </div>
+                            <p th:if="${chosenRuleDescription != null and not #strings.isEmpty(chosenRuleDescription)}"
+                               class="text-sm text-muted-foreground" th:text="${chosenRuleDescription}">
+                                Description de la règle.
+                            </p>
 
                             <div th:if="${typeCandidates != null}" class="flex items-center gap-3">
                                 <sl:label for="type-combobox" style="min-width:4.5rem;" th:text="#{document.type.label}">Type</sl:label>
