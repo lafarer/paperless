@@ -79,11 +79,21 @@
    restent visibles quand la table défile latéralement (sl:table n'offre qu'un sticky-first-column,
    pas de 2e colonne ni de dernière colonne). La 1re colonne (icône d'état/d'alerte) est gérée par
    sticky-first-column sur sl:table ; sa largeur fixe (2.5rem, voir les en-têtes) sert d'offset ici.
-   Toute table utilisant sticky-first-column en bénéficie automatiquement. */
+   Toute table utilisant sticky-first-column en bénéficie automatiquement.
+
+   z-index volontairement sous celui (1) de la 1re colonne posé par Shadleaf : à égalité de
+   z-index, l'ordre DOM aurait fait passer cette 2e colonne par-dessus la 1re pendant le scroll.
+   isolation: isolate contourne en plus un bug de rendu Chrome/WebKit où une cellule position:sticky
+   dans une table border-collapse peut se faire recouvrir par sa voisine pendant le scroll. */
+.table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
+  isolation: isolate;
+}
+
 .table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):nth-child(2) {
   position: sticky;
   inset-inline-start: 2.5rem;
-  z-index: 1;
+  z-index: 0;
+  isolation: isolate;
   background-color: var(--background);
   border-inline-end: 1px solid var(--border);
 }
@@ -91,7 +101,8 @@
 .table[data-sticky="first-column"] > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child {
   position: sticky;
   inset-inline-end: 0;
-  z-index: 1;
+  z-index: 0;
+  isolation: isolate;
   background-color: var(--background);
   border-inline-start: 1px solid var(--border);
 }
