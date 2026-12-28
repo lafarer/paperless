@@ -34,11 +34,12 @@
             <sl:sidebar-trigger/>
             <h1 class="text-base font-semibold" th:text="#{nav.presets}">Presets</h1>
             <sl:slot name="end">
-                <form id="preset-import-form" method="post" th:action="@{/presets/import}" enctype="multipart/form-data"
-                      class="flex items-center gap-2">
-                    <input type="file" name="file" accept=".zip" required/>
-                    <sl:button type="submit" variant="outline" size="sm" th:text="#{preset.importAction}">Importer</sl:button>
+                <form id="preset-import-form" method="post" th:action="@{/presets/import}" enctype="multipart/form-data">
+                    <input type="file" id="preset-import-file" name="file" accept=".zip" required style="display:none;"/>
                 </form>
+                <sl:button type="button" id="preset-import-trigger" variant="outline" size="sm" th:text="#{preset.importAction}">
+                    Importer
+                </sl:button>
                 <sl:button as="a" th:href="@{/presets/new}" variant="default" size="sm" th:text="#{preset.saveCurrentAction}">
                     Sauvegarder l'ensemble actuel
                 </sl:button>
@@ -171,5 +172,17 @@
         </main>
     </sl:sidebar-inset>
 </sl:sidebar-provider>
+
+<script>
+    // Le sélecteur de fichier ne doit s'ouvrir qu'au clic sur "Importer", pas rester affiché en
+    // permanence ("Choose file / No file chosen") : input masqué, déclenché par le bouton, import
+    // soumis dès qu'un fichier est choisi.
+    document.getElementById('preset-import-trigger').addEventListener('click', function () {
+        document.getElementById('preset-import-file').click();
+    });
+    document.getElementById('preset-import-file').addEventListener('change', function () {
+        document.getElementById('preset-import-form').requestSubmit();
+    });
+</script>
 </body>
 </html>
