@@ -1,6 +1,7 @@
 package be.lafargue.paperless.core.naming;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -20,17 +21,18 @@ public final class ArchiveNaming {
     /** Modèle par défaut global (analyse §4.2). */
     public static final String DEFAULT_NAME_TEMPLATE = "{date}_{type}";
 
-    private static final Pattern TOKEN = Pattern.compile("^\\{([a-zA-Z0-9+-]+)}$");
+    private static final Pattern TOKEN = Pattern.compile("\\{([a-zA-Z0-9+-]+)}");
 
     private ArchiveNaming() {
     }
 
     /**
-     * Résout un modèle de nom (parties séparées par {@code _}). Chaque partie qui est exactement
-     * un jeton {@code {jeton}} connu dans {@code tokenValues} est remplacée par sa valeur ; un
-     * jeton inconnu ou sans valeur (jetons de catégorie ou de date avant que ces tranches
-     * n'existent) est traité comme une partie absente et retiré, comme une valeur facultative
-     * manquante (§4.2). Replie sur {@code fallbackStem} si tout est vide.
+     * Résout un modèle de nom (parties séparées par {@code _}). Chaque jeton {@code {jeton}}
+     * trouvé dans une partie (seul, ou combiné à du texte fixe et/ou d'autres jetons, ex.
+     * {@code {annee}-{mois}}) est remplacé par sa valeur dans {@code tokenValues} ; dès qu'un seul
+     * jeton d'une partie est inconnu ou sans valeur, la partie entière est traitée comme absente et
+     * retirée, comme une valeur facultative manquante (§4.2) — jamais de partie à moitié résolue.
+     * Replie sur {@code fallbackStem} si tout est vide.
      */
     public static String resolveBaseName(String template, Map<String, String> tokenValues, String fallbackStem) {
         String joined = resolveTemplate(template, tokenValues, "_");
@@ -66,15 +68,19 @@ public final class ArchiveNaming {
         return tokenNames(template, "/");
     }
 
+    /** Tous les jetons {@code {jeton}} d'une partie, qu'elle en contienne un seul ou plusieurs combinés. */
     private static List<String> tokenNames(String template, String delimiter) {
         if (template == null || template.isBlank()) {
             return List.of();
         }
-        return Arrays.stream(template.split(Pattern.quote(delimiter)))
-                .map(TOKEN::matcher)
-                .filter(Matcher::matches)
-                .map(matcher -> matcher.group(1))
-                .toList();
+        List<String> names = new ArrayList<>();
+        for (String part : template.split(Pattern.quote(delimiter))) {
+            Matcher matcher = TOKEN.matcher(part);
+            while (matcher.find()) {
+                names.add(matcher.group(1));
+            }
+        }
+        return names;
     }
 
     /**
@@ -109,8 +115,24 @@ public final class ArchiveNaming {
                 .collect(Collectors.joining(delimiter));
     }
 
+    /**
+     * Substitue chaque jeton de la partie par sa valeur ; {@code null} dès qu'un seul jeton
+     * manque, pour que {@link #resolveTemplate} retire la partie entière plutôt que de la laisser
+     * à moitié résolue.
+     */
     private static String resolvePart(String part, Map<String, String> tokenValues) {
-        var matcher = TOKEN.matcher(part);
-        return matcher.matches() ? tokenValues.get(matcher.group(1)) : part;
+        Matcher matcher = TOKEN.matcher(part);
+        StringBuilder resolved = new StringBuilder();
+        int lastEnd = 0;
+        while (matcher.find()) {
+            String value = tokenValues.get(matcher.group(1));
+            if (value == null) {
+                return null;
+            }
+            resolved.append(part, lastEnd, matcher.start()).append(value);
+            lastEnd = matcher.end();
+        }
+        resolved.append(part, lastEnd, part.length());
+        return resolved.toString();
     }
 }

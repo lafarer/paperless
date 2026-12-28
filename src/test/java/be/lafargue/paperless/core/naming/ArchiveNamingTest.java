@@ -50,6 +50,27 @@ class ArchiveNamingTest {
     }
 
     @Test
+    void multipleTokensCombinedInOnePartAreAllSubstituted() {
+        assertThat(ArchiveNaming.resolveBaseName("{annee}-{mois}_{type}_{personne}_{employeur}",
+                Map.of("annee", "2026", "mois", "03", "type", "fiche-de-paie", "personne", "eric",
+                        "employeur", "aubay"), "repli"))
+                .isEqualTo("2026-03_fiche-de-paie_eric_aubay");
+    }
+
+    @Test
+    void aPartCombiningSeveralTokensIsDroppedWhenOneOfThemIsMissing() {
+        assertThat(ArchiveNaming.resolveBaseName("{annee}-{mois}_{type}",
+                Map.of("annee", "2026", "type", "facture"), "repli"))
+                .isEqualTo("facture");
+    }
+
+    @Test
+    void tokenNamesDetectsEachTokenCombinedInASinglePart() {
+        assertThat(ArchiveNaming.tokenNames("{annee}-{mois}_{type}_{personne}"))
+                .containsExactlyInAnyOrder("annee", "mois", "type", "personne");
+    }
+
+    @Test
     void fixedTextPartIsKeptAndSlugified() {
         assertThat(ArchiveNaming.resolveBaseName("Acme_{type}", Map.of("type", "facture"), "repli"))
                 .isEqualTo("acme_facture");
