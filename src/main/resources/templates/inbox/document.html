@@ -235,7 +235,7 @@
                                 <sl:label th:for="|tag-combobox-${categoryView.category.id}|" style="min-width:4.5rem;"
                                           th:text="${categoryView.category.name}">Tag</sl:label>
 
-                                <form th:if="${not #lists.isEmpty(categoryView.candidates) or not #lists.isEmpty(categoryView.otherTagsOfCategory)}"
+                                <form th:if="${not #lists.isEmpty(categoryView.candidates) or not #lists.isEmpty(categoryView.otherTagsOfCategory) or categoryView.manualTagValue != null}"
                                       th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id},tab=${tab})}"
                                       method="post" onchange="this.requestSubmit()" style="display:contents;">
                                     <sl:combobox th:id="|tag-combobox-${categoryView.category.id}|" name="tagId"
@@ -249,8 +249,12 @@
                                             </sl:combobox-item>
                                         </sl:combobox-group>
                                         <sl:combobox-separator
-                                                th:if="${not #lists.isEmpty(categoryView.candidates) and not #lists.isEmpty(categoryView.otherTagsOfCategory)}"/>
-                                        <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.otherTagsOfCategory)}" th:label="#{document.combobox.others}">
+                                                th:if="${not #lists.isEmpty(categoryView.candidates) and (not #lists.isEmpty(categoryView.otherTagsOfCategory) or categoryView.manualTagValue != null)}"/>
+                                        <sl:combobox-group th:if="${not #lists.isEmpty(categoryView.otherTagsOfCategory) or categoryView.manualTagValue != null}" th:label="#{document.combobox.others}">
+                                            <sl:combobox-item th:if="${categoryView.manualTagValue != null}"
+                                                               th:value="${categoryView.manualTagValue}" selected>
+                                                [[${categoryView.effectiveFreeText}]]
+                                            </sl:combobox-item>
                                             <sl:combobox-item th:each="tag : ${categoryView.otherTagsOfCategory}" th:value="${tag.id}"
                                                                th:selected="${tag.id == categoryView.effectiveTagId}">
                                                 [[${tag.name}]]
@@ -258,10 +262,19 @@
                                         </sl:combobox-group>
                                     </sl:combobox>
                                 </form>
-                                <p th:if="${#lists.isEmpty(categoryView.candidates) and #lists.isEmpty(categoryView.otherTagsOfCategory)}"
+                                <p th:if="${#lists.isEmpty(categoryView.candidates) and #lists.isEmpty(categoryView.otherTagsOfCategory) and categoryView.manualTagValue == null}"
                                    class="text-sm text-muted-foreground flex-1" th:text="#{document.noTagsDefined}">
                                     Aucun tag défini.
                                 </p>
+
+                                <form th:action="@{/inbox/{id}/tags/{categoryId}(id=${document.documentId},categoryId=${categoryView.category.id},tab=${tab})}"
+                                      method="post" class="flex items-center gap-2">
+                                    <sl:input type="text" name="value" style="width:9.5rem;"
+                                              th:placeholder="#{document.tag.addPlaceholder}"
+                                              th:value="${categoryView.effectiveFreeText}"/>
+                                    <sl:button type="submit" variant="outline" size="sm" th:text="#{document.addTag}">Ajouter</sl:button>
+                                </form>
+
                                 <sl:toggle th:if="${highlightedColorKeys.contains('tag:' + categoryView.category.id)}"
                                            variant="outline" size="sm"
                                            th:attr="data-highlight-toggle=|tag:${categoryView.category.id}|"

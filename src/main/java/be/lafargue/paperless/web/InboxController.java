@@ -195,6 +195,11 @@ public class InboxController {
         return "redirect:/inbox/" + documentId + tabQuery(tab);
     }
 
+    /**
+     * {@code tagId} préfixé de {@code ~} représente la saisie libre en cours, réinjectée dans le
+     * combobox pour qu'elle reste visible et sélectionnée après un rechargement (voir
+     * {@link TagCategoryView#manualTagValue()}).
+     */
     @PostMapping("/{documentId}/tags/{categoryId}")
     public String chooseTag(@PathVariable String documentId, @PathVariable String categoryId,
                              @RequestParam(required = false) String tagId,
@@ -204,6 +209,11 @@ public class InboxController {
         StoredAnalysis analysis = analysisStore.find(document.contentHash()).orElseThrow(DocumentNotFoundException::new);
         boolean tagIdBlank = tagId == null || tagId.isBlank();
         boolean valueBlank = value == null || value.isBlank();
+        if (!tagIdBlank && tagId.startsWith("~")) {
+            String freeText = URLDecoder.decode(tagId.substring(1), StandardCharsets.UTF_8);
+            analysisStore.save(analysis.withTagChoice(categoryId, TagChoice.ofFreeText(freeText)));
+            return "redirect:/inbox/" + documentId + tabQuery(tab);
+        }
         if (tagIdBlank && valueBlank) {
             analysisStore.save(analysis.withTagChoiceReset(categoryId));
             return "redirect:/inbox/" + documentId + tabQuery(tab);
@@ -705,6 +715,14 @@ public class InboxController {
     public record TagCategoryView(Category category, List<TagCandidate> candidates, List<Tag> activeTagsOfCategory,
                                    List<Tag> otherTagsOfCategory, String effectiveTagId, String effectiveFreeText,
                                    boolean chosenManually) {
+
+        /**
+         * Valeur à poser dans le combobox pour représenter la saisie libre en cours, préfixée de
+         * {@code ~} pour la distinguer d'un identifiant de tag connu (voir {@code chooseTag}).
+         */
+        public String manualTagValue() {
+            return effectiveFreeText == null ? null : "~" + URLEncoder.encode(effectiveFreeText, StandardCharsets.UTF_8);
+        }
     }
 
     public record RuleCandidateView(String id, String name) {
